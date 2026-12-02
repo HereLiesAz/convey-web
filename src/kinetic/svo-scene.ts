@@ -15,6 +15,9 @@ export interface ConveySvoParts {
   readonly obj: string
 }
 
+/** Stands in for a comma, semicolon or colon so a noun phrase cannot run across it. */
+const CLAUSE_BREAK = ','
+
 const DETERMINERS = new Set([
   'the', 'a', 'an', 'this', 'that', 'these', 'those', 'my', 'your', 'his', 'her', 'its', 'our',
   'their', 'some', 'any', 'no', 'every', 'each', 'another', 'both', 'all',
@@ -23,7 +26,7 @@ const PREPOSITIONS = new Set([
   'of', 'in', 'on', 'at', 'to', 'for', 'with', 'from', 'by', 'over', 'under', 'into', 'onto',
   'upon', 'about', 'across', 'through', 'along', 'around', 'toward', 'towards', 'between',
   'against', 'behind', 'beside', 'near', 'past', 'beyond', 'within', 'without', 'and', 'or',
-  'but', 'while', 'as',
+  'but', 'while', 'as', CLAUSE_BREAK,
 ])
 const AUXILIARIES = new Set([
   'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am', 'has', 'have', 'had', 'do', 'does',
@@ -66,14 +69,17 @@ function firstPhraseHead(words: readonly string[]): string | undefined {
  * part of a noun phrase: "The *dog* chased"). Of the words `ConveyVerbLexicon` still classifies
  * as verbs, a form inflected beyond a plural `-s` ("chased", "ran") wins, then a plain `-s`
  * form ("jumps"), then the first. Subject and object are the heads of the first noun phrase
- * before and after the verb (phrases end at a preposition). A sentence whose nouns look like
+ * before and after the verb (phrases end at a preposition or a comma). A sentence whose nouns look like
  * verbs and whose verb is uninflected ("The big dogs chase cats") can still split wrongly.
  * Requires `ConveyVerbLexicon`'s data to already be loaded.
  */
 export function parseSvoHeuristic(sentence: string): ConveySvoParts | null {
-  const words = tokenize(sentence)
-    .map((t) => t.lookup)
-    .filter((w) => w.length > 0)
+  const tokens = tokenize(sentence).filter((t) => t.lookup.length > 0)
+  const words: string[] = []
+  tokens.forEach((token, i) => {
+    words.push(token.lookup)
+    if (i < tokens.length - 1 && /[,;:]$/.test(token.text)) words.push(CLAUSE_BREAK)
+  })
   if (words.length < 3) return null
 
   const candidates: number[] = []
@@ -90,7 +96,8 @@ export function parseSvoHeuristic(sentence: string): ConveySvoParts | null {
     candidates[0]
   if (verbIndex === undefined) {
     // Nothing classified: the second word is the most common verb slot.
-    verbIndex = 1
+    verbIndex = words.findIndex((w, i) => i >= 1 && w !== CLAUSE_BREAK)
+    if (verbIndex < 0) return null
   }
   if (verbIndex >= words.length - 1) return null
 

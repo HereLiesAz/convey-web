@@ -250,6 +250,17 @@ function invalidWeightError(value: unknown): ConveyViolationError {
 }
 
 /**
+ * Reads a `weight`-style attribute value: `fallback` when absent, the level when valid, a
+ * `ConveyViolationError` when it is not a level. For components that use the weight to pick
+ * colours rather than to register into a registry.
+ */
+export function parseConveyWeight(raw: string | null, fallback: ConveyWeight): ConveyWeight {
+  if (raw === null) return fallback
+  if (!isConveyWeight(raw)) throw invalidWeightError(raw)
+  return raw
+}
+
+/**
  * Brings `id`'s registration in line with a `weight` attribute value.
  *
  * Absent attribute: `fallback` if there is one, otherwise the element unregisters. Unknown

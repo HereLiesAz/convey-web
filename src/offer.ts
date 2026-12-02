@@ -135,6 +135,7 @@ export class ConveyOfferElement extends ConveyElementBase {
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
     if (name === 'weight') {
+      this.#applyStyle(true)
       if (this.#weightRegistry !== undefined) this.#registerWeight()
       return
     }
@@ -173,6 +174,15 @@ export class ConveyOfferElement extends ConveyElementBase {
   set shape(value: ConveyShapeToken) {
     this.#shape = value
     if (this.isConnected) applyShape(this.#box, value)
+  }
+
+  /**
+   * The fill `target-color`/`target-content-color` fall back to when unset. None here, so a plain
+   * offer paints nothing it was not told to; a subclass whose shape swap needs a fill to be
+   * visible overrides this.
+   */
+  protected defaultColors(): { color?: string; contentColor?: string } {
+    return {}
   }
 
   #registerWeight(): void {
@@ -228,8 +238,9 @@ export class ConveyOfferElement extends ConveyElementBase {
   #applyStyle(animate: boolean): void {
     applyShape(this.#box, this.#shape)
 
-    const targetColor = this.getAttribute('target-color')
-    const targetContentColor = this.getAttribute('target-content-color')
+    const defaults = this.defaultColors()
+    const targetColor = this.getAttribute('target-color') ?? defaults.color ?? null
+    const targetContentColor = this.getAttribute('target-content-color') ?? defaults.contentColor ?? null
     const targetWidth = this.getAttribute('target-width')
     const targetHeight = this.getAttribute('target-height')
 

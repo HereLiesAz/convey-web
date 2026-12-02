@@ -345,7 +345,7 @@ export class ConveyBodyElement extends HTMLElement {
         const word = document.createElement('span')
         word.className = 'w'
         word.textContent = token.text
-        ;(word.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings = fontVariationSettings({ Weight: classification.weight })
+        word.style.setProperty('font-variation-settings', fontVariationSettings({ Weight: classification.weight }))
         row.appendChild(word)
         if (i < tokens.length - 1) row.appendChild(document.createTextNode(' '))
         if (!rested) this.#lifeHandles.push(applyConveyLife(word, classification.idle, { phaseOffsetMs: i * 70 }))

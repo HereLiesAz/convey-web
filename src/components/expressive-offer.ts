@@ -1,6 +1,8 @@
 import { ConveyOfferElement, type ConveyOfferPhase } from '../offer.js'
 import { ConveyExpressiveShape } from '../tokens/expressive-shape.js'
 import { ConveyShape } from '../tokens/shape.js'
+import { containerFor, contentFor } from '../tokens/color.js'
+import { isConveyWeight } from '../weight.js'
 
 /**
  * `<convey-expressive-offer>` — the web port of convey's own `ConveyExpressiveOffer`, itself
@@ -46,6 +48,12 @@ export class ConveyExpressiveOfferElement extends ConveyOfferElement {
     if (name === 'phase' || name === 'rest-shape' || name === 'busy-shape' || name === 'resolved-shape') {
       void this.#applyExpressiveShape()
     }
+  }
+
+  protected override defaultColors(): { color: string; contentColor: string } {
+    const raw = this.getAttribute('weight')
+    const weight = isConveyWeight(raw) ? raw : 'secondary'
+    return { color: containerFor(weight), contentColor: contentFor(weight) }
   }
 
   #phase(): ConveyOfferPhase {

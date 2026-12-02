@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from '../tokens/motion.js'
+import { ConveyElementBase } from '../base.js'
+import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
@@ -18,26 +19,30 @@ import { grammarOf } from '../system.js'
  *
  * Attributes:
  * - `selected` — presence toggles the morph between selected/unselected colors.
- * - `clickable` — presence makes the chip body dispatch a `convey-click` event on click/Enter/Space.
+ * - `clickable` — presence makes the chip body a focusable `role="button"` that dispatches a
+ *   `convey-click` event on click/Enter/Space, exposing `selected` as `aria-pressed`. Only keys
+ *   pressed on the chip itself count: typing in, or pressing Enter on, anything nested inside
+ *   it (the remove button, a slotted control) is left alone. Added or removed live.
  * - `removable` — presence shows a trailing "×" that dispatches a `convey-remove` event, not
  *   wired to any particular removal mechanism itself — a single chip doesn't know whether its
- *   removal should be reversible; listen for `convey-remove` and decide that yourself.
+ *   removal should be reversible; listen for `convey-remove` and decide that yourself. Delete
+ *   or Backspace on a focused clickable chip does the same. Added or removed live.
  *
  * Slots: default (the label), `leading` (optional icon/avatar before the label).
  */
-export class ConveyChipElement extends HTMLElement {
+export class ConveyChipElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['selected']
+    return ['selected', 'clickable', 'removable']
   }
 
-  #shadow: ShadowRoot
-  #chip: HTMLElement
+  #chip!: HTMLElement
+  #labelSlot!: HTMLSlotElement
   #removeButton: HTMLElement | null = null
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
         .chip {
@@ -70,7 +75,22 @@ export class ConveyChipElement extends HTMLElement {
         <slot></slot>
       </div>
     `
-    this.#chip = this.#shadow.querySelector('.chip')!
+    this.#chip = shadow.querySelector('.chip')!
+    this.#labelSlot = shadow.querySelector('slot:not([name])')!
+    this.#labelSlot.addEventListener('slotchange', () => this.#labelRemoveButton())
+    this.#chip.addEventListener('click', (e) => {
+      if (e.target === this.#chip || !this.#isInsideControl(e)) this.#click()
+    })
+    this.#chip.addEventListener('keydown', (e) => {
+      if (e.target !== this.#chip) return
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        this.#click()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.hasAttribute('removable')) {
+        e.preventDefault()
+        this.dispatchEvent(new CustomEvent('convey-remove'))
+      }
+    })
   }
 
   connectedCallback(): void {
@@ -81,7 +101,11 @@ export class ConveyChipElement extends HTMLElement {
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'selected') this.#applyColors(true)
+    if (name === 'selected') {
+      this.#applyColors(true)
+      this.#syncClickable()
+    } else if (name === 'clickable') this.#syncClickable()
+    else if (name === 'removable') this.#syncRemovable()
   }
 
   #applyColors(animate: boolean): void {
@@ -89,42 +113,53 @@ export class ConveyChipElement extends HTMLElement {
     const background = selected ? ConveyColor.SecondaryContainer : ConveyColor.SurfaceContainerHigh
     const content = selected ? ConveyColor.OnSecondaryContainer : ConveyColor.OnSurfaceVariant
 
-    if (animate) {
-      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-      const fromBg = getComputedStyle(this.#chip).backgroundColor
-      const fromColor = getComputedStyle(this.#chip).color
-      safeAnimate(
-        this.#chip,
-        [
-          { backgroundColor: fromBg, color: fromColor },
-          { backgroundColor: background, color: content },
-        ],
-        { duration: durationMs, easing, fill: 'forwards' },
-      )
-    } else {
-      this.#chip.style.backgroundColor = background
-      this.#chip.style.color = content
-    }
+    const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+    animateChange(
+      this.#chip,
+      ['backgroundColor', 'color'],
+      () => {
+        this.#chip.style.backgroundColor = background
+        this.#chip.style.color = content
+      },
+      { duration: durationMs, easing, animate },
+    )
+  }
+
+  /** True when the click began inside the remove button, which owns its own event. */
+  #isInsideControl(e: Event): boolean {
+    return this.#removeButton !== null && e.composedPath().includes(this.#removeButton)
+  }
+
+  #click(): void {
+    if (this.hasAttribute('clickable')) this.dispatchEvent(new CustomEvent('convey-click'))
   }
 
   #syncClickable(): void {
-    if (!this.hasAttribute('clickable')) return
+    if (!this.hasAttribute('clickable')) {
+      for (const a of ['role', 'tabindex', 'aria-pressed']) this.#chip.removeAttribute(a)
+      this.#chip.setAttribute('tabindex', '-1')
+      return
+    }
     this.#chip.setAttribute('role', 'button')
     this.#chip.setAttribute('tabindex', '0')
-    this.#chip.addEventListener('click', () => this.dispatchEvent(new CustomEvent('convey-click')))
-    this.#chip.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        this.dispatchEvent(new CustomEvent('convey-click'))
-      }
-    })
+    this.#chip.setAttribute('aria-pressed', String(this.hasAttribute('selected')))
+  }
+
+  #labelRemoveButton(): void {
+    const text = this.textContent?.trim()
+    this.#removeButton?.setAttribute('aria-label', text ? `Remove ${text}` : 'Remove')
   }
 
   #syncRemovable(): void {
-    if (!this.hasAttribute('removable') || this.#removeButton) return
+    if (!this.hasAttribute('removable')) {
+      this.#removeButton?.remove()
+      this.#removeButton = null
+      return
+    }
+    if (this.#removeButton) return
     const button = document.createElement('button')
     button.className = 'remove'
-    button.setAttribute('aria-label', 'Remove')
+    button.type = 'button'
     button.textContent = '×'
     button.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -132,6 +167,7 @@ export class ConveyChipElement extends HTMLElement {
     })
     this.#chip.appendChild(button)
     this.#removeButton = button
+    this.#labelRemoveButton()
   }
 }
 
