@@ -68,6 +68,9 @@
  * direct DOM analog of `DisposableEffect`.
  */
 
+import { ConveyElementBase } from './base.js'
+import { lookupProvided, whenContextReady } from './context.js'
+
 export type ConveyWeight = 'heroic' | 'primary' | 'secondary' | 'tertiary' | 'supporting'
 
 /** The five levels in descending order — the outline `demoteConveyWeight` walks down. */
@@ -78,6 +81,11 @@ export const ConveyWeightLadder: readonly ConveyWeight[] = [
   'tertiary',
   'supporting',
 ] as const
+
+/** True when `value` is one of the five weights. */
+export function isConveyWeight(value: unknown): value is ConveyWeight {
+  return typeof value === 'string' && (ConveyWeightLadder as readonly string[]).includes(value)
+}
 
 /**
  * One rung down the emphasis ladder. `supporting` is the floor and demotes to itself —
@@ -107,7 +115,9 @@ export class ConveyViolationError extends Error {
  */
 export class ConveyWeightRegistry {
   private readonly registry = new Map<unknown, ConveyWeight>()
-  private readonly enforce: boolean
+
+  /** Whether a second `heroic` claim throws. Settable, so a host can flip it at runtime. */
+  enforce: boolean
 
   constructor(options: { enforce?: boolean } = {}) {
     this.enforce = options.enforce ?? true
@@ -131,6 +141,7 @@ export class ConveyWeightRegistry {
    * still fails loud, just asynchronously rather than by unwinding the call stack.
    */
   register(id: unknown, weight: ConveyWeight): void {
+    if (!isConveyWeight(weight)) throw invalidWeightError(weight)
     this.registry.set(id, weight)
     if (this.enforce) this.validate()
   }
@@ -224,15 +235,43 @@ export function provideWeightRegistry(root: Element, registry: ConveyWeightRegis
  * needs to register *itself* — not a wrapped child — into the ambient registry (see
  * `ConveyListItem` for an example) uses this directly, the same lookup `<convey-weight>`
  * itself performs.
+ *
+ * Call it from inside `whenContextReady`: during an upgrade of HTML that was parsed before
+ * the module loaded, `<convey-system>` may not have provided its registry yet.
  */
 export function nearestWeightRegistry(el: Element): ConveyWeightRegistry | undefined {
-  let node: Element | null = el
-  while (node) {
-    const found = registryOfElement.get(node)
-    if (found) return found
-    node = node.parentElement ?? (node.getRootNode() as ShadowRoot | null)?.host ?? null
+  return lookupProvided(registryOfElement, el)
+}
+
+function invalidWeightError(value: unknown): ConveyViolationError {
+  return new ConveyViolationError(
+    `CONVEY WEIGHT: ${JSON.stringify(value)} is not a weight. Use one of ${ConveyWeightLadder.join(', ')}.`,
+  )
+}
+
+/**
+ * Brings `id`'s registration in line with a `weight` attribute value.
+ *
+ * Absent attribute: `fallback` if there is one, otherwise the element unregisters. Unknown
+ * value: the registration falls back the same way and a `ConveyViolationError` is thrown, so
+ * a typo like `weight="hero"` is loud instead of becoming a made-up level that no rule
+ * recognises. State is updated before the throw, so the registry stays consistent for a caller
+ * that catches it (or, inside a custom-element callback, for the reported error).
+ */
+export function syncWeightRegistration(
+  registry: ConveyWeightRegistry | undefined,
+  id: unknown,
+  raw: string | null,
+  fallback?: ConveyWeight,
+): void {
+  if (raw !== null && !isConveyWeight(raw)) {
+    if (fallback !== undefined) registry?.register(id, fallback)
+    else registry?.unregister(id)
+    throw invalidWeightError(raw)
   }
-  return undefined
+  const weight = raw ?? fallback
+  if (weight === undefined) registry?.unregister(id)
+  else registry?.register(id, weight)
 }
 
 /**
@@ -252,25 +291,29 @@ export function nearestWeightRegistry(el: Element): ConveyWeightRegistry | undef
  * `DisposableEffect`. Reacts to a live `weight` attribute change via
  * `attributeChangedCallback`.
  */
-export class ConveyWeightElement extends HTMLElement {
+export class ConveyWeightElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['weight']
   }
 
   #registry: ConveyWeightRegistry | undefined
+  #cancelPending: (() => void) | undefined
 
   connectedCallback(): void {
-    this.#registry = nearestWeightRegistry(this)
-    this.#registerCurrent()
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#registry = nearestWeightRegistry(this)
+      this.#registerCurrent()
+    })
   }
 
   disconnectedCallback(): void {
+    this.#cancelPending?.()
     this.#registry?.unregister(this)
     this.#registry = undefined
   }
 
   attributeChangedCallback(name: string): void {
-    if (name === 'weight' && this.isConnected) this.#registerCurrent()
+    if (name === 'weight' && this.#registry !== undefined) this.#registerCurrent()
   }
 
   /** The level this element's declaration currently resolves to, or `undefined` when
@@ -280,9 +323,7 @@ export class ConveyWeightElement extends HTMLElement {
   }
 
   #registerCurrent(): void {
-    const weight = this.getAttribute('weight') as ConveyWeight | null
-    if (weight === null) return
-    this.#registry?.register(this, weight)
+    syncWeightRegistration(this.#registry, this, this.getAttribute('weight'))
   }
 }
 

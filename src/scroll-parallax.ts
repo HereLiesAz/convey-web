@@ -1,3 +1,5 @@
+import { ConveyMotionPolicy } from './tokens/motion.js'
+
 /**
  * The scroll-linked-animation infrastructure Part XII (§12.5, "The Body Block") of the
  * Conveyance Manifesto calls for — neither the DOM's `scroll` event model nor any part of this
@@ -60,12 +62,23 @@ export interface ConveyScrollParallaxItem {
  * `transform`/`opacity` directly — the same "read position, write a transform, skip
  * recomposition/re-render" discipline `convey`'s own `Modifier.conveyScrollParallax` uses via
  * `graphicsLayer`.
+ *
+ * Layout changes recompute too: a `ResizeObserver` on the container and on every item, so an
+ * item that is laid out hidden (or resized) is revealed without waiting for a scroll event.
+ * Under `ConveyMotionPolicy` `rest` there is no entrance to perform, so items sit at their
+ * settled state (opacity and transform cleared) — present, not parked off-screen.
+ *
+ * `unregister()` and `destroy()` give each item back the inline `opacity`/`transform` it had
+ * when it was registered; a destroyed controller never leaves a line stuck at `opacity: 0`.
  */
 export class ConveyScrollParallaxController {
   #container: HTMLElement
   #entranceZoneFraction: number
   #items: ConveyScrollParallaxItem[] = []
+  #originals = new Map<ConveyScrollParallaxItem, { opacity: string; transform: string }>()
   #rafHandle: number | null = null
+  #resizeObserver: ResizeObserver | undefined
+  #unsubscribePolicy: (() => void) | undefined
   #scheduleUpdate = (): void => {
     if (this.#rafHandle !== null) return
     this.#rafHandle = requestAnimationFrame(() => {
@@ -78,20 +91,44 @@ export class ConveyScrollParallaxController {
     this.#container = container
     this.#entranceZoneFraction = entranceZoneFraction
     container.addEventListener('scroll', this.#scheduleUpdate, { passive: true })
+    if (typeof ResizeObserver !== 'undefined') {
+      this.#resizeObserver = new ResizeObserver(this.#scheduleUpdate)
+      this.#resizeObserver.observe(container)
+    }
+    this.#unsubscribePolicy = ConveyMotionPolicy.subscribe(this.#scheduleUpdate)
   }
 
   /** Registers `item` for the entrance effect. Returns an unregister function. */
   register(item: ConveyScrollParallaxItem): () => void {
     this.#items.push(item)
+    this.#originals.set(item, { opacity: item.element.style.opacity, transform: item.element.style.transform })
+    this.#resizeObserver?.observe(item.element)
     this.#scheduleUpdate()
-    return () => {
-      this.#items = this.#items.filter((existing) => existing !== item)
+    return () => this.#release(item)
+  }
+
+  #release(item: ConveyScrollParallaxItem): void {
+    if (!this.#items.includes(item)) return
+    this.#items = this.#items.filter((existing) => existing !== item)
+    this.#resizeObserver?.unobserve(item.element)
+    const original = this.#originals.get(item)
+    this.#originals.delete(item)
+    if (original) {
+      item.element.style.opacity = original.opacity
+      item.element.style.transform = original.transform
     }
   }
 
   #update(): void {
+    const rest = ConveyMotionPolicy.current === 'rest'
     const viewportRect = this.#container.getBoundingClientRect()
     for (const item of this.#items) {
+      if (rest) {
+        const original = this.#originals.get(item)
+        item.element.style.opacity = original?.opacity ?? ''
+        item.element.style.transform = original?.transform ?? ''
+        continue
+      }
       const itemRect = item.element.getBoundingClientRect()
       const itemTopInViewport = itemRect.top - viewportRect.top
       const progress = ConveyScrollParallax.entranceProgress(itemTopInViewport, viewportRect.height, this.#entranceZoneFraction)
@@ -109,10 +146,12 @@ export class ConveyScrollParallaxController {
 
   destroy(): void {
     this.#container.removeEventListener('scroll', this.#scheduleUpdate)
+    this.#resizeObserver?.disconnect()
+    this.#unsubscribePolicy?.()
     if (this.#rafHandle !== null) {
       cancelAnimationFrame(this.#rafHandle)
       this.#rafHandle = null
     }
-    this.#items = []
+    for (const item of [...this.#items]) this.#release(item)
   }
 }

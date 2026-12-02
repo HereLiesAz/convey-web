@@ -1,3 +1,5 @@
+import { ConveyElementBase } from './base.js'
+import { ConveyMotionPolicy } from './tokens/motion.js'
 import { ConveyPracticeRegistry } from './practice.js'
 
 /**
@@ -19,8 +21,15 @@ import { ConveyPracticeRegistry } from './practice.js'
  * `<span>` with no burst rather than throwing.
  *
  * A `ConveyPracticeRegistry` (own instance by default, or shared via the `registry` property)
- * remembers "already taught": once a real click has been recorded for this instance's key, the
- * burst never fires again.
+ * remembers "already taught": once a real activation has been recorded for this instance's key,
+ * the burst never fires again. The key is the element itself unless `practice-key` names a
+ * shared one, so two "Delete" acts do not teach (or silence) each other by sharing a label. The
+ * burst also fires at most once per element, not on every reconnect or text change; it is
+ * skipped entirely under `ConveyMotionPolicy`'s `rest`.
+ *
+ * The marker is a real control: a focusable `role="button"` named by its text that Enter and
+ * Space activate like a click, so an Act written in prose is as operable from the keyboard as
+ * from a pointer.
  *
  * ```html
  * <convey-act-text text="terms of service"></convey-act-text>
@@ -28,31 +37,47 @@ import { ConveyPracticeRegistry } from './practice.js'
  *   document.querySelector('convey-act-text').addEventListener('convey-click', () => openTerms())
  * </script>
  * ```
+ *
+ * Attributes: `text` (the label; falls back to the element's own text content) and
+ * `practice-key` (optional shared practice identity).
  */
-export class ConveyActTextElement extends HTMLElement {
+export class ConveyActTextElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['text']
+    return ['text', 'practice-key']
   }
 
-  #shadow: ShadowRoot
-  #host: HTMLElement
+  #marker!: HTMLElement
   #registry: ConveyPracticeRegistry = new ConveyPracticeRegistry()
+  #told = false
+  #tellTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
         .marker { text-decoration: underline; cursor: pointer; }
+        .marker:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       </style>
-      <span class="marker" part="marker"></span>
+      <span class="marker" part="marker" role="button" tabindex="0"></span>
     `
-    this.#host = this.#shadow.querySelector('.marker')!
+    this.#marker = shadow.querySelector('.marker')!
+    this.#marker.addEventListener('click', () => this.#activate())
+    this.#marker.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      this.#activate()
+    })
   }
 
   connectedCallback(): void {
     this.#render()
+  }
+
+  disconnectedCallback(): void {
+    if (this.#tellTimer !== undefined) clearTimeout(this.#tellTimer)
+    this.#tellTimer = undefined
   }
 
   attributeChangedCallback(): void {
@@ -68,37 +93,40 @@ export class ConveyActTextElement extends HTMLElement {
   }
 
   #key(): unknown {
-    return this.getAttribute('text') ?? this.textContent ?? this
+    return this.getAttribute('practice-key') ?? this
+  }
+
+  #activate(): void {
+    this.#registry.recordOperation(this.#key())
+    this.dispatchEvent(new CustomEvent('convey-click'))
   }
 
   #render(): void {
     const text = this.getAttribute('text') ?? this.textContent ?? ''
-    this.#host.innerHTML = ''
+    this.#marker.replaceChildren()
+    this.#marker.setAttribute('aria-label', text)
+    if (this.#tellTimer !== undefined) clearTimeout(this.#tellTimer)
+    this.#tellTimer = undefined
 
     const tagName = 'convey-kinetic-text'
     const isRegistered = typeof customElements !== 'undefined' && customElements.get(tagName) !== undefined
-    const alreadyTaught = this.#registry.operationCount(this.#key()) > 0
-
     const el: HTMLElement = isRegistered ? document.createElement(tagName) : document.createElement('span')
-    if (isRegistered) {
-      el.setAttribute('text', text)
-      el.setAttribute('burst-meaning', 'confirm')
-      if (!alreadyTaught) {
-        setTimeout(() => {
-          const burst = (el as unknown as { triggerBurst?: () => void }).triggerBurst
-          burst?.call(el)
-        }, TELL_DELAY_MS)
-      }
-    } else {
+    if (!isRegistered) {
       el.textContent = text
+      this.#marker.appendChild(el)
+      return
     }
 
-    el.addEventListener('click', () => {
-      this.#registry.recordOperation(this.#key())
-      this.dispatchEvent(new CustomEvent('convey-click'))
-    })
+    el.setAttribute('text', text)
+    el.setAttribute('burst-meaning', 'confirm')
+    this.#marker.appendChild(el)
 
-    this.#host.appendChild(el)
+    const due = !this.#told && this.#registry.operationCount(this.#key()) === 0 && ConveyMotionPolicy.current !== 'rest'
+    if (!due) return
+    this.#tellTimer = setTimeout(() => {
+      this.#told = true
+      ;(el as unknown as { triggerBurst?: () => void }).triggerBurst?.()
+    }, TELL_DELAY_MS)
   }
 }
 

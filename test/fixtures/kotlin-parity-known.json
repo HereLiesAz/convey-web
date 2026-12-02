@@ -1,0 +1,63 @@
+{
+  "verbRefDiffs": [
+    [
+      "1820302",
+      "Emotion",
+      "Perception"
+    ],
+    [
+      "1593937",
+      "Punctual",
+      "Contact"
+    ],
+    [
+      "75021",
+      "Emotion",
+      "Scalar"
+    ],
+    [
+      "309310",
+      "Punctual",
+      "Scalar"
+    ],
+    [
+      "1884974",
+      "SubtleBody",
+      "Scalar"
+    ],
+    [
+      "1559055",
+      "Punctual",
+      "Contact"
+    ],
+    [
+      "322151",
+      "StateMetaphor",
+      "Scalar"
+    ],
+    [
+      "2075462",
+      "PurePath",
+      "MannerAgent"
+    ]
+  ],
+  "verbRefOnlyKotlin": [],
+  "verbRefOnlyWeb": [
+    [
+      "409643",
+      "Scalar"
+    ],
+    [
+      "410406",
+      "Scalar"
+    ]
+  ],
+  "verbPrimarySenseClassDiffs": 22,
+  "verbSynsetDomainDiffs": 0,
+  "verbExcOnlyKotlin": 0,
+  "verbExcOnlyWeb": 0,
+  "verbExcDifferentBase": 0,
+  "verbLemmaOffsetOrderDiffs": 0,
+  "nounAnimacyOrCountabilityDiffs": 0,
+  "nounLemmaDiffs": 0
+}

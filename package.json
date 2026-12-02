@@ -53,10 +53,12 @@
     "material-shapes-ts": "^0.3.0"
   },
   "devDependencies": {
+    "@vitest/browser-playwright": "^4.1.12",
     "jsdom": "^25.0.1",
+    "playwright": "^1.63.0",
     "typescript": "^5.7.3",
     "vite": "^7.1.12",
-    "vite-plugin-dts": "^4.4.0",
-    "vitest": "^3.2.4"
+    "vite-plugin-dts": "^5.1.2",
+    "vitest": "^4.1.12"
   }
 }

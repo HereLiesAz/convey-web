@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 
@@ -106,10 +107,15 @@ export class ConveyReversalState<T> {
 
 /**
  * Wraps a single item's display. When `item` is `state.pending`, this collapses to the
- * `residue` slot (a compact, clickable "undo" residue — defaults to a plain "Undo" label
- * when nothing is slotted) for `window-ms`; letting that window elapse without a click
- * commits the destruction via `state.commit()`. Clicking the residue restores the item via
- * `state.restore()`.
+ * `residue` slot (a compact "undo" residue — defaults to a plain "Undo" label when nothing is
+ * slotted) for `window-ms`; letting that window elapse without a click commits the destruction
+ * via `state.commit()`. Activating the residue restores the item via `state.restore()`.
+ *
+ * The residue is a real control: a focusable `role="button"` that Enter and Space activate,
+ * announced through a polite live region when it appears ("<label> removed"), so undo is as
+ * reachable from the keyboard and a screen reader as from a pointer. The window is a timer the
+ * person did not choose, so it does not elapse while the residue holds focus; it restarts when
+ * focus leaves.
  *
  * Attributes:
  * - `window-ms` — how long the residue stays reversible (default `4000`). The framework's
@@ -117,56 +123,93 @@ export class ConveyReversalState<T> {
  *   message is quick to reconsider, a whole conversation deserves longer — so set this per
  *   instance rather than relying on one fixed value everywhere.
  * - `residue-height` — the collapsed height while showing the residue (default `40px`).
+ * - `label` — what was removed (default `Item`): the announcement says "<label> removed", and
+ *   the default residue reads "Undo <label>". A slotted residue is named by its own content.
  *
  * Properties (not attributes — both carry live values an attribute string can't express):
- * `item` (the value this instance represents) and `state` (its `ConveyReversalState`).
+ * `item` (the value this instance represents) and `state` (its `ConveyReversalState`). The
+ * subscription follows the element's connection: moving it in the DOM keeps it in sync.
  *
  * Slots: `content` (ordinary display), `residue` (optional custom residue content).
  */
-export class ConveyReversalElement extends HTMLElement {
+export class ConveyReversalElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['window-ms', 'residue-height']
+    return ['window-ms', 'residue-height', 'label']
   }
 
-  #shadow: ShadowRoot
-  #box: HTMLElement
-  #residueDefault: HTMLElement
+  #shadow!: ShadowRoot
+  #box!: HTMLElement
+  #residue!: HTMLElement
+  #contentSlot!: HTMLSlotElement
+  #status!: HTMLElement
+  #what!: HTMLElement
   #item: unknown = undefined
   #state: ConveyReversalState<unknown> | undefined
   #unsubscribe: (() => void) | undefined
   #timer: ReturnType<typeof setTimeout> | undefined
-  #currentlyResidue = false
+  #isResidue = false
+  #held = false
 
   constructor() {
     super()
     this.#shadow = this.attachShadow({ mode: 'open' })
     this.#shadow.innerHTML = `
       <style>
-        :host { display: block; overflow: hidden; }
+        :host { display: block; overflow: hidden; position: relative; }
         .box { box-sizing: border-box; }
-        .residue-default { cursor: pointer; }
+        .residue { cursor: pointer; display: none; height: 100%; }
+        .residue:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+        .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
       <div class="box" part="box">
         <slot name="content"></slot>
-        <slot name="residue"><span class="residue-default" part="residue">Undo</span></slot>
+        <div class="residue" part="residue" role="button" tabindex="0">
+          <slot name="residue"><span class="residue-default">Undo<span class="what"></span></span></slot>
+        </div>
       </div>
+      <div class="status" role="status" aria-live="polite"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
-    this.#residueDefault = this.#shadow.querySelector('.residue-default')!
-    this.#box.addEventListener('click', () => {
-      if (this.#currentlyResidue) this.#state?.restore()
+    this.#residue = this.#shadow.querySelector('.residue')!
+    this.#contentSlot = this.#shadow.querySelector('slot[name="content"]')!
+    this.#status = this.#shadow.querySelector('.status')!
+    this.#what = this.#shadow.querySelector('.what')!
+
+    this.#residue.addEventListener('click', () => this.#state?.restore())
+    this.#residue.addEventListener('keydown', (e) => {
+      if (e.target !== this.#residue) return
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        this.#state?.restore()
+      }
+    })
+    this.#residue.addEventListener('focusin', () => {
+      this.#held = true
+      this.#clearTimer()
+    })
+    this.#residue.addEventListener('focusout', () => {
+      this.#held = false
+      if (this.#isResidue) this.#startTimer()
     })
   }
 
   connectedCallback(): void {
     applyShape(this.#box, ConveyShape.None)
+    this.#subscribe()
     this.#render(false)
   }
 
   disconnectedCallback(): void {
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
-    if (this.#timer !== undefined) clearTimeout(this.#timer)
+    this.#clearTimer()
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (!this.isConnected) return
+    if (name === 'window-ms' && this.#isResidue && !this.#held) this.#startTimer()
+    else if (name === 'label') this.#labelResidue()
   }
 
   get item(): unknown {
@@ -183,10 +226,16 @@ export class ConveyReversalElement extends HTMLElement {
   }
 
   set state(value: ConveyReversalState<unknown> | undefined) {
-    this.#unsubscribe?.()
     this.#state = value
-    this.#unsubscribe = value?.onChange(() => this.#render(true))
-    if (this.isConnected) this.#render(false)
+    if (this.isConnected) {
+      this.#subscribe()
+      this.#render(false)
+    }
+  }
+
+  #subscribe(): void {
+    this.#unsubscribe?.()
+    this.#unsubscribe = this.#state?.onChange(() => this.#render(true))
   }
 
   #windowMs(): number {
@@ -195,39 +244,46 @@ export class ConveyReversalElement extends HTMLElement {
     return Number.isFinite(n) ? n : 4000
   }
 
+  #clearTimer(): void {
+    if (this.#timer !== undefined) clearTimeout(this.#timer)
+    this.#timer = undefined
+  }
+
+  #startTimer(): void {
+    this.#clearTimer()
+    this.#timer = setTimeout(() => this.#state?.commit(), this.#windowMs())
+  }
+
+  #labelResidue(): void {
+    this.#what.textContent = ` ${this.getAttribute('label') ?? 'Item'}`
+  }
+
   #render(reactToStateChange: boolean): void {
     const isPending = this.#state !== undefined && this.#state.pending === this.#item
-    this.#currentlyResidue = isPending
+    const wasResidue = this.#isResidue
+    this.#isResidue = isPending
     const residueHeight = this.getAttribute('residue-height') ?? '40px'
+    this.#clearTimer()
 
-    if (this.#timer !== undefined) {
-      clearTimeout(this.#timer)
-      this.#timer = undefined
-    }
-
-    const applyTarget = () => {
-      applyShape(this.#box, isPending ? ConveyShape.Small : ConveyShape.None)
-      this.#box.style.height = isPending ? residueHeight : ''
-      const contentSlot = this.#shadow.querySelector('slot[name="content"]') as HTMLSlotElement
-      const residueSlot = this.#shadow.querySelector('slot[name="residue"]') as HTMLSlotElement
-      contentSlot.style.display = isPending ? 'none' : ''
-      residueSlot.style.display = isPending ? '' : 'none'
-    }
-
-    if (reactToStateChange) {
-      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-      safeAnimate(this.#box, [{ height: this.#box.style.height || 'auto' }, { height: isPending ? residueHeight : 'auto' }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-      applyTarget()
-    } else {
-      applyTarget()
-    }
+    const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+    animateChange(
+      this.#box,
+      ['height'],
+      () => {
+        applyShape(this.#box, isPending ? ConveyShape.Small : ConveyShape.None)
+        this.#box.style.height = isPending ? residueHeight : ''
+        this.#contentSlot.style.display = isPending ? 'none' : ''
+        this.#residue.style.display = isPending ? 'block' : 'none'
+      },
+      { duration: durationMs, easing, animate: reactToStateChange && wasResidue !== isPending },
+    )
 
     if (isPending) {
-      this.#timer = setTimeout(() => this.#state?.commit(), this.#windowMs())
+      this.#labelResidue()
+      if (!wasResidue) this.#status.textContent = `${this.getAttribute('label') ?? 'Item'} removed. Undo available.`
+      if (!this.#held) this.#startTimer()
+    } else {
+      this.#status.textContent = ''
     }
   }
 }

@@ -1,46 +1,53 @@
-import { classify as classifyVerb, loadConveyVerbData, toConveyLife } from './verb.js'
+import { classify as classifyVerb, toConveyLife } from './verb.js'
 import type { ConveyVerbClass } from './verb.js'
-import { classify as classifyNoun, loadConveyNounData } from './noun.js'
+import { classify as classifyNoun } from './noun.js'
 import type { ConveyNounAnimacy, ConveyNounCountability } from './noun.js'
-import { ConveyKineticTextElement } from './kinetic-text.js'
-import { ConveyLife, type ConveyLifeProfile } from '../life.js'
+import { loadConveyLexicons } from './lexicons.js'
+import { lexiconsLoaded, subscribeLexicons } from './lexicon-state.js'
+import { motionRested, watchMotion } from './motion.js'
+import { tokenize } from './text.js'
+import { upgradeProperty } from './kinetic-text.js'
+import { ConveyLife, applyConveyLife, type ConveyLifeProfile } from '../life.js'
 import { ConveyScrollParallaxController, type ConveyParallaxDirection } from '../scroll-parallax.js'
 import { ConveyType, fontVariationSettings } from '../tokens/type.js'
 import { ConveyColor } from '../tokens/color.js'
+import { ConveyGrammar } from '../grammar.js'
+import { toCss } from '../tokens/motion.js'
 
 /**
- * `ConveyDesign`'s (Part XI) sibling for body-level prose — Part XII of the Conveyance
- * Manifesto, "The Body Block" (`docs/CONVEYANCE-FRAMEWORK.md` in `HereLiesAz/Conveyance`). The
- * web port of convey's `ConveyBody`/`ConveyBodyClassifier`.
+ * Body-level prose with verb-and-noun-aware weight and motion -- `ConveyDesign`'s sibling for
+ * paragraphs and block quotes. The web port of convey's `ConveyBody`/`ConveyBodyClassifier`.
  *
- * `<convey-body>` never chooses a paragraph's semantic role or touches its place in the
- * accessibility tree — it is strictly additive. Unlike `<convey-design>`'s per-line `motion`
- * (offered, never assumed — manifesto §4.2), every effect here applies to everything inside the
- * block, uniformly: prose read at length that sometimes moves and sometimes doesn't reads as
- * broken in a way an occasional heading does not.
+ * This component is specified by this package, not by the Conveyance canon. It was drafted as
+ * "Part XII, The Body Block" of an earlier revision of the framework document
+ * (`HereLiesAz/Conveyance`, commit 27339e6); the current canon has no such part, so nothing in
+ * `docs/CONVEYANCE-FRAMEWORK.md` at HEAD backs it.
  *
- * **Bundle placement, unlike `<convey-design>`:** `ConveyDesign`'s motion is optional, so it
- * lives in the main bundle and only opportunistically uses `<convey-kinetic-text>` if that
- * separate entry point happens to be loaded. `CONVEY BODY`'s classification is mandatory to its
- * defining feature (§12.2-§12.4) — there is no meaningful `ConveyBody` without it — so this
- * component lives in the `kinetic/` entry point itself rather than the main bundle. It calls
- * `loadConveyVerbData()`/`loadConveyNounData()` itself on first connect (idempotent, safe to
- * call alongside any other caller) and renders with plain, unclassified text (base weight, no
- * motion) until both resolve, then re-renders with full classification — progressive
- * enhancement, never a blocking requirement on the caller.
+ * **Structure is preserved.** Each line renders as a real `<p>` (paragraph) or `<blockquote>`
+ * (quote) holding ordinary words separated by ordinary spaces, so the text wraps, selects, is
+ * found by find-in-page and reads as prose to assistive technology. Content comes from the
+ * `lines` property or, when that is unset, from the element's own light-DOM `<p>`/
+ * `<blockquote>` children (which are also what shows with no script).
  *
- * **One classification, two outputs (§12.2).** [ConveyBodyClassifier] runs the same verb/noun
- * classification already built for kinetic typography (`classifyVerb`/`classifyNoun`) once per
- * word, and that single result drives both the emotive motion (§12.3, via the existing
- * `toConveyLife` mapping `<convey-kinetic-sentence>` already uses) and a fluid font weight
- * (§12.4) — no longer fixed per semantic level the way `ConveyDesign`'s `title`/`body` weights
- * are.
+ * **One classification, two outputs.** [ConveyBodyClassifier] runs the same verb/noun
+ * classification built for kinetic typography (`classifyVerb`/`classifyNoun`) once per word, on
+ * the word without its punctuation. That single result drives an idle motion (via the
+ * `toConveyLife` mapping `<convey-kinetic-sentence>` uses) and a font weight. Motion is per
+ * word, not per letter, so words keep their shaping and their wrapping.
  *
- * **Mandatory scroll-linked entrance (§12.5).** `<convey-body>` owns its own scroll container
- * (an internal `overflow-y: auto` viewport — set a CSS height on `<convey-body>` itself for it
- * to have room to scroll) rather than reading an externally supplied scroll state, using
- * `ConveyScrollParallaxController` (`../scroll-parallax.ts`) to drive every line's entrance,
- * direction keyed to role: `paragraph` enters horizontally, `quote` vertically.
+ * **Motion is offered, not forced.** `motion="off"` stills every word and entrance; so does
+ * `ConveyMotionPolicy` at `rest` (which `prefers-reduced-motion` sets). The weights stay, since
+ * they are type, not movement. Lines enter as they come into view: scroll-linked when the
+ * component is its own scroll container (give `<convey-body>` a CSS height smaller than its
+ * text), a one-shot entrance as each line scrolls into the page otherwise. Role sets the
+ * direction: `paragraph` horizontal, `quote` vertical.
+ *
+ * **Data.** The component loads the lexicons itself on connect (`load="connect"`, the
+ * default), when it first scrolls into view (`load="visible"`), or not at all (`load="manual"`,
+ * for pages that load them elsewhere). Until the data lands the words render plain; they
+ * re-render by themselves when it does. A failed load leaves the text as it was, fires
+ * `convey-lexicon-error`, and `retry()` tries again. `data-lexicon` on the element reads
+ * `idle | loading | ready | failed`.
  */
 export type ConveyBodyRole = 'paragraph' | 'quote'
 
@@ -68,10 +75,9 @@ const LIGHT_VERB_CLASSES = new Set<ConveyVerbClass>([
 ])
 
 /**
- * The one classification pass §12.2 describes, and the pure weight-delta math it spends on
- * §12.4's fluid weight — mirrors `convey`'s own `ConveyBodyClassifier.kt` exactly, so the two
- * platforms agree on the same weight-delta buckets even though the underlying lexicon calls are
- * async on this platform and synchronous there.
+ * The one classification pass and the pure weight-delta math it spends. The weight-delta
+ * buckets match `convey`'s own `ConveyBodyClassifier.kt`; the lexicon calls are async to load
+ * on this platform and synchronous once loaded.
  */
 export const ConveyBodyClassifier = {
   BASE_WEIGHT: 400,
@@ -79,7 +85,7 @@ export const ConveyBodyClassifier = {
   /**
    * Heavy: classes describing forceful, physical, or competitive action. Light: classes
    * describing mental/perceptual states or possession with no physical force behind it.
-   * Everything else stays at `BASE_WEIGHT` — a deliberate, documented judgment call in three
+   * Everything else stays at `BASE_WEIGHT` -- a deliberate, documented judgment call in three
    * buckets rather than 22 individually tuned deltas, in the same spirit as
    * `ConveyDesignSolver.inkScore`'s own ratio-tool framing.
    */
@@ -98,10 +104,11 @@ export const ConveyBodyClassifier = {
   },
 
   /**
-   * Classifies one word against `context` (its whole containing line). A word that resolves as
-   * a verb drives both outputs from its `ConveyVerbClass`; failing that, a word that resolves as
-   * a noun drives weight alone (nouns carry no motion mapping); anything neither lexicon can
-   * place renders still, at `BASE_WEIGHT`.
+   * Classifies one word against `context` (its whole containing line). Surrounding
+   * punctuation is ignored for the lookup, so "ran." classifies as "ran". A word that
+   * resolves as a verb drives both outputs from its `ConveyVerbClass`; failing that, a word
+   * that resolves as a noun drives weight alone (nouns carry no motion mapping); anything
+   * neither lexicon can place renders still, at `BASE_WEIGHT`.
    */
   classifyWord(word: string, context: string): ConveyBodyWordClassification {
     const verbClass = classifyVerb(word, context)
@@ -122,37 +129,45 @@ export const ConveyBodyClassifier = {
   },
 }
 
-let dataReadyPromise: Promise<void> | undefined
-
-function ensureDataLoaded(): Promise<void> {
-  if (dataReadyPromise === undefined) {
-    dataReadyPromise = Promise.all([loadConveyVerbData(), loadConveyNounData()]).then(() => undefined)
-  }
-  return dataReadyPromise
-}
+type LexiconState = 'idle' | 'loading' | 'ready' | 'failed'
 
 export class ConveyBodyElement extends HTMLElement {
+  static get observedAttributes(): string[] {
+    return ['motion', 'load']
+  }
+
   #shadow: ShadowRoot
   #viewport: HTMLElement
   #column: HTMLElement
-  #lines: ConveyBodyLine[] = []
+  #lines: ConveyBodyLine[] | undefined
   #color: string = ConveyColor.OnSurface
   #baseSizeSp = 16
   #parallaxDistancePx = 48
   #entranceZoneFraction = 0.5
+  #rows: Array<{ element: HTMLElement; role: ConveyBodyRole }> = []
+  #lifeHandles: Array<{ stop(): void }> = []
   #parallax: ConveyScrollParallaxController | undefined
   #unregisterFns: Array<() => void> = []
-  #classified = false
+  #entranceObserver: IntersectionObserver | undefined
+  #entranceAnimations: Animation[] = []
+  #resizeObserver: ResizeObserver | undefined
+  #lightObserver: MutationObserver | undefined
+  #loadObserver: IntersectionObserver | undefined
+  #unsubscribeLexicons: (() => void) | undefined
+  #unwatchMotion: (() => void) | undefined
+  #lexicon: LexiconState = 'idle'
 
   constructor() {
     super()
     this.#shadow = this.attachShadow({ mode: 'open' })
     this.#shadow.innerHTML = `
       <style>
-        :host { display: block; height: 100%; }
+        :host { display: block; }
         .viewport { height: 100%; overflow-y: auto; }
         .column { display: flex; flex-direction: column; gap: 12px; }
-        .row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+        .row { margin: 0; }
+        blockquote.row { padding-inline-start: 12px; border-inline-start: 2px solid currentColor; }
+        .w { display: inline-block; }
       </style>
       <div class="viewport" part="viewport">
         <div class="column" part="column"></div>
@@ -163,22 +178,49 @@ export class ConveyBodyElement extends HTMLElement {
   }
 
   connectedCallback(): void {
-    this.#parallax = new ConveyScrollParallaxController(this.#viewport, this.#entranceZoneFraction)
-    this.#render()
-    ensureDataLoaded().then(() => {
-      this.#classified = true
-      if (this.isConnected) this.#render()
+    for (const name of ['lines', 'color', 'baseSizeSp', 'parallaxDistancePx']) upgradeProperty(this, name)
+    this.#unsubscribeLexicons = subscribeLexicons(() => {
+      if (lexiconsLoaded()) this.#setLexicon('ready')
+      this.#render()
     })
+    this.#unwatchMotion = watchMotion(() => this.#render())
+    this.#lightObserver = new MutationObserver(() => {
+      if (this.#lines === undefined) this.#render()
+    })
+    this.#lightObserver.observe(this, { childList: true, characterData: true, subtree: true })
+    if (typeof ResizeObserver !== 'undefined') {
+      this.#resizeObserver = new ResizeObserver(() => this.#syncEntrance())
+      this.#resizeObserver.observe(this.#viewport)
+      this.#resizeObserver.observe(this.#column)
+    }
+    if (lexiconsLoaded()) this.#lexicon = 'ready'
+    this.#render()
+    this.#startLoading()
   }
 
   disconnectedCallback(): void {
-    this.#parallax?.destroy()
-    this.#parallax = undefined
-    this.#unregisterFns = []
+    this.#teardownEntrance()
+    this.#stopLife()
+    this.#resizeObserver?.disconnect()
+    this.#resizeObserver = undefined
+    this.#lightObserver?.disconnect()
+    this.#lightObserver = undefined
+    this.#loadObserver?.disconnect()
+    this.#loadObserver = undefined
+    this.#unsubscribeLexicons?.()
+    this.#unsubscribeLexicons = undefined
+    this.#unwatchMotion?.()
+    this.#unwatchMotion = undefined
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (!this.isConnected) return
+    if (name === 'motion') this.#render()
+    else this.#startLoading()
   }
 
   get lines(): ConveyBodyLine[] {
-    return this.#lines
+    return this.#lines ?? this.#readLightDom()
   }
   set lines(value: ConveyBodyLine[]) {
     this.#lines = value
@@ -209,43 +251,170 @@ export class ConveyBodyElement extends HTMLElement {
     if (this.isConnected) this.#render()
   }
 
-  #render(): void {
-    for (const unregister of this.#unregisterFns) unregister()
-    this.#unregisterFns = []
-    this.#column.innerHTML = ''
-
-    for (const line of this.#lines) {
-      const role: ConveyBodyRole = line.role ?? 'paragraph'
-      const row = document.createElement('div')
-      row.className = 'row'
-
-      const words = line.text.split(/\s+/).filter((w) => w.length > 0)
-      for (const word of words) {
-        const el = this.#createWordElement(word, line.text)
-        row.appendChild(el)
-      }
-
-      this.#column.appendChild(row)
-      const unregister = this.#parallax!.register({ element: row, direction: ROLE_DIRECTION[role], distancePx: this.#parallaxDistancePx })
-      this.#unregisterFns.push(unregister)
-    }
-
-    this.#parallax?.recompute()
+  /** Loads the lexicons again after a failure (a no-op while loading or once loaded). */
+  retry(): Promise<void> {
+    return this.#load()
   }
 
-  #createWordElement(word: string, context: string): HTMLElement {
-    const classification = this.#classified
-      ? ConveyBodyClassifier.classifyWord(word, context)
-      : { word, idle: ConveyLife.None, weight: ConveyBodyClassifier.BASE_WEIGHT }
+  #setLexicon(state: LexiconState): void {
+    this.#lexicon = state
+    this.dataset['lexicon'] = state
+  }
 
-    const el = document.createElement('convey-kinetic-text') as ConveyKineticTextElement
-    el.setAttribute('text', word)
-    el.idle = classification.idle
-    el.style.color = this.#color
-    el.style.fontSize = `${this.#baseSizeSp}px`
-    el.style.fontFamily = `'${ConveyType.FontFamily}'`
-    ;(el.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings = fontVariationSettings({ Weight: classification.weight })
-    return el
+  #startLoading(): void {
+    this.#loadObserver?.disconnect()
+    this.#loadObserver = undefined
+    if (lexiconsLoaded()) {
+      this.#setLexicon('ready')
+      return
+    }
+    const mode = this.getAttribute('load') ?? 'connect'
+    if (mode === 'manual') {
+      this.#setLexicon('idle')
+    } else if (mode === 'visible' && typeof IntersectionObserver !== 'undefined') {
+      this.#setLexicon('idle')
+      this.#loadObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          this.#loadObserver?.disconnect()
+          this.#loadObserver = undefined
+          void this.#load()
+        }
+      })
+      this.#loadObserver.observe(this)
+    } else {
+      void this.#load()
+    }
+  }
+
+  #load(): Promise<void> {
+    if (this.#lexicon === 'loading' || lexiconsLoaded()) return Promise.resolve()
+    this.#setLexicon('loading')
+    return loadConveyLexicons().then(
+      () => this.#setLexicon('ready'),
+      (error: unknown) => {
+        this.#setLexicon('failed')
+        this.dispatchEvent(new CustomEvent('convey-lexicon-error', { detail: { error } }))
+      },
+    )
+  }
+
+  #readLightDom(): ConveyBodyLine[] {
+    const lines: ConveyBodyLine[] = []
+    for (const node of Array.from(this.childNodes)) {
+      const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      if (text.length === 0) continue
+      const role: ConveyBodyRole = node instanceof Element && node.tagName === 'BLOCKQUOTE' ? 'quote' : 'paragraph'
+      lines.push({ text, role })
+    }
+    return lines
+  }
+
+  #stopLife(): void {
+    for (const handle of this.#lifeHandles) handle.stop()
+    this.#lifeHandles = []
+  }
+
+  #render(): void {
+    this.#teardownEntrance()
+    this.#stopLife()
+    this.#column.replaceChildren()
+    this.#rows = []
+    const rested = motionRested(this)
+    const classified = lexiconsLoaded()
+
+    this.#column.style.color = this.#color
+    this.#column.style.fontSize = `${this.#baseSizeSp}px`
+    this.#column.style.fontFamily = `'${ConveyType.FontFamily}'`
+
+    for (const line of this.lines) {
+      const role: ConveyBodyRole = line.role ?? 'paragraph'
+      const row = document.createElement(role === 'quote' ? 'blockquote' : 'p')
+      row.className = 'row'
+      row.setAttribute('part', role)
+
+      const tokens = tokenize(line.text)
+      tokens.forEach((token, i) => {
+        let classification: ConveyBodyWordClassification = { word: token.text, idle: ConveyLife.None, weight: ConveyBodyClassifier.BASE_WEIGHT }
+        if (classified && token.lookup !== '') {
+          try {
+            classification = ConveyBodyClassifier.classifyWord(token.text, line.text)
+          } catch {
+            // Data replaced or torn down mid-render: keep the plain word.
+          }
+        }
+        const word = document.createElement('span')
+        word.className = 'w'
+        word.textContent = token.text
+        ;(word.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings = fontVariationSettings({ Weight: classification.weight })
+        row.appendChild(word)
+        if (i < tokens.length - 1) row.appendChild(document.createTextNode(' '))
+        if (!rested) this.#lifeHandles.push(applyConveyLife(word, classification.idle, { phaseOffsetMs: i * 70 }))
+      })
+
+      this.#column.appendChild(row)
+      this.#rows.push({ element: row, role })
+    }
+
+    this.#syncEntrance()
+  }
+
+  #teardownEntrance(): void {
+    for (const unregister of this.#unregisterFns) unregister()
+    this.#unregisterFns = []
+    this.#parallax?.destroy()
+    this.#parallax = undefined
+    this.#entranceObserver?.disconnect()
+    this.#entranceObserver = undefined
+    for (const anim of this.#entranceAnimations) anim.cancel()
+    this.#entranceAnimations = []
+    for (const { element } of this.#rows) {
+      element.style.opacity = ''
+      element.style.transform = ''
+    }
+  }
+
+  /**
+   * Chooses the entrance for the current geometry: scroll-linked when the viewport really
+   * scrolls, a one-shot per-line entrance when the text sits in the page's flow (a
+   * scroll-linked entrance with nothing to scroll would leave the lower lines faded for good).
+   */
+  #syncEntrance(): void {
+    this.#teardownEntrance()
+    if (this.#rows.length === 0 || motionRested(this)) return
+    const scrollable = this.#viewport.scrollHeight > this.#viewport.clientHeight + 1
+    if (scrollable) {
+      this.#parallax = new ConveyScrollParallaxController(this.#viewport, this.#entranceZoneFraction)
+      for (const { element, role } of this.#rows) {
+        this.#unregisterFns.push(
+          this.#parallax.register({ element, direction: ROLE_DIRECTION[role], distancePx: this.#parallaxDistancePx }),
+        )
+      }
+      this.#parallax.recompute()
+      return
+    }
+    if (typeof IntersectionObserver === 'undefined' || typeof this.#rows[0]!.element.animate !== 'function') return
+
+    const { durationMs, easing } = toCss(ConveyGrammar.Default.get('reveal'))
+    const byElement = new Map<Element, Animation>()
+    for (const { element, role } of this.#rows) {
+      const from = role === 'quote' ? `translateY(${this.#parallaxDistancePx}px)` : `translateX(${this.#parallaxDistancePx}px)`
+      const anim = element.animate(
+        [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
+        { duration: durationMs, easing, fill: 'backwards' },
+      )
+      anim.pause()
+      anim.addEventListener('finish', () => anim.cancel())
+      byElement.set(element, anim)
+      this.#entranceAnimations.push(anim)
+    }
+    this.#entranceObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        byElement.get(entry.target)?.play()
+        this.#entranceObserver?.unobserve(entry.target)
+      }
+    }, { threshold: 0.15 })
+    for (const { element } of this.#rows) this.#entranceObserver.observe(element)
   }
 }
 

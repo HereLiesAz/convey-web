@@ -1,21 +1,31 @@
+import { ConveyElementBase } from './base.js'
+import { lookupProvided, whenContextReady } from './context.js'
 import { ConveyViolationError } from './weight.js'
 
 /**
  * The jobs an element can do, per Part IV ("Channel Economy") of the Conveyance Manifesto
  * framework spec — the web port of convey's `ConveyJob`.
  */
-export type ConveyJob =
-  | 'invite'
-  | 'locate'
-  | 'progress'
-  | 'report'
-  | 'identify'
-  | 'group'
-  | 'separate'
-  | 'warn'
-  | 'confirm'
-  | 'navigate'
-  | 'interrupt'
+export const ConveyJobs = [
+  'invite',
+  'locate',
+  'progress',
+  'report',
+  'identify',
+  'group',
+  'separate',
+  'warn',
+  'confirm',
+  'navigate',
+  'interrupt',
+] as const
+
+export type ConveyJob = (typeof ConveyJobs)[number]
+
+/** True when `value` names one of the jobs. Anything else is not a job and earns no credit. */
+export function isConveyJob(value: unknown): value is ConveyJob {
+  return typeof value === 'string' && (ConveyJobs as readonly string[]).includes(value)
+}
 
 /**
  * Employment — Law 4: "Every element does at least four jobs. Elements with fewer get merged;
@@ -38,7 +48,9 @@ export class ConveyEmploymentRegistry {
   private readonly registry = new Map<unknown, { jobs: ReadonlySet<ConveyJob>; ambient: boolean }>()
   private readonly minimumJobs: number
   readonly ambientBudget: number
-  private readonly enforce: boolean
+
+  /** Whether an under-employed element or an exhausted ambient budget throws. Settable at runtime. */
+  enforce: boolean
 
   constructor(options: { minimumJobs?: number; ambientBudget?: number; enforce?: boolean } = {}) {
     this.minimumJobs = options.minimumJobs ?? 4
@@ -52,8 +64,28 @@ export class ConveyEmploymentRegistry {
    * called from a custom element's `connectedCallback`.
    */
   register(id: unknown, jobs: ReadonlySet<ConveyJob>, ambient = false): void {
-    this.registry.set(id, { jobs, ambient })
-    if (this.enforce) this.validate(jobs, ambient)
+    // A name outside `ConveyJobs` is not a job: crediting it would be padding the list with
+    // imaginary work, the exact thing this law exists to catch. Only real jobs are recorded.
+    const unknown = [...jobs].filter((job) => !isConveyJob(job))
+    const real: ReadonlySet<ConveyJob> = unknown.length === 0 ? jobs : new Set([...jobs].filter(isConveyJob))
+    this.registry.set(id, { jobs: real, ambient })
+    if (!this.enforce) return
+
+    let thrown: unknown
+    try {
+      this.validate(real, ambient)
+    } catch (e) {
+      thrown = e
+    }
+    if (unknown.length > 0) {
+      throw new ConveyViolationError(
+        `CONVEY EMPLOYMENT VIOLATION: ${unknown.map((u) => JSON.stringify(u)).join(', ')} ` +
+          `${unknown.length === 1 ? 'is' : 'are'} not ${unknown.length === 1 ? 'a job' : 'jobs'}. ` +
+          `The jobs are ${ConveyJobs.join(', ')}.` +
+          (thrown instanceof Error ? `\n${thrown.message}` : ''),
+      )
+    }
+    if (thrown) throw thrown
   }
 
   unregister(id: unknown): void {
@@ -114,21 +146,14 @@ export function provideEmploymentRegistry(root: Element, registry: ConveyEmploym
 
 /**
  * The nearest ancestor `ConveyEmploymentRegistry` for `el`, walking up through shadow-DOM
- * boundaries, or `undefined` if none was provided. Unlike `ConveyWeightRegistry`,
- * `<convey-system>` does not provide one of these by default (matching the Kotlin original's
- * own documented asymmetry — `LocalConveyEmploymentRegistry` has no non-default value from
- * `ConveySystem` either): reading with nothing provided always falls back to a fresh,
- * per-element, *unshared* registry, the same as `staticCompositionLocalOf { ConveyEmploymentRegistry() }`
- * handing every unprovided reader its own default instance rather than one they all share.
+ * boundaries, or `undefined` if none was provided. `<convey-system>` provides one, so every
+ * `<convey-employment>` inside it shares the surface's ambient budget (the Kotlin original's
+ * `ConveySystem` does not, and each unprovided reader there gets its own default instance —
+ * a budget no element can ever exhaust). Outside a `<convey-system>`, an unprovided element
+ * falls back to a fresh, unshared registry.
  */
 export function nearestEmploymentRegistry(el: Element): ConveyEmploymentRegistry | undefined {
-  let node: Element | null = el
-  while (node) {
-    const found = registryOfElement.get(node)
-    if (found) return found
-    node = node.parentElement ?? (node.getRootNode() as ShadowRoot | null)?.host ?? null
-  }
-  return undefined
+  return lookupProvided(registryOfElement, el)
 }
 
 /**
@@ -144,35 +169,40 @@ export function nearestEmploymentRegistry(el: Element): ConveyEmploymentRegistry
  * ancestor registry (or a fresh, unshared one — see `nearestEmploymentRegistry`) on
  * `connectedCallback`, unregisters on `disconnectedCallback`.
  */
-export class ConveyEmploymentElement extends HTMLElement {
+export class ConveyEmploymentElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['jobs', 'ambient']
   }
 
   #registry: ConveyEmploymentRegistry | undefined
+  #cancelPending: (() => void) | undefined
 
   connectedCallback(): void {
-    this.#registry = nearestEmploymentRegistry(this) ?? new ConveyEmploymentRegistry()
-    this.#registerCurrent()
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#registry = nearestEmploymentRegistry(this) ?? new ConveyEmploymentRegistry()
+      this.#registerCurrent()
+    })
   }
 
   disconnectedCallback(): void {
+    this.#cancelPending?.()
     this.#registry?.unregister(this)
     this.#registry = undefined
   }
 
   attributeChangedCallback(): void {
-    if (this.isConnected) this.#registerCurrent()
+    if (this.#registry !== undefined) this.#registerCurrent()
   }
 
   #jobs(): Set<ConveyJob> {
     const raw = this.getAttribute('jobs')
     if (raw === null) return new Set()
+    // Unknown names pass through on purpose: the registry reports them.
     return new Set(
       raw
         .split(',')
         .map((s) => s.trim())
-        .filter((s): s is ConveyJob => s.length > 0) as ConveyJob[],
+        .filter((s) => s.length > 0) as ConveyJob[],
     )
   }
 

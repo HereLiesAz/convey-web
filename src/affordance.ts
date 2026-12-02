@@ -1,4 +1,5 @@
-import { safeAnimate } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyGrammar } from './grammar.js'
 
 /**
@@ -51,18 +52,25 @@ export const ConveyAffordance = {
   }),
 } as const
 
-/** Stops a running affordance loop and restores the element's transform, if `applyConveyAffordance` returned one. */
+/** Cancels a pending or running affordance. */
 export interface ConveyAffordanceHandle {
   stop(): void
+  /** True once the hint has actually been shown (its delay elapsed). A hint that never ran has taught nothing. */
+  readonly played: boolean
 }
 
 /**
  * Applies `affordance` to `el`. Returns a handle whose `stop()` cancels any pending timer or
- * looping animation and restores `el`'s transform to identity — call it when `el` unmounts,
- * or whenever you'd re-run this with a new `key` (see the Kotlin original's `key` parameter:
- * there is no automatic re-run here, since there's no composition lifecycle to hook a key
- * comparison into — call `applyConveyAffordance` again yourself when the element's role
- * changes and should teach itself again).
+ * running animation — call it when `el` unmounts, or whenever you'd re-run this with a new
+ * `key` (see the Kotlin original's `key` parameter: there is no automatic re-run here, since
+ * there's no composition lifecycle to hook a key comparison into — call
+ * `applyConveyAffordance` again yourself when the element's role changes and should teach
+ * itself again).
+ *
+ * The hint is motion, so it follows `ConveyMotionPolicy`: under `rest` nothing moves (the
+ * lesson is simply not taught this way), and `drag-hint`, the only looping hint, stops after
+ * the cycle in flight once the level leaves `full`. A `meaning` the grammar lacks throws here,
+ * at the call site, not later from inside a timer.
  */
 export function applyConveyAffordance(
   el: HTMLElement,
@@ -71,13 +79,30 @@ export function applyConveyAffordance(
 ): ConveyAffordanceHandle {
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
+  let played = false
   let cleanupListener: (() => void) | undefined
+  let running: Animation | undefined
 
   const stop = () => {
     stopped = true
     if (timer !== undefined) clearTimeout(timer)
     cleanupListener?.()
-    el.style.transform = ''
+    running?.cancel()
+    running = undefined
+  }
+  const handle: ConveyAffordanceHandle = {
+    stop,
+    get played() {
+      return played
+    },
+  }
+
+  const later = (delay: number, play: () => void) => {
+    timer = setTimeout(() => {
+      if (stopped) return
+      played = true
+      play()
+    }, delay)
   }
 
   switch (affordance.kind) {
@@ -87,32 +112,25 @@ export function applyConveyAffordance(
     case 'press-hint': {
       const scaleTarget = affordance.scale ?? 0.92
       const delay = affordance.delay ?? 400
-      const meaning = affordance.meaning ?? 'confirm'
-      timer = setTimeout(() => {
-        if (stopped) return
-        const spec = grammar.get(meaning)
-        const duration = spec.kind === 'tween' ? spec.durationMillis : 200
-        const easing = spec.kind === 'tween' ? spec.easing : 'ease-out'
-        safeAnimate(el, [{ transform: 'scale(1)' }, { transform: `scale(${scaleTarget})` }, { transform: 'scale(1)' }], {
-          duration: duration * 2,
+      const { durationMs, easing } = toCss(grammar.get(affordance.meaning ?? 'confirm'))
+      later(delay, () => {
+        running = safeAnimate(el, [{ transform: 'scale(1)' }, { transform: `scale(${scaleTarget})` }, { transform: 'scale(1)' }], {
+          duration: Math.max(1, durationMs) * 2,
           easing,
-          fill: 'forwards',
         })
-      }, delay)
+      })
       break
     }
 
     case 'expand-hint': {
       const scaleTarget = affordance.scale ?? 1.06
       const delay = affordance.delay ?? 500
-      timer = setTimeout(() => {
-        if (stopped) return
-        safeAnimate(el, [{ transform: 'scale(1)' }, { transform: `scale(${scaleTarget})` }, { transform: 'scale(1)' }], {
+      later(delay, () => {
+        running = safeAnimate(el, [{ transform: 'scale(1)' }, { transform: `scale(${scaleTarget})` }, { transform: 'scale(1)' }], {
           duration: 500,
           easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-          fill: 'forwards',
         })
-      }, delay)
+      })
       break
     }
 
@@ -121,36 +139,34 @@ export function applyConveyAffordance(
       const horizontal = affordance.horizontal ?? true
       const delay = affordance.delay ?? 600
       const axis = horizontal ? 'X' : 'Y'
-      timer = setTimeout(() => {
-        if (stopped) return
-        safeAnimate(
+      later(delay, () => {
+        running = safeAnimate(
           el,
           [
             { transform: `translate${axis}(0px)` },
             { transform: `translate${axis}(${distance}px)` },
             { transform: `translate${axis}(0px)` },
           ],
-          { duration: 500, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', fill: 'forwards' },
+          { duration: 500, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
         )
-      }, delay)
+      })
       break
     }
 
     case 'drag-hint': {
       const amplitude = affordance.amplitudePx ?? 4
-      let cancelled = false
+      let touched = false
       const onInteract = () => {
-        cancelled = true
+        touched = true
+        running?.cancel()
       }
       el.addEventListener('pointerdown', onInteract, { once: true })
       cleanupListener = () => el.removeEventListener('pointerdown', onInteract)
 
       const loop = () => {
-        if (stopped || cancelled) {
-          el.style.transform = ''
-          return
-        }
-        const anim = safeAnimate(
+        if (stopped || touched || ConveyMotionPolicy.current !== 'full') return
+        played = true
+        running = safeAnimate(
           el,
           [
             { transform: 'translateY(0px)' },
@@ -160,15 +176,15 @@ export function applyConveyAffordance(
           ],
           { duration: 1400, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
         )
-        if (anim === undefined) return // no WAAPI: safeAnimate already applied a static fallback, don't loop forever
-        anim.addEventListener('finish', loop)
+        // Nothing playing (no WAAPI, or the policy rested) means nothing to wait on: stop.
+        running?.addEventListener('finish', loop)
       }
       loop()
       break
     }
   }
 
-  return { stop }
+  return handle
 }
 
 /**
@@ -183,31 +199,39 @@ export function applyConveyAffordance(
  * (swipe-hint, presence = true), `amplitude-px` (drag-hint). Re-applies (restarting the hint)
  * whenever `kind` or its parameters change while connected — the DOM-attribute analog of the
  * Kotlin original's `key` parameter.
+ *
+ * The hint animates the first element child (the wrapper is `display: contents`, which has no
+ * box to move). With no element child the wrapper itself is an `inline-block` and moves. A hint
+ * that has played is not replayed when the element is moved and reconnected; teaching once is
+ * the point.
  */
-export class ConveyAffordanceElement extends HTMLElement {
+export class ConveyAffordanceElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['kind', 'scale', 'delay', 'meaning', 'direction-px', 'horizontal', 'amplitude-px']
   }
 
   #handle: ConveyAffordanceHandle | undefined
+  #taught = false
 
   connectedCallback(): void {
-    this.style.display ||= 'contents'
-    this.#reapply()
+    this.style.display ||= this.firstElementChild ? 'contents' : 'inline-block'
+    if (!this.#taught) this.#reapply()
   }
 
   disconnectedCallback(): void {
+    if (this.#handle?.played) this.#taught = true
     this.#handle?.stop()
     this.#handle = undefined
   }
 
   attributeChangedCallback(): void {
+    this.#taught = false
     if (this.isConnected) this.#reapply()
   }
 
   #reapply(): void {
     this.#handle?.stop()
-    this.#handle = applyConveyAffordance(this, this.#affordance())
+    this.#handle = applyConveyAffordance((this.firstElementChild as HTMLElement | null) ?? this, this.#affordance())
   }
 
   #floatAttr(name: string): number | undefined {
@@ -245,12 +269,6 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-afforda
   customElements.define('convey-affordance', ConveyAffordanceElement)
 }
 
-/**
- * Marks an element as having no interactive affordance — it is Ghost by nature. Not a no-op:
- * an explicit declaration: "I know this element does nothing, and that is intentional." Sets
- * `data-convey-inert` (with `reason` as its value, if given) so an audit tool can distinguish
- * "declared inert" from "affordance unknown" the same way `Modifier.conveyInert` does.
- */
 function omitUndefined<T extends object>(obj: T): { [K in keyof T]: Exclude<T[K], undefined> } {
   const result = {} as Record<string, unknown>
   for (const [k, v] of Object.entries(obj)) {
@@ -259,6 +277,12 @@ function omitUndefined<T extends object>(obj: T): { [K in keyof T]: Exclude<T[K]
   return result as { [K in keyof T]: Exclude<T[K], undefined> }
 }
 
+/**
+ * Declares that an element has no interactive affordance on purpose: "I know this element does
+ * nothing, and that is intentional." Not a no-op: it sets `data-convey-inert` (with `reason` as
+ * its value, if given) so an audit tool can tell "declared inert" from "affordance unknown", the
+ * way `Modifier.conveyInert` does. In the weight outline an inert element rests at `supporting`.
+ */
 export function conveyInert(el: HTMLElement, reason = ''): void {
   el.dataset.conveyInert = reason
 }

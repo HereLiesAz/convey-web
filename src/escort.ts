@@ -1,4 +1,6 @@
-import { safeAnimate } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { lookupProvided, whenContextReady } from './context.js'
+import { ConveyMotionPolicy, safeAnimate } from './tokens/motion.js'
 
 /**
  * The framework's replacement for disabled controls, validation error summaries, and
@@ -52,7 +54,13 @@ export class ConveyEscortRegistry {
     this.locations.set(identity, travel)
   }
 
-  unregister(identity: string): void {
+  /**
+   * Removes `identity`'s registration. With `travel`, removes it only if that is still the
+   * registered location: an element replaced by a newer one at the same identity (the new one
+   * connects before the old one disconnects) must not delete its replacement's registration.
+   */
+  unregister(identity: string, travel?: () => void | Promise<void>): void {
+    if (travel !== undefined && this.locations.get(identity) !== travel) return
     this.locations.delete(identity)
   }
 
@@ -71,13 +79,7 @@ export function provideEscortRegistry(root: Element, registry: ConveyEscortRegis
 
 /** The nearest ancestor `ConveyEscortRegistry` for `el`, walking up through shadow-DOM boundaries. */
 export function nearestEscortRegistry(el: Element): ConveyEscortRegistry | undefined {
-  let node: Element | null = el
-  while (node) {
-    const found = registryOfElement.get(node)
-    if (found) return found
-    node = node.parentElement ?? (node.getRootNode() as ShadowRoot | null)?.host ?? null
-  }
-  return undefined
+  return lookupProvided(registryOfElement, el)
 }
 
 /**
@@ -86,38 +88,44 @@ export function nearestEscortRegistry(el: Element): ConveyEscortRegistry | undef
  * identity will scroll this element into view and focus its first focusable descendant (or
  * itself, if it is itself focusable) when escorted to.
  */
-export class ConveyGateLocationElement extends HTMLElement {
+export class ConveyGateLocationElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['identity']
   }
 
   #registry: ConveyEscortRegistry | undefined
-  #registeredIdentity: string | undefined
+  #registered: { identity: string; travel: () => void } | undefined
+  #cancelPending: (() => void) | undefined
 
   connectedCallback(): void {
-    this.#registry = nearestEscortRegistry(this)
-    this.#syncRegistration()
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#registry = nearestEscortRegistry(this)
+      this.#syncRegistration()
+    })
   }
 
   disconnectedCallback(): void {
-    if (this.#registeredIdentity) this.#registry?.unregister(this.#registeredIdentity)
+    this.#cancelPending?.()
+    this.#release()
     this.#registry = undefined
-    this.#registeredIdentity = undefined
   }
 
   attributeChangedCallback(): void {
-    if (this.isConnected) this.#syncRegistration()
+    if (this.#registry !== undefined) this.#syncRegistration()
+  }
+
+  #release(): void {
+    if (this.#registered) this.#registry?.unregister(this.#registered.identity, this.#registered.travel)
+    this.#registered = undefined
   }
 
   #syncRegistration(): void {
-    if (this.#registeredIdentity) this.#registry?.unregister(this.#registeredIdentity)
+    this.#release()
     const identity = this.getAttribute('identity')
-    if (identity === null) {
-      this.#registeredIdentity = undefined
-      return
-    }
-    this.#registeredIdentity = identity
-    this.#registry?.register(identity, () => this.#travelHere())
+    if (identity === null) return
+    const travel = () => this.#travelHere()
+    this.#registered = { identity, travel }
+    this.#registry?.register(identity, travel)
   }
 
   #travelHere(): void {
@@ -126,7 +134,10 @@ export class ConveyGateLocationElement extends HTMLElement {
     // rather than crash the escort sequence over a missing scroll, which is cosmetic next to
     // actually moving focus.
     if (typeof this.scrollIntoView === 'function') {
-      this.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      this.scrollIntoView({
+        behavior: ConveyMotionPolicy.current === 'rest' ? 'instant' : 'smooth',
+        block: 'center',
+      })
     }
     const focusable = this.querySelector<HTMLElement>(
       'input, select, textarea, button, [tabindex], a[href]',
@@ -138,20 +149,21 @@ export class ConveyGateLocationElement extends HTMLElement {
 /**
  * Wraps an act's control with a `gate` (set as a JS property — a gate's satisfaction
  * predicate is a live function, which no HTML attribute can carry). While
- * `gate.isSatisfied()` is false, clicking performs the Refuse signature — a brief resistant
- * shake — and escorts the surface to the gate's registered location, rather than doing
- * nothing or rendering a disabled appearance. While satisfied, clicking dispatches a
- * `convey-click` event normally.
+ * `gate.isSatisfied()` is false, a click on the control — or a keyboard activation, a
+ * programmatic `click()`, an implicit form submission, all of which arrive as a click — is
+ * stopped in the capture phase, before the slotted control's own handlers or its form see it;
+ * then the Refuse signature (a brief resistant shake) plays and the surface is escorted to the
+ * gate's registered location, rather than the click doing nothing or the control rendering
+ * disabled. While satisfied, the click goes through and a `convey-click` event is dispatched.
  *
  * Slotted content stays visually identical either way — an escorted control stays visually
  * alive, never greyed out, because a genuinely dead control and a gated one are different
  * things (see `ConveyWeight`'s `'supporting'` for the former).
  */
-export class ConveyEscortedElement extends HTMLElement {
+export class ConveyEscortedElement extends ConveyElementBase {
   #shadow: ShadowRoot
   #box: HTMLElement
   #gate: ConveyGate | null = null
-  #registry: ConveyEscortRegistry | undefined
 
   constructor() {
     super()
@@ -164,15 +176,10 @@ export class ConveyEscortedElement extends HTMLElement {
       <div class="box" part="box"><slot></slot></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
-    this.#box.addEventListener('click', () => this.#handleClick())
-  }
-
-  connectedCallback(): void {
-    this.#registry = nearestEscortRegistry(this)
-  }
-
-  disconnectedCallback(): void {
-    this.#registry = undefined
+    // Capture phase on the host: it runs before the slotted control's own handlers (and before
+    // any form submission the click would trigger), so a blocked act never starts. A listener
+    // on the wrapper's bubble phase could only comment on the act after it had already happened.
+    this.addEventListener('click', (e) => this.#handleClick(e), true)
   }
 
   get gate(): ConveyGate | null {
@@ -183,11 +190,13 @@ export class ConveyEscortedElement extends HTMLElement {
     this.#gate = value
   }
 
-  #handleClick(): void {
+  #handleClick(e: Event): void {
     if (this.#gate === null || this.#gate.isSatisfied()) {
       this.dispatchEvent(new CustomEvent('convey-click'))
       return
     }
+    e.preventDefault()
+    e.stopImmediatePropagation()
     void this.#refuseAndEscort(this.#gate.identity)
   }
 
@@ -200,10 +209,10 @@ export class ConveyEscortedElement extends HTMLElement {
         { transform: 'translateX(6px)' },
         { transform: 'translateX(0px)' },
       ],
-      { duration: 160, easing: 'ease-out', fill: 'forwards' },
+      { duration: 160, easing: 'ease-out' },
     )
-    await shake?.finished
-    await this.#registry?.escortTo(identity)
+    await shake?.finished.catch(() => undefined)
+    await nearestEscortRegistry(this)?.escortTo(identity)
   }
 }
 

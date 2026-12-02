@@ -1,5 +1,6 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyGrammar } from './grammar.js'
+import { conveyPress } from './interaction.js'
 
 /**
  * Transform functions — the physical language of interaction — the web port of convey's
@@ -20,7 +21,10 @@ import { ConveyGrammar } from './grammar.js'
  * entrance transforms) to an existing element and returns a handle whose `stop()` detaches
  * them, the same shape as `interaction.ts`'s functions — there is no Modifier chain here to
  * compose several of these onto one element the way `Modifier.conveyTransform { }`'s DSL
- * does; call each function you need on the same element instead.
+ * does. Each function writes the element's inline `transform` and animates from where the
+ * element is drawn, so two of them on one element hand off to each other without a jump, but
+ * they do not layer: the most recent transform wins until it is released. To combine motions,
+ * put them on nested elements.
  */
 
 export interface ConveyTransformHandle {
@@ -32,46 +36,20 @@ export interface ConveyTransformHandle {
  * grammar's `recoveryMeaning` spring tells the user their touch was received — the spring
  * does not just restore scale, it confirms.
  *
- * Functionally identical to `interaction.ts`'s `conveyPress` minus the `onClick` callback —
- * kept as a separate export to mirror `ConveyTransformScope.scaleOnPress`'s own identity in
- * the Kotlin source, for callers porting Compose code who are looking for this exact name.
+ * Identical to `interaction.ts`'s `conveyPress` minus the `onClick` callback — kept as a
+ * separate export to mirror `ConveyTransformScope.scaleOnPress`'s own identity in the Kotlin
+ * source, for callers porting Compose code who are looking for this exact name. It is that
+ * function: a release the element never saw a press for (a bare `pointerleave`) does nothing.
  */
 export function conveyScaleOnPress(
   el: HTMLElement,
   options: { pressedScale?: number; recoveryMeaning?: string; grammar?: ConveyGrammar } = {},
 ): ConveyTransformHandle {
-  const pressedScale = options.pressedScale ?? 0.94
-  const grammar = options.grammar ?? ConveyGrammar.Default
-  const recovery = toCss(grammar.get(options.recoveryMeaning ?? 'confirm'))
-
-  const onPointerDown = () => {
-    safeAnimate(el, [{ transform: el.style.transform || 'scale(1)' }, { transform: `scale(${pressedScale})` }], {
-      duration: 80,
-      easing: 'cubic-bezier(0.4, 0, 1, 1)',
-      fill: 'forwards',
-    })
-  }
-  const onRelease = () => {
-    safeAnimate(el, [{ transform: `scale(${pressedScale})` }, { transform: 'scale(1)' }], {
-      duration: recovery.durationMs,
-      easing: recovery.easing,
-      fill: 'forwards',
-    })
-  }
-
-  el.addEventListener('pointerdown', onPointerDown)
-  el.addEventListener('pointerup', onRelease)
-  el.addEventListener('pointercancel', onRelease)
-  el.addEventListener('pointerleave', onRelease)
-
-  return {
-    stop: () => {
-      el.removeEventListener('pointerdown', onPointerDown)
-      el.removeEventListener('pointerup', onRelease)
-      el.removeEventListener('pointercancel', onRelease)
-      el.removeEventListener('pointerleave', onRelease)
-    },
-  }
+  const pressOptions: { scale?: number; meaning?: string; grammar?: ConveyGrammar } = {}
+  if (options.pressedScale !== undefined) pressOptions.scale = options.pressedScale
+  if (options.recoveryMeaning !== undefined) pressOptions.meaning = options.recoveryMeaning
+  if (options.grammar !== undefined) pressOptions.grammar = options.grammar
+  return conveyPress(el, pressOptions)
 }
 
 /**
@@ -95,16 +73,28 @@ export function conveyLiftOnHover(
   const grammar = options.grammar ?? ConveyGrammar.Default
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'reveal'))
 
-  const animateTo = (translateY: number, scale: number) => {
-    const from = el.style.transform || 'translateY(0px) scale(1)'
-    safeAnimate(el, [{ transform: from }, { transform: `translateY(${translateY}px) scale(${scale})` }], {
-      duration: durationMs,
-      easing,
-      fill: 'forwards',
-    })
+  let lifted = false
+  let restoreTo = ''
+  const animateTo = (transform: string) =>
+    animateChange(
+      el,
+      ['transform'],
+      () => {
+        el.style.transform = transform
+      },
+      { duration: durationMs, easing },
+    )
+  const onEnter = () => {
+    if (lifted) return
+    lifted = true
+    restoreTo = el.style.transform
+    animateTo(`translateY(${-elevationPx}px) scale(${scaleUp})`)
   }
-  const onEnter = () => animateTo(-elevationPx, scaleUp)
-  const onLeave = () => animateTo(0, 1)
+  const onLeave = () => {
+    if (!lifted) return
+    lifted = false
+    animateTo(restoreTo)
+  }
 
   el.addEventListener('pointerenter', onEnter)
   el.addEventListener('pointerleave', onLeave)
@@ -113,6 +103,10 @@ export function conveyLiftOnHover(
     stop: () => {
       el.removeEventListener('pointerenter', onEnter)
       el.removeEventListener('pointerleave', onLeave)
+      if (lifted) {
+        lifted = false
+        el.style.transform = restoreTo
+      }
     },
   }
 }
@@ -132,16 +126,28 @@ export function conveyRotateOnHover(
   const grammar = options.grammar ?? ConveyGrammar.Default
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'reveal'))
 
-  const animateTo = (deg: number) => {
-    const from = el.style.transform || 'rotate(0deg)'
-    safeAnimate(el, [{ transform: from }, { transform: `rotate(${deg}deg)` }], {
-      duration: durationMs,
-      easing,
-      fill: 'forwards',
-    })
+  let rotated = false
+  let restoreTo = ''
+  const animateTo = (transform: string) =>
+    animateChange(
+      el,
+      ['transform'],
+      () => {
+        el.style.transform = transform
+      },
+      { duration: durationMs, easing },
+    )
+  const onEnter = () => {
+    if (rotated) return
+    rotated = true
+    restoreTo = el.style.transform
+    animateTo(`rotate(${degrees}deg)`)
   }
-  const onEnter = () => animateTo(degrees)
-  const onLeave = () => animateTo(0)
+  const onLeave = () => {
+    if (!rotated) return
+    rotated = false
+    animateTo(restoreTo)
+  }
 
   el.addEventListener('pointerenter', onEnter)
   el.addEventListener('pointerleave', onLeave)
@@ -150,6 +156,10 @@ export function conveyRotateOnHover(
     stop: () => {
       el.removeEventListener('pointerenter', onEnter)
       el.removeEventListener('pointerleave', onLeave)
+      if (rotated) {
+        rotated = false
+        el.style.transform = restoreTo
+      }
     },
   }
 }
@@ -173,14 +183,8 @@ export function conveyScaleIn(
   const grammar = options.grammar ?? ConveyGrammar.Default
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'reveal'))
 
-  safeAnimate(
-    el,
-    [
-      { transform: `scale(${initialScale})`, opacity: String(initialAlpha) },
-      { transform: 'scale(1)', opacity: '1' },
-    ],
-    { duration: durationMs, easing, fill: 'forwards' },
-  )
+  // One keyframe: animates from the entrance pose to the element's own style.
+  safeAnimate(el, [{ transform: `scale(${initialScale})`, opacity: String(initialAlpha) }], { duration: durationMs, easing })
 }
 
 /**
@@ -203,9 +207,5 @@ export function conveySlideIn(
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'navigate'))
   const axis = horizontal ? 'X' : 'Y'
 
-  safeAnimate(
-    el,
-    [{ transform: `translate${axis}(${offsetPx}px)` }, { transform: `translate${axis}(0px)` }],
-    { duration: durationMs, easing, fill: 'forwards' },
-  )
+  safeAnimate(el, [{ transform: `translate${axis}(${offsetPx}px)` }], { duration: durationMs, easing })
 }
