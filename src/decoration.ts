@@ -3,7 +3,8 @@ import { ConveyMotionPolicy } from './tokens/motion.js'
 import { ConveyPracticeRegistry } from './practice.js'
 
 /**
- * The Decoration channel — Part IV §4.2 of the Conveyance Manifesto ("Text as an Act"): any
+ * The Decoration channel — the Conveyance clause `text.act-decoration` (reference-binding,
+ * typography scope; "Text as an Act"): any
  * span of text that **is** an Act, rather than merely describing one, carries a persistent
  * visual marker distinguishing it from the static text around it. Plain text never borrows
  * Decoration for emphasis — the moment it did, the signal would stop meaning "you can act on
@@ -13,7 +14,7 @@ import { ConveyPracticeRegistry } from './practice.js'
  * the taught half: an unpracticed instance performs one Tell-scale burst through the existing
  * kinetic-typography engine (`<convey-kinetic-text>`, from the separate opt-in
  * `@hereliesaz/convey-web/kinetic` entry point) shortly after first appearing, exactly once —
- * §4.2 is explicit this is one signal in two registers, not two separate mechanisms, and that
+ * `text.act-decoration` is explicit this is one signal in two registers, not two separate mechanisms, and that
  * the taught half draws on the vocabulary already in the framework rather than a bespoke
  * gesture. `<convey-kinetic-text>` is created via `document.createElement` (never statically
  * imported), the same bundle-boundary pattern `<convey-design>`/`<convey-svo-scene>` already

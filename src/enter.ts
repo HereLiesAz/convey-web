@@ -3,7 +3,7 @@ import { grammarOf, lookupProvided, whenContextReady } from './context.js'
 import { computedOr, safeAnimate, toCss } from './tokens/motion.js'
 
 /**
- * Law 2 — Continuity: "Nothing appears from nowhere and nothing goes nowhere" — the web port
+ * Conveyance clause `continuity.antecedent` — Continuity: "Nothing appears from nowhere and nothing goes nowhere" — the web port
  * of convey's `ConveyEnter`.
  *
  * If clicking a row opens a detail view, the row *becomes* the detail view. Cross-fades and

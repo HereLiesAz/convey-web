@@ -53,6 +53,14 @@ export const ConveyShape = {
   Circle: rounded('Circle', '50%'),
 
   /**
+   * Fully rounded ends: a 999px radius, which CSS clamps to half the shorter side.
+   * `Circle`'s 50% is a percentage of each axis, so on a box that is not square it draws an
+   * ellipse; a pill (segmented control, navigation indicator, chip) needs this instead. Not part
+   * of `shapeScale`: it has no Compose counterpart and is a different shape, not a larger radius.
+   */
+  Pill: rounded('Pill', '999px'),
+
+  /**
    * ~35% radius. Superellipse approximation.
    * Friendly and approachable without commanding primary attention.
    * Use for: chips, tags, status badges, pill-shaped secondary actions.

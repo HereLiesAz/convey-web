@@ -19,10 +19,11 @@ import { toCss } from '../tokens/motion.js'
  * Body-level prose with verb-and-noun-aware weight and motion -- `ConveyDesign`'s sibling for
  * paragraphs and block quotes. The web port of convey's `ConveyBody`/`ConveyBodyClassifier`.
  *
- * This component is specified by this package, not by the Conveyance canon. It was drafted as
- * "Part XII, The Body Block" of an earlier revision of the framework document
- * (`HereLiesAz/Conveyance`, commit 27339e6); the current canon has no such part, so nothing in
- * `docs/CONVEYANCE-FRAMEWORK.md` at HEAD backs it.
+ * This component is a reference-binding profile, not part of the Conveyance model: the clauses
+ * `body.premise`, `body.classification`, `body.emotive-motion`, `body.fluid-weight`,
+ * `body.scroll-entrance` and `body.limits` in `docs/SPEC-CLAUSES.md` (`HereLiesAz/Conveyance`)
+ * restore the earlier "Part XII, The Body Block" (commit 27339e6) under stable ids.
+ * `docs/CONVEYANCE-FRAMEWORK.md` at HEAD does not describe it.
  *
  * **Structure is preserved.** Each line renders as a real `<p>` (paragraph) or `<blockquote>`
  * (quote) holding ordinary words separated by ordinary spaces, so the text wraps, selects, is

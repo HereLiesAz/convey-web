@@ -3,7 +3,8 @@ import { applyConveyAffordance, ConveyAffordance, type ConveyAffordanceHandle, t
 import { ConveyGrammar } from './grammar.js'
 
 /**
- * Practice-decay (§6.3): "The person who has seen it four thousand times wants speed, not
+ * Practice-decay (the Conveyance clauses `practice.decay`, and `practice.thresholds` for the
+ * continuous form used here): "The person who has seen it four thousand times wants speed, not
  * pedagogy... its ceremony attenuates with familiarity, in the same way a skilled musician's
  * motions get smaller." The web port of convey's `ConveyPracticeRegistry`/
  * `conveyPracticeDecay`/`decayed`.

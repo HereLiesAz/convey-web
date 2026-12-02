@@ -7,7 +7,8 @@
  *
  * This is the canonical framework's five-level Act-emphasis outline (see
  * `CONVEYANCE-FRAMEWORK.md` §11, "Act emphasis and engineering the hero moment", and
- * Appendix B), *not* the older four-level `Hero/Primary/Secondary/Ghost` model with a
+ * Appendix B; the clauses `emphasis.ladder` and `emphasis.hero-of-the-hill` in
+ * `docs/SPEC-CLAUSES.md`), *not* the older four-level `Hero/Primary/Secondary/Ghost` model with a
  * numeric Primary quota. The HTML analogy the framework itself uses is the clearest one:
  * `heroic` is the page title, then `primary`, `secondary`, `tertiary` and `supporting`
  * descend like headings.

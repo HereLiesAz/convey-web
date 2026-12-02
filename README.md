@@ -116,12 +116,12 @@ component batch — `<convey-avatar>`, `<convey-badge>`, `<convey-card>`, `<conv
 `<convey-list-item>`, `<convey-navigation-bar>`, `<convey-segmented-control>`,
 `<convey-switch>`, `<convey-top-bar>`; all six framework-named "Replaces X" mechanisms —
 `<convey-escorted>`, `<convey-reversal>`, `<convey-yield>`, `<convey-migration>`,
-`<convey-offer>`, `<convey-enter>`; Employment (Law 4)/Practice-decay (§6.3) enforcement; the
+`<convey-offer>`, `<convey-enter>`; Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
 remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`,
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
-`scripts/lexicon-parity.mjs`). `npm test` runs 641 unit tests, 54 tests in headless Chromium
+`scripts/lexicon-parity.mjs`). `npm test` runs 641 unit tests, 57 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

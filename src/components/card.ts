@@ -8,7 +8,8 @@ import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } f
 /**
  * A weight-aware container surface — the web port of convey's `ConveyCard`.
  *
- * Per the channel table (Part IV of the framework spec), elevation is not a taste choice
+ * Per the Conveyance clause `channels.elevation-reversibility` (reference-binding; see
+ * `docs/SPEC-CLAUSES.md` in `HereLiesAz/Conveyance`), elevation is not a taste choice
  * here — it carries a specific meaning: "things that float can be dismissed; things that
  * are flush cannot." `elevation` should say something true about this card, not just look
  * nice: a card the person can swipe away or that sits above a modal-free flow floats; a

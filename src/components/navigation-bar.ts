@@ -66,7 +66,7 @@ export class ConveyNavigationBarElement extends ConveyElementBase {
         .pill {
           width: 60%;
           height: 32px;
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           background: ${ConveyColor.SecondaryContainer};
         }
         ::slotted(*) {

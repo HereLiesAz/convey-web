@@ -1,8 +1,8 @@
 import { ConveyMotionPolicy } from './tokens/motion.js'
 
 /**
- * The scroll-linked-animation infrastructure Part XII (§12.5, "The Body Block") of the
- * Conveyance Manifesto calls for — neither the DOM's `scroll` event model nor any part of this
+ * The scroll-linked-animation infrastructure the Conveyance clause `body.scroll-entrance`
+ * (reference-binding, typography scope; "The Body Block") calls for — neither the DOM's `scroll` event model nor any part of this
  * library had a ready-made way to continuously map scroll position to a transform (CSS's own
  * `scroll-timeline`/`animation-timeline` covers similar ground in the newest browsers, but this
  * is a from-scratch, broadly-compatible implementation rather than a wrapper over that still-new
@@ -17,7 +17,7 @@ interface ConveyScrollParallaxApi {
 }
 
 /**
- * Pure, dependency-free math for §12.5's scroll-linked entrance — identical in shape to
+ * Pure, dependency-free math for `body.scroll-entrance`'s scroll-linked entrance — identical in shape to
  * `convey`'s own `ConveyScrollParallax.kt`, so the two platforms agree on what "entrance
  * progress" means even though their rendering mechanics differ.
  */
@@ -56,7 +56,7 @@ export interface ConveyScrollParallaxItem {
 }
 
 /**
- * Owns one scrolling container's §12.5 entrance effect for every registered item: a single
+ * Owns one scrolling container's `body.scroll-entrance` entrance effect for every registered item: a single
  * `scroll` listener (rAF-throttled, so a fast scroll doesn't queue more than one recompute per
  * frame) reads each item's live `getBoundingClientRect()` against the container's own and writes
  * `transform`/`opacity` directly — the same "read position, write a transform, skip

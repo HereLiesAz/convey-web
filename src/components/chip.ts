@@ -50,7 +50,7 @@ export class ConveyChipElement extends ConveyElementBase {
           align-items: center;
           gap: ${ConveySize.XSmall};
           padding: ${ConveySize.Small} ${ConveySize.Medium};
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           cursor: default;
           user-select: none;
         }

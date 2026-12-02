@@ -159,7 +159,8 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
 
 `components/` holds the concrete visual components — every one of `convey`'s first batch, ported
-from the same Kotlin source (the vocabulary and behaviour carry over; the web-specific parts,
+from the same Kotlin source (the vocabulary and most behaviour carry over, but it is not a
+line-for-line port; the web-specific parts,
 such as keyboard operation, ARIA and form association, are this port's own):
 
 - `avatar.ts` — `<convey-avatar>`: circular identity, falls back to name initials (capped at two)
@@ -170,13 +171,13 @@ such as keyboard operation, ARIA and form association, are this port's own):
   `box-shadow` (`0px` collapses to `none`, not a zero-blur shadow that still paints).
 - `chip.ts` — `<convey-chip>`: selectable tag, morphs background/content color on `selected`;
   `convey-remove` is deliberately not wired to any removal mechanism itself.
-- `design.ts` — `<convey-design>`/`<convey-design-page>`/`ConveyDesignSolver`: Part XI of the
-  Conveyance Manifesto ("The Design Block") — automatic composition for a block of
+- `design.ts` — `<convey-design>`/`<convey-design-page>`/`ConveyDesignSolver`: the Design Block
+  (Conveyance clauses `design.premise` to `design.limits`) — automatic composition for a block of
   semantic-level text lines (`title`/`header1`/`header2`/`header3`/`body`), solving
   size/weight/condensation/tracking so the block's silhouette reads as balanced (hierarchy-balance
   mode for freestanding lines, column-fill mode plus the column-targeting/mirror-fallback rules
   for lines in a column relationship). `<convey-design-page>` promotes the same rules one level
-  (§11.7): multiple blocks (`blocks`, a JS property of line arrays) relate to each other the way
+  (`design.cross-block`): multiple blocks (`blocks`, a JS property of line arrays) relate to each other the way
   lines within one block do, reusing `targetColumnFor`/the mirror-fallback rule unchanged rather
   than a separate mechanism, plus height-balancing when a block has fewer lines than the blocks
   before it. `ConveyDesignSolver` (`solveBlock`/`solvePage`) is pure, dependency-free math and
@@ -193,10 +194,10 @@ such as keyboard operation, ARIA and form association, are this port's own):
   approximation. Each line's `motion` (`'none'`/`'kinetic'`/`'sentence'`, default `'none'`)
   optionally routes it through `<convey-kinetic-text>`/`<convey-kinetic-sentence>` from the
   separate `kinetic/` entry point (created via `document.createElement`, never statically
-  imported, so this stays in the main bundle) — per §4.2 of the manifesto, text animation is
+  imported, so this stays in the main bundle) — per `text.animation-offered`, text animation is
   offered, never assumed. A line with `isAct` set ignores `motion` and always renders through
   `<convey-act-text>` (`decoration.ts`) instead.
-- `decoration.ts` — `<convey-act-text>`: Part IV §4.2, "Text as an Act" — the Decoration channel.
+- `decoration.ts` — `<convey-act-text>`: `text.act-decoration` ("Text as an Act") — the Decoration channel.
   A persistent visual marker (`text-decoration: underline`) on text that is itself an Act, plus a
   one-time Tell burst through `<convey-kinetic-text>` (same opt-in `kinetic/` bundle-boundary
   pattern as `design.ts`'s motion) for an unpracticed instance, gated by a `ConveyPracticeRegistry`
@@ -218,8 +219,8 @@ such as keyboard operation, ARIA and form association, are this port's own):
   library's `weight`/`ConveyColor` vocabulary rather than that library's `rank`/`ExpressiveRole`
   strings or its `ComposableRequest` object — the same re-parametrization convey's own Kotlin
   `ConveyExpressiveBadge.kt` applies. `accentWeightFor()` is the compound badge's 3-cycle
-  (hero→primary→secondary→hero) picking the accent shape's container color, ported unchanged
-  from the Kotlin side's identically-named function.
+  (hero→primary→secondary→hero) picking the accent shape's container color, the same cycle as
+  the Kotlin side's identically-named function.
 - `expressive-offer.ts` — `<convey-expressive-offer>`: a plain subclass of `ConveyOfferElement`
   (a distinct registered tag, not a customized built-in) that sets the inherited `shape`
   property to a different `ConveyExpressiveShape` per `phase` (`rest-shape`/`busy-shape`/
@@ -267,7 +268,7 @@ sources:
   public `shape` JS property (`ConveyShapeToken`, default `ConveyShape.Medium`) — mirroring
   `ConveyOffer`'s own `targetShape` parameter on the Kotlin side, which this element was missing
   entirely until `components/expressive-offer.ts` needed it as a real consumer.
-- `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: Law 2 continuity for
+- `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: `continuity.antecedent` for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
   translate transform), instead of appearing from nowhere. The mechanics are tested in headless
   Chromium (`test-browser/layout.test.ts`: the origin records its child's box, the transform
@@ -277,14 +278,16 @@ sources:
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
-- `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`: Law 4 — every
-  element does at least `minimumJobs` (default 4) declared jobs, or is honestly `ambient`
-  (budgeted per surface). Faithfully reproduces a real asymmetry from the Kotlin original:
-  unlike `ConveyWeightRegistry`, `<convey-system>` does *not* provide a default
-  `ConveyEmploymentRegistry` — an unprovided `<convey-employment>` gets its own fresh, unshared
-  registry rather than one shared with siblings, matching
-  `staticCompositionLocalOf { ConveyEmploymentRegistry() }`'s own per-reader default.
-- `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: §6.3 practice-decay —
+- `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`:
+  `employment.four-jobs` — every element does at least `minimumJobs` (default 4) declared jobs,
+  or is honestly `ambient` (`employment.ambient`). Two places this port is behind canon: the
+  per-surface ambient budget (`ambientBudget`) is a rule canon has since retired
+  (`employment.ambient-budget`) that this port still enforces, and the job list has the original
+  eleven where `employment.jobs` now has twelve (no `receive`). `<convey-system>` provides one
+  `ConveyEmploymentRegistry` for every descendant, so the budget is counted per surface; a
+  `<convey-employment>` with no `<convey-system>` above it gets its own fresh, unshared registry,
+  as `convey`'s `staticCompositionLocalOf { ConveyEmploymentRegistry() }` default does.
+- `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: `practice.decay` —
   an element's recorded operation count decays a motion's ceremony (a tween shortens, a spring
   stiffens) toward a floor, never fully removing it.
 
@@ -311,8 +314,8 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
 - `life.ts` — `ConveyLife`/`applyConveyLife`/`triggerConveyLifeBurst`: continuous idle motion
   (Breathe/Twinkle/Wobble) for chrome that should never look inert, distinct from
   `ConveyAffordance` (teaches once, then stops) — `ConveyLife` never stops on its own.
-- `scroll-parallax.ts` — `ConveyScrollParallax`/`ConveyScrollParallaxController`: Part XII
-  (§12.5, "The Body Block") of the Conveyance Manifesto's scroll-linked-animation
+- `scroll-parallax.ts` — `ConveyScrollParallax`/`ConveyScrollParallaxController`:
+  `body.scroll-entrance` ("The Body Block") — the scroll-linked-animation
   infrastructure — genuinely new, not a port of anything that already existed on either
   platform. `ConveyScrollParallax` is pure, dependency-free math (`entranceProgress`/
   `translation`) identical in shape to `convey`'s own `ConveyScrollParallax.kt`, so both
@@ -413,8 +416,9 @@ data — same discipline `convey`'s own Kotlin data follows).
   heuristic can't split the sentence or the verb has no spatial component.
 - `body.ts` — `<convey-body>`/`ConveyBodyClassifier`: the Body Block, a body-prose sibling to
   `design.ts`'s heading-hierarchy primitive, for `paragraph`/`quote` roles rather than semantic
-  levels. The Conveyance repository drafted it as Parts XI-XII (commit 27339e6) and this
-  package's own doc comment states the specification, so no section number is cited here. Each
+  levels. The Conveyance repository drafted it as Parts XI-XII (commit 27339e6); its text now lives under
+  the stable ids `body.premise` to `body.limits` in `docs/SPEC-CLAUSES.md`, which `body.ts`'s doc
+  comment cites. Each
   row is a real `<p>`/`<blockquote>` with one `<span>` per word and real space text nodes, so
   the text stays selectable and screen readers read prose. One classification pass over every
   word (the same WordNet+VerbNet engine as `kinetic-text.ts`) drives the word's idle motion
@@ -469,18 +473,18 @@ stack. Documented directly on `ConveyWeightRegistry.register()`.
 **Built, tested:** the full tokens/grammar/weight enforcement layer, every component from
 `convey`'s first concrete-visual-component batch (the same 9 listed in `convey/AGENTS.md`), all
 six framework-named "Replaces X" mechanisms (Escort/Reversal/Yield/Migration/Offer/Enter),
-Employment (Law 4)/Practice-decay (§6.3) enforcement, the remaining supporting primitives —
+Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement, the remaining supporting primitives —
 `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`, `ConveyMorph`, `ConveyLife` — and
 now the WordNet/VerbNet-backed kinetic-typography layer (`ConveyVerbLexicon`/`ConveyNounLexicon`,
 the pure-math force-physics primitives, `<convey-kinetic-text>`/`<convey-kinetic-sentence>`/
 `<convey-svo-scene>`) as a separate `@hereliesaz/convey-web/kinetic` entry point,
 `ConveyType` — this library's official typeface (Azrienoch, a multiplex variable font),
-the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), Part XII's
+the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), the Body Block's
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`) — `npm test` passes: 641 unit tests (the kinetic ones
-included) and 54 real-Chromium tests across the browser and reduced-motion projects, then the
+included) and 57 real-Chromium tests across the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and

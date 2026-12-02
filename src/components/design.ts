@@ -3,21 +3,22 @@ import { ConveyColor } from '../tokens/color.js'
 import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/type.js'
 
 /**
- * The framework's automatic-composition primitive — Part XI of the Conveyance Manifesto,
- * "The Design Block" (`docs/CONVEYANCE-FRAMEWORK.md` in `HereLiesAz/Conveyance`). The web port
- * of convey's `ConveyDesign`.
+ * The framework's automatic-composition primitive, "The Design Block": the clauses
+ * `design.premise` through `design.limits` (reference-binding, typography scope) in
+ * `docs/SPEC-CLAUSES.md` of `HereLiesAz/Conveyance`. The web port of convey's `ConveyDesign`.
+ * The old Part XI section numbers are retired; comments below cite the `design.*` clause ids.
  *
  * `<convey-design>` is a container of lines, each carrying a semantic level (`title`/`header1`/
  * `header2`/`header3`/`body`, analogous to an HTML heading level) and an alignment.
  * {@link ConveyDesignSolver} adjusts size, weight, condensation, and tracking across the block
  * so its silhouette reads as an intentionally balanced — not necessarily symmetric —
  * composition: a freestanding line takes its nominal, modular-scale size (hierarchy-balance
- * mode, §11.4); a line that inherits a column carved by an earlier line's natural width resizes
+ * mode, `design.solve-modes`); a line that inherits a column carved by an earlier line's natural width resizes
  * to fill it (column-fill mode); a line whose inherited column is too narrow to hold it
  * reasonably mirrors the earlier line's whole shape to the opposite edge instead of forcing an
- * unreadable fit (the mirror-fallback rule, §11.6).
+ * unreadable fit (the mirror-fallback rule, `design.mirror-fallback`).
  *
- * {@link ConveyDesignSolver.solvePage} promotes the same rules one level, §11.7: multiple
+ * {@link ConveyDesignSolver.solvePage} promotes the same rules one level, `design.cross-block`: multiple
  * blocks on one page relate to each other the way lines within one block do (a block that
  * doesn't span the full width becomes the measure the next block balances against; a shorter
  * block's height pulls toward the accumulated height of the blocks before it), reusing the
@@ -44,7 +45,7 @@ import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/typ
  * engine that never reports nonzero rects — jsdom, most test runners) `createDomMeasurer` falls
  * back to `naturalWidth` per call rather than solving against a permanent zero.
  *
- * **Motion (§4.2 of the manifesto):** every line defaults to `'none'` — static, solved layout
+ * **Motion (`text.animation-offered`):** every line defaults to `'none'` — static, solved layout
  * only. A line may opt into `'kinetic'` (per-glyph, via `<convey-kinetic-text>`) or `'sentence'`
  * (per-word, verb-driven, via `<convey-kinetic-sentence>`) — this element never picks a motion
  * for a line on its own. Both are registered by the separate `@hereliesaz/convey-web/kinetic`
@@ -55,7 +56,7 @@ import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/typ
  * own, the same pattern `<convey-svo-scene>` already uses for its own `<convey-kinetic-sentence>`
  * fallback. A line with `isAct` set ignores `motion` and always renders through
  * `<convey-act-text>` (`decoration.ts`) instead — the persistent Decoration channel plus a
- * one-time Tell burst, per §4.2 ("text as an Act").
+ * one-time Tell burst, per `text.act-decoration` ("text as an Act").
  *
  * ```html
  * <convey-design></convey-design>
@@ -86,11 +87,11 @@ export interface ConveyDesignLine {
   text: string
   level?: ConveyDesignLevel
   alignment?: ConveyDesignAlignment
-  /** Rule 1 of the column-targeting tree (§11.5): an explicit column always wins. */
+  /** Rule 1 of the column-targeting tree (`design.column-inheritance`): an explicit column always wins. */
   explicitColumn?: ConveyDesignColumn
   /** See the file doc comment's "Motion" section. Defaults to `'none'`. Ignored when `isAct` is set. */
   motion?: ConveyDesignMotion
-  /** §4.2: this line is itself an Act, not merely descriptive text. Renders via `<convey-act-text>`. */
+  /** `text.act-decoration`: this line is itself an Act, not merely descriptive text. Renders via `<convey-act-text>`. */
   isAct?: boolean
   /** Fired on `convey-click` when `isAct` is set. */
   onClick?: () => void
@@ -109,7 +110,7 @@ export interface ConveyDesignSolvedLine {
   axes: ConveyDesignAxes
   naturalWidth: number
   column: ConveyDesignColumn
-  /** True when the mirror-fallback rule (§11.6) fired for this line. */
+  /** True when the mirror-fallback rule (`design.mirror-fallback`) fired for this line. */
   mirrored: boolean
 }
 
@@ -139,7 +140,7 @@ function advanceUnits(text: string): number {
 }
 
 /**
- * A pluggable width measurement for §11.4's column-fill solve. Defaults everywhere to
+ * A pluggable width measurement for `design.solve-modes`'s column-fill solve. Defaults everywhere to
  * {@link ConveyDesignSolverApi.naturalWidth} (the fixed per-character advance-width
  * approximation) — pass a real one (see `createDomMeasurer` below) to size against actual
  * rendered glyph metrics instead.
@@ -185,26 +186,26 @@ interface ConveyDesignSolverApi {
   ): ConveyDesignSolvedLine[][]
 }
 
-/** Pure, dependency-free solver math for §11.2–§11.7 of the Design Block spec. */
+/** Pure, dependency-free solver math for the Design Block clauses `design.scale` through `design.cross-block`. */
 export const ConveyDesignSolver: ConveyDesignSolverApi = {
-  /** A perfect fourth — Bringhurst's modular scale (§11.2), the default hierarchy ratio. */
+  /** A perfect fourth — Bringhurst's modular scale (`design.scale`), the default hierarchy ratio. */
   DEFAULT_RATIO: 1.333,
   DEFAULT_BASE_SIZE_SP: 16,
   MIN_REASONABLE_SIZE_SP: 9,
   /** Azrienoch's real published `wdth` floor (`ConveyTypeAxes.Width.min`) — condensation cannot go narrower than the font actually supports. */
   MIN_CONDENSATION: ConveyTypeAxes.Width.min,
 
-  /** `base × ratio^n` — one constant produces the whole scale (§11.2). */
+  /** `base × ratio^n` — one constant produces the whole scale (`design.scale`). */
   nominalSize(level: ConveyDesignLevel, baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP, ratio = ConveyDesignSolver.DEFAULT_RATIO): number {
     return baseSizeSp * ratio ** LEVEL_STEP[level]
   },
 
-  /** Nominal weight per level. Monotonic with level ordering, per §11.2. */
+  /** Nominal weight per level. Monotonic with level ordering, per `design.scale`. */
   nominalWeight(level: ConveyDesignLevel): number {
     return LEVEL_WEIGHT[level]
   },
 
-  /** §11.3: `Σ advanceWidth(char) × fontSize² × strokeWeightFactor(weight)`. A ratio tool, not a literal ink-coverage measurement. */
+  /** `design.ink-score`: `Σ advanceWidth(char) × fontSize² × strokeWeightFactor(weight)`. A ratio tool, not a literal ink-coverage measurement. */
   inkScore(text: string, fontSizeSp: number, weight: number): number {
     const strokeWeightFactor = weight / 400
     return advanceUnits(text) * fontSizeSp * fontSizeSp * strokeWeightFactor
@@ -213,7 +214,7 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   /**
    * A line's rendered width at the given axes. `weight` is accepted so this fits
    * {@link ConveyDesignMeasure} but ignored: this fixed per-character approximation models
-   * weight as changing a glyph's ink (stroke mass, §11.3), not its advance width. A real
+   * weight as changing a glyph's ink (stroke mass, `design.ink-score`), not its advance width. A real
    * measurer (`createDomMeasurer`) does see weight, because the real font's advances change
    * with it; the column-fill solve below passes it through either way.
    */
@@ -224,10 +225,10 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   },
 
   /**
-   * Solves one line toward `targetWidth` (column-fill mode, §11.4), walking size →
+   * Solves one line toward `targetWidth` (column-fill mode, `design.solve-modes`), walking size →
    * condensation → tracking (weight is skipped — see `naturalWidth`'s doc). Returns `null` when
    * even the most extreme settings on every lever cannot reasonably reach the target; the
-   * caller applies the mirror-fallback rule (§11.6) in that case.
+   * caller applies the mirror-fallback rule (`design.mirror-fallback`) in that case.
    */
   solveToWidth(
     text: string,
@@ -269,9 +270,9 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   /**
    * Solves an entire block: the first line is the defining line (hierarchy-balance mode,
    * nominal axes, carves the column grid from its own natural width + alignment); every other
-   * line without its own `explicitColumn` inherits a target column from it (§11.5) and either
+   * line without its own `explicitColumn` inherits a target column from it (`design.column-inheritance`) and either
    * fills it (column-fill mode) or, if too narrow even at every lever's extreme, mirrors the
-   * defining line's whole shape to the opposite edge (§11.6). [measure] defaults to
+   * defining line's whole shape to the opposite edge (`design.mirror-fallback`). [measure] defaults to
    * `naturalWidth`'s fixed advance-width approximation; pass a real one (see `createDomMeasurer`)
    * to size against actual rendered glyph metrics instead — column carving and column-fill both
    * use whichever is given, so the two stay consistent with each other.
@@ -338,14 +339,14 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   },
 
   /**
-   * §11.7: cross-block (page-level) propagation, promoted one level from §11.5/§11.6 rather
+   * `design.cross-block`: cross-block (page-level) propagation, promoted one level from `design.column-inheritance`/`design.mirror-fallback` rather
    * than a separate mechanism — blocks share the same full-width coordinate space lines within
    * one block do, so `targetColumnFor` and the mirror-fallback rule apply unchanged, one level
    * up. Each block after the first relates to the *accumulated* shape of every block before it
    * (running max right edge, running total height), not just the immediately preceding block
    * alone — the working model for "the balancing is spread out" across three or more blocks,
    * while column-targeting itself anchors off the nearest (most recent) block, since that is
-   * what §11.5's tree was already built to read.
+   * what `design.column-inheritance`'s tree was already built to read.
    */
   solvePage(
     blocks: ConveyDesignLine[][],
@@ -508,7 +509,7 @@ function carveDefiningColumn(line: ConveyDesignLine, naturalWidth: number, fullW
   }
 }
 
-/** The column-targeting decision tree, §11.5, rules 2–4 (rule 1 — explicit override — is handled by the caller). */
+/** The column-targeting decision tree, `design.column-inheritance`, rules 2–4 (rule 1 — explicit override — is handled by the caller). */
 function targetColumnFor(definingLine: ConveyDesignLine, definingColumn: ConveyDesignColumn, fullWidth: number): ConveyDesignColumn | null {
   switch (definingLine.alignment ?? 'left') {
     case 'justify':
@@ -646,8 +647,8 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-design'
 /**
  * Builds one solved line's `.row` wrapper + text element — shared by `<convey-design>` and
  * `<convey-design-page>`. The row occupies the solved `column` (left margin = `column.start`,
- * width = the column's width, in the solver's own pixels), which is what makes §11.5's column
- * targeting and §11.6's mirror fallback place anything rather than only choose a size; the
+ * width = the column's width, in the solver's own pixels), which is what makes `design.column-inheritance`'s column
+ * targeting and `design.mirror-fallback`'s mirror fallback place anything rather than only choose a size; the
  * line's alignment then positions its text inside that column. A mirrored line is marked
  * `data-mirrored`.
  */
@@ -707,7 +708,7 @@ function createSolvedLineTextElement(solvedLine: ConveyDesignSolvedLine, color: 
 
 /**
  * `<convey-design-page>` — renders multiple `<convey-design>`-style blocks as one page/screen,
- * solved together per §11.7 (see {@link ConveyDesignSolver.solvePage}). `blocks` is a JS
+ * solved together per `design.cross-block` (see {@link ConveyDesignSolver.solvePage}). `blocks` is a JS
  * property (an array of line arrays), the same reason `lines` is on `<convey-design>`.
  */
 export class ConveyDesignPageElement extends ConveyElementBase {

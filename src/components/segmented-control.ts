@@ -54,7 +54,7 @@ export class ConveySegmentedControlElement extends ConveyElementBase {
           position: relative;
           display: flex;
           background: ${ConveyColor.SurfaceContainerHigh};
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           padding: ${ConveySize.XSmall};
           box-sizing: border-box;
         }
@@ -64,7 +64,7 @@ export class ConveySegmentedControlElement extends ConveyElementBase {
           bottom: ${ConveySize.XSmall};
           left: ${ConveySize.XSmall};
           background: ${ConveyColor.Primary};
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           z-index: 0;
         }
         ::slotted(*) {

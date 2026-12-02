@@ -22,8 +22,9 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  *   attribute), if set, means this act is blocked until `gate.isSatisfied()`; clicking while
  *   blocked performs the Refuse-and-escort sequence instead of dispatching `convey-invoke`.
  * - `interruptible`, if set, means clicking during `phase="progress"` dispatches
- *   `convey-interrupt` instead of doing nothing — Law 4's owed fourth job: a way to stop an
- *   act while it's in flight.
+ *   `convey-interrupt` instead of doing nothing — Interrupt, one of the jobs an element can count toward
+ *   `employment.four-jobs` (no particular job is owed): a way to stop an act while it's in
+ *   flight.
  * - `invite`/`progress`/`success`/`failure`/`interrupted` render from the same element via
  *   named slots, morphing shape/color/size between them (the `morph` grammar meaning) rather
  *   than one being swapped for another.

@@ -3,8 +3,10 @@ import { lookupProvided, whenContextReady } from './context.js'
 import { ConveyViolationError } from './weight.js'
 
 /**
- * The jobs an element can do, per Part IV ("Channel Economy") of the Conveyance Manifesto
- * framework spec — the web port of convey's `ConveyJob`.
+ * The jobs an element can do, per the Conveyance clause `employment.jobs` — the web port of
+ * convey's `ConveyJob`. The clause now lists twelve jobs (it adds Receive, where an Act's
+ * visible consequence lands); this list still has the original eleven and does not accept
+ * `receive`.
  */
 export const ConveyJobs = [
   'invite',
@@ -28,7 +30,7 @@ export function isConveyJob(value: unknown): value is ConveyJob {
 }
 
 /**
- * Employment — Law 4: "Every element does at least four jobs. Elements with fewer get merged;
+ * Employment — the Conveyance clause `employment.four-jobs`: "Every element does at least four jobs. Elements with fewer get merged;
  * elements with none get deleted." The web port of convey's `ConveyEmploymentRegistry`.
  *
  * This is resourceful minimalism made checkable, the same way `ConveyWeightRegistry` makes
@@ -38,11 +40,14 @@ export function isConveyJob(value: unknown): value is ConveyJob {
  * `invite`, `progress`, and `interrupt` travel together in spirit for an element that offers
  * an act — see `<convey-offer>`, which already carries all three for you — but registering
  * jobs never infers them: a job the registry credits without the code behind it existing is
- * exactly the failure this law exists to catch, not a shortcut past declaring it.
+ * exactly the failure this rule exists to catch, not a shortcut past declaring it. (Canon now
+ * credits jobs a live registry can prove, `employment.derivation`; this port derives none, and
+ * no particular job is required.)
  *
  * An element that honestly can't carry the minimum may be declared `ambient` instead —
- * deliberately exempt rather than padded — and the exemption is budgeted per surface (see
- * `ambientBudget`) so it cannot quietly become the norm.
+ * deliberately exempt rather than padded (`employment.ambient`). The per-surface cap on those
+ * (`ambientBudget`) is a rule canon has retired (`employment.ambient-budget`); it is still
+ * enforced here, as it is in `convey`.
  */
 export class ConveyEmploymentRegistry {
   private readonly registry = new Map<unknown, { jobs: ReadonlySet<ConveyJob>; ambient: boolean }>()
