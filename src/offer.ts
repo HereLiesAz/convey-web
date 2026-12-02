@@ -70,7 +70,7 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  */
 export class ConveyOfferElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['phase', 'weight', 'purpose', 'target-color', 'target-content-color', 'target-width', 'target-height']
+    return ['phase', 'weight', 'purpose', 'interruptible', 'target-color', 'target-content-color', 'target-width', 'target-height']
   }
 
   #shadow!: ShadowRoot
@@ -139,7 +139,7 @@ export class ConveyOfferElement extends ConveyElementBase {
       if (this.#weightRegistry !== undefined) this.#registerWeight()
       return
     }
-    if (name === 'purpose') {
+    if (name === 'purpose' || name === 'interruptible') {
       this.#applyPhaseVisibility()
       return
     }

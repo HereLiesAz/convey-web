@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   conveyLiftOnHover,
   conveyRotateOnHover,
@@ -6,84 +6,158 @@ import {
   conveyScaleOnPress,
   conveySlideIn,
 } from '../src/transform.js'
+import { ConveyMotionPolicy } from '../src/tokens/motion.js'
 
 function mouseEvent(type: string): MouseEvent {
   return new MouseEvent(type)
 }
 
+/** Records Element.animate() calls, which jsdom does not implement. */
+function recordAnimate(el: HTMLElement): Array<{ keyframes: Keyframe[]; options: KeyframeAnimationOptions }> {
+  const calls: Array<{ keyframes: Keyframe[]; options: KeyframeAnimationOptions }> = []
+  ;(el as unknown as { animate: unknown }).animate = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+    calls.push({ keyframes, options })
+    return { addEventListener() {}, cancel() {}, commitStyles() {} }
+  }
+  return calls
+}
+
+afterEach(() => ConveyMotionPolicy.clear('test'))
+
 describe('conveyScaleOnPress', () => {
-  it('does not throw across a press/release cycle', () => {
+  it('scales down on pointerdown and returns to the author transform on pointerup', () => {
     const el = document.createElement('button')
+    el.style.transform = 'rotate(3deg)'
     document.body.appendChild(el)
-    const handle = conveyScaleOnPress(el)
-    expect(() => {
-      el.dispatchEvent(mouseEvent('pointerdown'))
-      el.dispatchEvent(mouseEvent('pointerup'))
-    }).not.toThrow()
-    handle.stop()
+    conveyScaleOnPress(el, { pressedScale: 0.9 })
+    el.dispatchEvent(mouseEvent('pointerdown'))
+    expect(el.style.transform).toBe('scale(0.9)')
+    el.dispatchEvent(mouseEvent('pointerup'))
+    expect(el.style.transform).toBe('rotate(3deg)')
   })
 
-  it('stop() detaches every listener', () => {
+  it('a release the element never saw a press for does not touch the transform', () => {
+    const el = document.createElement('button')
+    el.style.transform = 'rotate(3deg)'
+    document.body.appendChild(el)
+    conveyScaleOnPress(el)
+    el.dispatchEvent(mouseEvent('pointerleave'))
+    expect(el.style.transform).toBe('rotate(3deg)')
+  })
+
+  it('stop() detaches the listeners and restores a transform left mid-press', () => {
     const el = document.createElement('button')
     document.body.appendChild(el)
-    const handle = conveyScaleOnPress(el)
+    const handle = conveyScaleOnPress(el, { pressedScale: 0.9 })
+    el.dispatchEvent(mouseEvent('pointerdown'))
     handle.stop()
-    expect(() => el.dispatchEvent(mouseEvent('pointerdown'))).not.toThrow()
+    expect(el.style.transform).toBe('')
+    el.dispatchEvent(mouseEvent('pointerdown'))
+    expect(el.style.transform).toBe('')
   })
 })
 
 describe('conveyLiftOnHover', () => {
-  it('does not throw on pointerenter/pointerleave', () => {
+  it('lifts and scales on pointerenter, then restores on pointerleave', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
-    const handle = conveyLiftOnHover(el)
-    expect(() => {
-      el.dispatchEvent(mouseEvent('pointerenter'))
-      el.dispatchEvent(mouseEvent('pointerleave'))
-    }).not.toThrow()
-    handle.stop()
+    conveyLiftOnHover(el, { elevationPx: 10, scaleUp: 1.1 })
+    el.dispatchEvent(mouseEvent('pointerenter'))
+    expect(el.style.transform).toBe('translateY(-10px) scale(1.1)')
+    el.dispatchEvent(mouseEvent('pointerleave'))
+    expect(el.style.transform).toBe('')
   })
 
-  it('stop() detaches every listener', () => {
+  it('a repeated enter does not capture the lifted pose as the pose to restore', () => {
+    const el = document.createElement('div')
+    el.style.transform = 'rotate(2deg)'
+    document.body.appendChild(el)
+    conveyLiftOnHover(el)
+    el.dispatchEvent(mouseEvent('pointerenter'))
+    el.dispatchEvent(mouseEvent('pointerenter'))
+    el.dispatchEvent(mouseEvent('pointerleave'))
+    expect(el.style.transform).toBe('rotate(2deg)')
+  })
+
+  it('a leave with no enter does nothing', () => {
+    const el = document.createElement('div')
+    el.style.transform = 'rotate(2deg)'
+    document.body.appendChild(el)
+    conveyLiftOnHover(el)
+    el.dispatchEvent(mouseEvent('pointerleave'))
+    expect(el.style.transform).toBe('rotate(2deg)')
+  })
+
+  it('stop() restores while lifted and detaches the listeners', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const handle = conveyLiftOnHover(el)
+    el.dispatchEvent(mouseEvent('pointerenter'))
     handle.stop()
-    expect(() => el.dispatchEvent(mouseEvent('pointerenter'))).not.toThrow()
+    expect(el.style.transform).toBe('')
+    el.dispatchEvent(mouseEvent('pointerenter'))
+    expect(el.style.transform).toBe('')
   })
 })
 
 describe('conveyRotateOnHover', () => {
-  it('does not throw on pointerenter/pointerleave', () => {
+  it('rotates on enter and restores on leave', () => {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    conveyRotateOnHover(el, { degrees: 12 })
+    el.dispatchEvent(mouseEvent('pointerenter'))
+    expect(el.style.transform).toBe('rotate(12deg)')
+    el.dispatchEvent(mouseEvent('pointerleave'))
+    expect(el.style.transform).toBe('')
+  })
+
+  it('stop() restores while rotated', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const handle = conveyRotateOnHover(el)
-    expect(() => {
-      el.dispatchEvent(mouseEvent('pointerenter'))
-      el.dispatchEvent(mouseEvent('pointerleave'))
-    }).not.toThrow()
+    el.dispatchEvent(mouseEvent('pointerenter'))
     handle.stop()
+    expect(el.style.transform).toBe('')
   })
 })
 
 describe('conveyScaleIn', () => {
-  it('does not throw when run immediately on a fresh element', () => {
+  it('plays one keyframe from the entrance pose to the element\'s own style', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
-    expect(() => conveyScaleIn(el)).not.toThrow()
+    const calls = recordAnimate(el)
+    conveyScaleIn(el, { initialScale: 0.5, initialAlpha: 0.2 })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.keyframes).toEqual([{ transform: 'scale(0.5)', opacity: '0.2' }])
+  })
+
+  it('under rest nothing plays and the element is left untouched', () => {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const calls = recordAnimate(el)
+    ConveyMotionPolicy.set('test', 'rest')
+    conveyScaleIn(el)
+    expect(calls).toHaveLength(0)
+    expect(el.style.transform).toBe('')
+    expect(el.style.opacity).toBe('')
   })
 })
 
 describe('conveySlideIn', () => {
-  it('does not throw when run immediately on a fresh element', () => {
-    const el = document.createElement('div')
-    document.body.appendChild(el)
-    expect(() => conveySlideIn(el)).not.toThrow()
+  it('translates along Y by default and along X when horizontal', () => {
+    const vertical = document.createElement('div')
+    const horizontal = document.createElement('div')
+    document.body.append(vertical, horizontal)
+    const v = recordAnimate(vertical)
+    const h = recordAnimate(horizontal)
+    conveySlideIn(vertical, { offsetPx: 20 })
+    conveySlideIn(horizontal, { offsetPx: 20, horizontal: true })
+    expect(v[0]!.keyframes).toEqual([{ transform: 'translateY(20px)' }])
+    expect(h[0]!.keyframes).toEqual([{ transform: 'translateX(20px)' }])
   })
 
-  it('does not throw for the horizontal axis', () => {
+  it('reads the grammar when called, so an undeclared meaning fails at the call site', () => {
     const el = document.createElement('div')
-    document.body.appendChild(el)
-    expect(() => conveySlideIn(el, { horizontal: true })).not.toThrow()
+    expect(() => conveySlideIn(el, { meaning: 'nope' })).toThrow(/nope/)
   })
 })

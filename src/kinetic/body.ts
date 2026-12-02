@@ -164,6 +164,9 @@ export class ConveyBodyElement extends HTMLElement {
       <style>
         :host { display: block; }
         .viewport { height: 100%; overflow-y: auto; }
+        /* A held line sits offset by its entrance transform; clipping it would keep it out of the
+           viewport observer's sight for good, so a block that does not scroll never clips. */
+        .viewport[data-entrance="flow"] { overflow-y: visible; overflow-x: clip; }
         .column { display: flex; flex-direction: column; gap: 12px; }
         .row { margin: 0; }
         blockquote.row { padding-inline-start: 12px; border-inline-start: 2px solid currentColor; }
@@ -382,6 +385,7 @@ export class ConveyBodyElement extends HTMLElement {
     this.#teardownEntrance()
     if (this.#rows.length === 0 || motionRested(this)) return
     const scrollable = this.#viewport.scrollHeight > this.#viewport.clientHeight + 1
+    this.#viewport.dataset.entrance = scrollable ? 'scroll' : 'flow'
     if (scrollable) {
       this.#parallax = new ConveyScrollParallaxController(this.#viewport, this.#entranceZoneFraction)
       for (const { element, role } of this.#rows) {

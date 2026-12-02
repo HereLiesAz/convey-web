@@ -148,3 +148,147 @@ describe('convey-offer', () => {
     expect(box.style.borderRadius).toBe(ConveyShape.Circle.borderRadius)
   })
 })
+
+describe('convey-offer accessibility', () => {
+  function mount(attrs = '') {
+    document.body.innerHTML = `<convey-offer ${attrs}>
+      <span slot="invite">Send</span><span slot="progress">...</span><span slot="success">ok</span>
+    </convey-offer>`
+    const el = document.querySelector('convey-offer') as ConveyOfferElement
+    return {
+      el,
+      box: el.shadowRoot!.querySelector('.box') as HTMLElement,
+      status: el.shadowRoot!.querySelector('.status') as HTMLElement,
+    }
+  }
+  const key = (target: Element, k: string) => {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true })
+    target.dispatchEvent(e)
+    return e
+  }
+
+  it('the box is a focusable button named by purpose while the act can be taken', () => {
+    const { box } = mount('purpose="Send message"')
+    expect(box.getAttribute('role')).toBe('button')
+    expect(box.tabIndex).toBe(0)
+    expect(box.getAttribute('aria-label')).toBe('Send message')
+    expect(box.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('purpose is observed: changing it renames the box, removing it clears the name', () => {
+    const { el, box } = mount('purpose="Send"')
+    el.setAttribute('purpose', 'Resend')
+    expect(box.getAttribute('aria-label')).toBe('Resend')
+    el.removeAttribute('purpose')
+    expect(box.hasAttribute('aria-label')).toBe(false)
+  })
+
+  it('Enter and Space act like a click', () => {
+    const { el, box } = mount()
+    const invoke = vi.fn()
+    el.addEventListener('convey-invoke', invoke)
+    expect(key(box, 'Enter').defaultPrevented).toBe(true)
+    key(box, ' ')
+    key(box, 'x')
+    expect(invoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('a key from slotted content is not taken as activation', () => {
+    document.body.innerHTML = '<convey-offer><button slot="invite" id="inner">Send</button></convey-offer>'
+    const el = document.querySelector('convey-offer') as ConveyOfferElement
+    const invoke = vi.fn()
+    el.addEventListener('convey-invoke', invoke)
+    const e = key(document.getElementById('inner')!, 'Enter')
+    expect(invoke).not.toHaveBeenCalled()
+    expect(e.defaultPrevented).toBe(false)
+  })
+
+  it('progress is aria-busy and aria-disabled unless interruptible; interruptible is live', () => {
+    const { el, box } = mount('phase="progress"')
+    expect(box.getAttribute('aria-busy')).toBe('true')
+    expect(box.getAttribute('aria-disabled')).toBe('true')
+    expect(box.tabIndex).toBe(-1)
+    el.setAttribute('interruptible', '')
+    expect(box.getAttribute('aria-disabled')).toBe('false')
+    expect(box.tabIndex).toBe(0)
+    el.removeAttribute('interruptible')
+    expect(box.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('success and interrupted are disabled and no longer busy', () => {
+    const { el, box } = mount('phase="progress"')
+    el.setAttribute('phase', 'success')
+    expect(box.hasAttribute('aria-busy')).toBe(false)
+    expect(box.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('announces each phase change after the first, in words', () => {
+    const { el, status } = mount('purpose="Send message"')
+    expect(status.getAttribute('role')).toBe('status')
+    expect(status.textContent).toBe('')
+    el.setAttribute('phase', 'progress')
+    expect(status.textContent).toBe('Send message: in progress')
+    el.setAttribute('phase', 'success')
+    expect(status.textContent).toBe('Send message: done')
+    el.setAttribute('phase', 'failure')
+    expect(status.textContent).toBe('Send message: failed')
+    el.setAttribute('phase', 'interrupted')
+    expect(status.textContent).toBe('Send message: interrupted')
+    el.setAttribute('phase', 'invite')
+    expect(status.textContent).toBe('')
+  })
+
+  it('does not announce on first render', () => {
+    const { status } = mount('phase="success" purpose="Send"')
+    expect(status.textContent).toBe('')
+  })
+
+  it('a gated act stays focusable', () => {
+    const { el, box } = mount()
+    el.gate = new ConveyGate('x', () => false)
+    expect(box.tabIndex).toBe(0)
+    expect(box.getAttribute('aria-disabled')).toBe('false')
+  })
+})
+
+describe('convey-offer weight and failure slot', () => {
+  function collectErrors() {
+    const errors: unknown[] = []
+    const on = (e: ErrorEvent) => {
+      errors.push(e.error)
+      e.preventDefault()
+    }
+    window.addEventListener('error', on)
+    return { errors, stop: () => window.removeEventListener('error', on) }
+  }
+
+  it('an invalid weight is reported instead of ignored', () => {
+    const { errors, stop } = collectErrors()
+    document.body.innerHTML = '<convey-system><convey-offer weight="mega"></convey-offer></convey-system>'
+    stop()
+    expect(errors).toHaveLength(1)
+    expect(String((errors[0] as Error).message)).toContain('mega')
+  })
+
+  it('removing the weight attribute returns the registration to the secondary default', () => {
+    document.body.innerHTML = '<convey-system><convey-offer weight="heroic"></convey-offer></convey-system>'
+    const system = document.querySelector('convey-system') as HTMLElement & { weightRegistry: ConveyWeightRegistry }
+    const el = document.querySelector('convey-offer') as ConveyOfferElement
+    expect(system.weightRegistry.declaredWeight(el)).toBe('heroic')
+    el.removeAttribute('weight')
+    expect(system.weightRegistry.declaredWeight(el)).toBe('secondary')
+  })
+
+  it('a failure slot added after connect takes over from the invite fallback', async () => {
+    document.body.innerHTML = '<convey-offer phase="failure"><span slot="invite">Send</span></convey-offer>'
+    const el = document.querySelector('convey-offer') as ConveyOfferElement
+    const active = () => el.shadowRoot!.querySelector('slot.active')?.getAttribute('name')
+    expect(active()).toBe('invite')
+    const failure = document.createElement('span')
+    failure.slot = 'failure'
+    failure.textContent = 'Retry'
+    el.appendChild(failure)
+    await new Promise((resolve) => setTimeout(resolve, 0)) // slotchange is dispatched in a microtask/task
+    expect(active()).toBe('failure')
+  })
+})

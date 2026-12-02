@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>convey-web — live demo</title>
-<meta name="description" content="convey-web: the Conveyance Manifesto as framework-agnostic Web Components. Live, interactive demo." />
+<title>convey-web</title>
+<meta name="description" content="convey-web: the Conveyance Manifesto as framework-agnostic Web Components." />
 <link rel="stylesheet" href="./convey-web.css" />
 <style>
   @font-face {
@@ -22,1144 +22,556 @@
     --primary-container: #4F378B;
     --on-primary-container: #EADDFF;
     --secondary: #CCC2DC;
-    --on-secondary: #332D41;
     --secondary-container: #4A4458;
     --on-secondary-container: #E8DEF8;
     --tertiary: #EFB8C8;
     --on-tertiary: #492532;
-    --tertiary-container: #633B48;
-    --error: #F2B8B5;
-    --on-error: #601410;
-    --error-container: #8C1D18;
-    --warning: #FFCA85;
-    --on-warning: #4A2F00;
-    --success: #A6D6A6;
-    --on-success: #0F3D14;
     --surface: #1C1B1F;
     --on-surface: #E6E1E5;
-    --surface-variant: #49454F;
     --on-surface-variant: #CAC4D0;
     --surface-container: #2A2831;
-    --surface-container-low: #25232A;
     --surface-container-high: #302D38;
-    --surface-container-highest: #322E3A;
-    --outline: #938F99;
     --outline-variant: #49454F;
+    --gutter: 16px;
   }
 
   * { box-sizing: border-box; }
-
   html { color-scheme: dark; }
 
   body {
     margin: 0;
+    min-height: 100svh;
     background: var(--surface);
     color: var(--on-surface);
-    font: 15px/1.6 'Azrienoch', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    font-variation-settings: 'wght' 420;
+    font: 400 16px/1.55 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
-  a { color: var(--secondary); }
+  button, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
 
-  h1, h2, h3 { font-weight: 700; letter-spacing: -0.01em; margin: 0; font-variation-settings: 'wght' 700; }
-
-  code, pre {
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* ── Hero: one Heroic offer ───────────────────────────────────────── */
+  #hero {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: var(--gutter);
+    background: radial-gradient(60% 50% at 50% 0%, rgba(208, 188, 255, 0.2), transparent 70%), var(--surface);
   }
-
-  code {
-    background: var(--surface-container-high);
-    padding: 0.15em 0.45em;
-    border-radius: 6px;
-    font-size: 0.9em;
-  }
-
-  pre {
-    background: var(--surface-container);
-    border: 1px solid var(--outline-variant);
-    border-radius: 12px;
-    padding: 16px 18px;
-    overflow-x: auto;
-    font-size: 13px;
-    line-height: 1.55;
-  }
-
-  /* ── Layout ────────────────────────────────────────────────────────── */
-
-  header.hero {
-    padding: 96px 24px 72px;
-    text-align: center;
-    background:
-      radial-gradient(60% 50% at 50% 0%, rgba(208, 188, 255, 0.22), transparent 70%),
-      var(--surface);
-    border-bottom: 1px solid var(--outline-variant);
-  }
-
-  .wordmark {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 15px;
-    color: var(--on-surface-variant);
-    margin-bottom: 20px;
-  }
-
-  .wordmark .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--secondary);
-    box-shadow: 0 0 0 4px rgba(204, 194, 220, 0.18);
-  }
-
-  header.hero h1 {
-    font-size: clamp(2.4rem, 5vw, 3.6rem);
-    background: linear-gradient(135deg, #fff 0%, #EADDFF 55%, #E8DEF8 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  header.hero p.tagline {
-    max-width: 620px;
-    margin: 18px auto 0;
-    color: var(--on-surface-variant);
-    font-size: 1.05rem;
-  }
-
-  .hero-actions {
-    margin-top: 32px;
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .btn {
-    appearance: none;
-    border: none;
-    font: inherit;
-    font-weight: 600;
-    font-size: 14px;
-    padding: 11px 22px;
-    border-radius: 999px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .btn.primary { background: var(--primary); color: var(--on-primary); }
-  .btn.ghost { background: var(--surface-container-high); color: var(--on-surface); }
-  .btn.ghost:hover { background: var(--surface-container-highest); }
-
-  nav.toc {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-    padding: 12px 24px;
-    background: rgba(4, 4, 12, 0.86);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--outline-variant);
-  }
-
-  nav.toc a {
+  #hero.entered { min-height: 88px; padding-block: 16px; }
+  #hero-offer { max-width: 100%; }
+  .hero-word {
+    display: inline-block;
+    padding: 0 28px;
+    font-size: clamp(2rem, 9vw, 3.6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
     white-space: nowrap;
-    color: var(--on-surface-variant);
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 600;
-    padding: 8px 14px;
-    border-radius: 999px;
+    transition: font-size 360ms cubic-bezier(0.2, 0, 0, 1), padding 360ms cubic-bezier(0.2, 0, 0, 1);
   }
+  #hero.entered .hero-word { font-size: 1.15rem; padding: 0 20px; }
 
-  nav.toc a:hover { color: var(--on-surface); background: var(--surface-container-high); }
+  /* ── App shell ────────────────────────────────────────────────────── */
+  #app { max-width: 760px; margin: 0 auto; padding: 8px var(--gutter) 120px; }
+  #stage { display: block; min-width: 0; }
+  #stage > * { max-width: 100%; }
 
-  main { max-width: 980px; margin: 0 auto; padding: 0 24px; }
-
-  section.demo-section {
-    padding: 72px 0;
-    border-bottom: 1px solid var(--outline-variant);
+  #nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 var(--gutter) env(safe-area-inset-bottom, 0px);
   }
-
-  section.demo-section:last-of-type { border-bottom: none; }
-
-  .section-head { margin-bottom: 28px; }
-
-  .section-head .kicker {
-    display: block;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--secondary);
-    margin-bottom: 8px;
-  }
-
-  .section-head h2 { font-size: 1.7rem; }
-
-  .section-head p {
-    color: var(--on-surface-variant);
-    max-width: 640px;
-    margin: 10px 0 0;
-  }
-
-  .card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-  }
-
-  .demo-box {
-    background: var(--surface-container-low);
-    border: 1px solid var(--outline-variant);
-    border-radius: 16px;
-    padding: 24px;
-  }
-
-  .demo-box .label {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--on-surface-variant);
-    margin-bottom: 16px;
-  }
-
-  .demo-box .stage {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 96px;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .demo-box .note {
-    margin-top: 14px;
-    font-size: 12.5px;
-    color: var(--on-surface-variant);
-  }
-
-  .log-line {
-    font-family: ui-monospace, monospace;
-    font-size: 12px;
-    color: var(--secondary);
-    min-height: 1.4em;
-  }
-
-  /* ── Tokens ────────────────────────────────────────────────────────── */
-
-  .swatch-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
-  }
-
-  .swatch {
-    border-radius: 12px;
-    padding: 14px;
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .shape-row {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
-    align-items: flex-end;
-  }
-
-  .shape-sample {
-    width: 64px;
-    height: 64px;
-    background: var(--primary);
-  }
-
-  .shape-sample-label {
-    text-align: center;
-    font-size: 11px;
-    color: var(--on-surface-variant);
-    margin-top: 6px;
-  }
-
-  /* ── Component-specific stage styling ─────────────────────────────── */
-
-  convey-avatar { --convey-avatar-size: 48px; }
-
-  .plain-btn {
-    appearance: none;
+  #nav button {
+    background: none;
     border: none;
-    background: var(--surface-container-highest);
-    color: var(--on-surface);
-    font: inherit;
+    padding: 12px 8px 6px;
+    min-height: 64px;
+    justify-content: flex-start;
+    gap: 4px;
     font-weight: 600;
-    padding: 12px 20px;
-    border-radius: 12px;
+    font-size: 0.8rem;
     cursor: pointer;
   }
+  #nav svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 
-  .plain-btn.primary { background: var(--primary); color: var(--on-primary); }
-
-  .list-demo {
+  #pause {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 20;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--outline-variant);
     background: var(--surface-container);
-    border-radius: 14px;
-    overflow: hidden;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
   }
+  #pause svg { width: 20px; height: 20px; fill: currentColor; }
+  #pause .play { display: none; }
+  #pause[aria-pressed="true"] .play { display: block; }
+  #pause[aria-pressed="true"] .pause { display: none; }
 
-  convey-list-item, convey-card {
-    background: var(--surface-container-high);
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* ── Inbox ────────────────────────────────────────────────────────── */
+  .screen { background: var(--surface-container); border-radius: 20px; overflow: hidden; }
+  convey-top-bar { display: block; }
+  convey-top-bar [slot="title"] { font-weight: 700; font-size: 1.15rem; }
+  .bell { width: 24px; height: 24px; fill: var(--on-surface); display: block; }
+  .filters { display: flex; align-items: center; gap: 8px; padding: 12px 16px; flex-wrap: wrap; }
+  .filters .spacer { flex: 1; }
+  #list { padding: 0 12px 8px; display: grid; gap: 8px; }
+  convey-reversal { border-radius: 14px; }
+  convey-reversal::part(residue) {
+    background: var(--secondary-container); color: var(--on-secondary-container);
+    font-weight: 600; text-align: center; line-height: 64px;
   }
-
-  convey-list-item::part(row), convey-card::part(surface) {
-    color: var(--on-surface);
+  convey-list-item { background: var(--surface-container-high); border-radius: 14px; }
+  convey-list-item .ico {
+    width: 40px; height: 40px; border-radius: 50%; border: none; background: transparent; cursor: pointer;
+    display: grid; place-items: center; color: var(--on-surface-variant);
   }
+  convey-list-item .ico svg { width: 20px; height: 20px; fill: currentColor; }
+  .compose { display: flex; gap: 10px; align-items: center; padding: 8px 12px 14px; }
+  .compose convey-gate-location { flex: 1; min-width: 0; display: block; }
+  .compose input {
+    width: 100%; height: 48px; border-radius: 24px; border: 1px solid var(--outline-variant);
+    background: var(--surface); padding: 0 18px;
+  }
+  .send-label { display: inline-block; padding: 0 22px; font-weight: 700; }
 
-  .avatar-circle {
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  /* ── Words ────────────────────────────────────────────────────────── */
+  .words { display: grid; gap: 28px; }
+  #kt-yield { display: inline-block; border-radius: 14px; overflow: hidden; max-width: 100%; }
+  #kt {
+    display: block;
+    padding: 4px 8px;
+    font-size: clamp(2.6rem, 15vw, 4.8rem);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--primary);
+    overflow-wrap: anywhere;
+  }
+  #kt[clickable] { cursor: pointer; }
+  convey-body { display: block; font-size: 17px; color: var(--on-surface); }
+  convey-body p, convey-body blockquote { margin: 0 0 12px; }
+  convey-svo-scene {
+    display: block;
+    background: var(--surface-container);
+    border-radius: 20px;
+    font-size: clamp(1.4rem, 6vw, 2rem);
     font-weight: 700;
-  }
-
-  .ripple-target {
-    position: relative;
-    width: 140px;
-    height: 64px;
-    border-radius: 14px;
-    background: var(--primary);
-    color: var(--on-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 600;
     cursor: pointer;
-    user-select: none;
-    overflow: hidden;
   }
+  convey-segmented-control { display: block; width: 100%; }
+  convey-segmented-control::part(track), convey-segmented-control::part(indicator), convey-navigation-bar::part(pill) { border-radius: 999px; }
+  convey-segmented-control button { background: none; border: none; padding: 10px 4px; min-height: 44px; font-weight: 600; cursor: pointer; color: var(--on-surface); }
+  convey-segmented-control button[aria-checked="true"] { color: var(--on-primary); }
 
-  .swipe-target {
-    width: 220px;
-    height: 56px;
-    border-radius: 14px;
-    background: var(--surface-container-highest);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    color: var(--on-surface-variant);
-    touch-action: pan-y;
-    cursor: grab;
-  }
-
-  .life-tile {
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
-    background: var(--tertiary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-  }
-
-  .migration-stage {
-    position: relative;
-    width: 100%;
-    height: 220px;
-    background: var(--surface-container);
-    border-radius: 14px;
-  }
-
-  .escort-stage {
-    display: flex;
-    gap: 24px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .escort-stage input {
-    background: var(--surface-container-highest);
-    border: 1px solid var(--outline);
-    color: var(--on-surface);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font: inherit;
-  }
-
-  footer {
-    padding: 56px 24px 80px;
+  /* ── Weight ───────────────────────────────────────────────────────── */
+  .ladder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+  .tile {
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
     text-align: center;
-    color: var(--on-surface-variant);
-    font-size: 13px;
+    padding: 4px;
+    min-width: 0;
+    overflow-wrap: break-word;
+    hyphens: none;
+    transition: min-height 420ms cubic-bezier(0.2, 0, 0, 1), background-color 420ms, color 420ms, font-size 420ms, opacity 420ms;
   }
+  .tile[data-weight="heroic"] { min-height: 190px; font-size: clamp(1rem, 5vw, 1.5rem); background: var(--primary); color: var(--on-primary); }
+  .tile[data-weight="primary"] { min-height: 150px; font-size: clamp(0.85rem, 4.2vw, 1.25rem); background: var(--primary-container); color: var(--on-primary-container); }
+  .tile[data-weight="secondary"] { min-height: 118px; font-size: clamp(0.8rem, 3.8vw, 1.1rem); background: var(--secondary-container); color: var(--on-secondary-container); }
+  .tile[data-weight="tertiary"] { min-height: 92px; font-size: clamp(0.75rem, 3.4vw, 1rem); background: var(--surface-container-high); color: var(--on-surface-variant); }
+  .tile[data-weight="supporting"] { min-height: 72px; font-size: clamp(0.65rem, 3vw, 0.9rem); background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); opacity: 0.85; }
+  .claim { display: flex; justify-content: center; padding-top: 12px; grid-column: 2; }
 
-  footer a { color: var(--on-surface-variant); }
+  html[data-motion="rest"] *, html[data-motion="rest"] *::before { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <span class="wordmark"><span class="dot"></span> convey-web</span>
-  <h1>The Conveyance Manifesto,<br />as native Web Components.</h1>
-  <p class="tagline">
-    A framework-agnostic TypeScript port of <code>convey</code> — Compose Multiplatform's motion
-    grammar, visual-weight enforcement, and "replaces X" mechanisms, rebuilt on Custom Elements,
-    Shadow DOM, and the Web Animations API. No React, no build step required to use it.
-  </p>
-  <div class="hero-actions">
-    <a class="btn primary" href="https://github.com/HereLiesAz/convey-web">View on GitHub</a>
-    <a class="btn ghost" href="#tokens">Explore the demo ↓</a>
-  </div>
-</header>
+<convey-system id="system">
+  <header id="hero">
+    <convey-origin key="hero">
+      <convey-affordance kind="press-hint" delay="1400">
+        <convey-offer id="hero-offer" weight="heroic" purpose="Enter convey-web" phase="invite"
+                      target-color="var(--primary)" target-content-color="var(--on-primary)"
+                      target-width="min(88vw, 520px)" target-height="190px">
+          <span slot="invite" class="hero-word">convey-web</span>
+          <span slot="progress" class="hero-word"><convey-yield state="indeterminate" label="Opening">convey-web</convey-yield></span>
+          <span slot="success" class="hero-word">convey-web</span>
+        </convey-offer>
+      </convey-affordance>
+    </convey-origin>
+  </header>
 
-<nav class="toc">
-  <a href="#tokens">Tokens</a>
-  <a href="#weight">Weight</a>
-  <a href="#components">Components</a>
-  <a href="#mechanisms">Mechanisms</a>
-  <a href="#interaction">Interaction</a>
-  <a href="#life">Life</a>
-  <a href="#kinetic">Kinetic typography</a>
-  <a href="#body">Body block</a>
-  <a href="#install">Install</a>
-</nav>
+  <main id="app" hidden>
+    <div id="stage"></div>
+  </main>
 
-<main>
+  <convey-navigation-bar id="nav" aria-label="Sections" selected="inbox" height="64px" hidden>
+    <button value="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14z"/></svg>Inbox</button>
+    <button value="words"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5l5.5 16h-3l-1.2-3.6H8.2L7 20H4zm-.4 10.4h5.8L12 6.2z"/></svg>Words</button>
+    <button value="weight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zm0 12.5L4.5 11.8 2 13l10 5 10-5-2.5-1.2zm0 4.5-7.5-3.7L2 17.5l10 5 10-5-2.5-1.2z"/></svg>Weight</button>
+  </convey-navigation-bar>
+</convey-system>
 
-  <!-- ── Tokens ─────────────────────────────────────────────────────── -->
-  <section class="demo-section" id="tokens">
-    <div class="section-head">
-      <span class="kicker">Tokens</span>
-      <h2>Color and shape carry role, not decoration</h2>
-      <p>
-        <code>ConveyColor</code> is a reference palette — every value names a position in the
-        hierarchy, not an aesthetic choice. <code>ConveyShape</code> is a radius/chamfer scale a
-        component escalates or de-escalates along as its weight changes.
-        <code>ConveyType</code> is this whole page's own typeface —
-        <a href="https://github.com/HereLiesAz/Azrienoch">Azrienoch</a>, a multiplex variable
-        font: one family, four live axes, instead of a family per weight.
-      </p>
+<button id="pause" type="button" aria-label="Pause motion" aria-pressed="false">
+  <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+  <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+</button>
+
+<template id="t-inbox">
+  <section class="screen">
+    <convey-top-bar height="60px" color="var(--surface-container-high)" content-color="var(--on-surface)">
+      <convey-avatar slot="leading" name="You"></convey-avatar>
+      <span slot="title">Inbox</span>
+      <convey-badge slot="actions" id="unread" count="0" label="unread messages">
+        <svg class="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1z"/></svg>
+      </convey-badge>
+    </convey-top-bar>
+    <div class="filters">
+      <convey-chip clickable selected data-filter="all">All</convey-chip>
+      <convey-chip clickable data-filter="work">Work</convey-chip>
+      <convey-chip clickable data-filter="home">Home</convey-chip>
+      <span class="spacer"></span>
+      <convey-switch id="unread-only" aria-label="Unread only"></convey-switch>
     </div>
-    <div class="demo-box" style="margin-bottom: 16px;">
-      <div class="label">ConveyColor</div>
-      <div class="swatch-row">
-        <div class="swatch" style="background: var(--primary); color: var(--on-primary);">Primary</div>
-        <div class="swatch" style="background: var(--secondary); color: var(--on-secondary);">Secondary</div>
-        <div class="swatch" style="background: var(--tertiary); color: var(--on-tertiary);">Tertiary</div>
-        <div class="swatch" style="background: var(--error); color: var(--on-error);">Error</div>
-        <div class="swatch" style="background: var(--warning); color: var(--on-warning);">Warning</div>
-        <div class="swatch" style="background: var(--success); color: var(--on-success);">Success</div>
-      </div>
-    </div>
-    <div class="demo-box" style="margin-bottom: 16px;">
-      <div class="label">ConveyShape</div>
-      <div class="shape-row" id="shape-row"></div>
-    </div>
-    <div class="demo-box" style="margin-bottom: 16px;">
-      <div class="label">ConveyExpressiveShape — the real M3 Expressive polygon vocabulary</div>
-      <div class="shape-row" id="expressive-shape-row" style="min-height: 56px;"></div>
-      <div class="note">Wraps <a href="https://github.com/ruanspies/material-shapes-ts">material-shapes-ts</a>, a faithful port of AndroidX Graphics Shapes — the same geometry <code>convey</code>'s own Kotlin <code>ConveyExpressiveShape</code> ports directly.</div>
-    </div>
-    <div class="demo-box" style="margin-bottom: 16px;">
-      <div class="label">The expressive composable gamut — badge, compound badge, tile, morphing offer</div>
-      <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; min-height: 72px;" id="expressive-composable-row">
-        <convey-expressive-badge label="9" shape="cookie9Sided" weight="primary"></convey-expressive-badge>
-        <convey-expressive-compound-badge label="!" shape="sunny" weight="heroic"></convey-expressive-compound-badge>
-        <convey-expressive-tile label="Shipment" subtitle="Out for delivery" shape="clamShell" weight="secondary"></convey-expressive-tile>
-        <convey-expressive-offer id="expressive-offer-demo" purpose="Demonstrate a morphing offer" phase="invite" weight="primary" target-width="64px" target-height="64px" target-color="var(--primary-container)" target-content-color="var(--on-primary-container)">
-          <span slot="invite">Go</span>
-          <span slot="progress">...</span>
-          <span slot="success">✓</span>
-        </convey-expressive-offer>
-      </div>
-      <div class="note">Ported from <a href="https://github.com/HereLiesAz/conveyance-expressive">conveyance-expressive</a>'s own <code>Templates.kt</code> (<code>ShapeBadge</code>/<code>CompoundBadge</code>/<code>TitleTile</code>/<code>MorphControl</code>), re-parametrized onto this library's own <code>weight</code>/<code>ConveyColor</code>/<code>&lt;convey-offer&gt;</code> vocabulary. The offer's polygon outline snaps rather than morphs smoothly between phases — CSS cannot interpolate between two different <code>clip-path: url(#...)</code> references — while its color/size still animate through <code>&lt;convey-offer&gt;</code>'s own transitions.</div>
-    </div>
-    <div class="demo-box">
-      <div class="label">ConveyType — Azrienoch</div>
-      <div id="type-specimen" style="font-size: 40px; line-height: 1.2; margin-bottom: 20px; font-family: 'Azrienoch', sans-serif;">Conveyance</div>
-      <div id="type-axes" style="display: grid; grid-template-columns: 1fr; gap: 12px;"></div>
+    <div id="list"></div>
+    <form class="compose" id="compose" novalidate>
+      <convey-gate-location identity="to">
+        <input id="to" type="text" autocomplete="off" aria-label="To" placeholder="To" />
+      </convey-gate-location>
+      <convey-affordance kind="press-hint" delay="2200">
+        <convey-offer id="send" weight="primary" purpose="Send message" phase="invite"
+                      target-color="var(--primary-container)" target-content-color="var(--on-primary-container)"
+                      target-height="48px">
+          <span slot="invite" class="send-label">Send</span>
+          <span slot="progress" class="send-label"><convey-yield state="indeterminate" label="Sending">Sending</convey-yield></span>
+          <span slot="success" class="send-label">Sent</span>
+        </convey-offer>
+      </convey-affordance>
+    </form>
+  </section>
+</template>
+
+<template id="t-words">
+  <section class="words">
+    <convey-yield id="kt-yield" state="idle" label="Loading the language data">
+      <convey-kinetic-text id="kt" text="KINETIC" stagger-ms="90"></convey-kinetic-text>
+    </convey-yield>
+
+    <convey-body id="body" load="manual">
+      <p>Words that move should move like what they mean. The cheetah sprints across the plain, chasing the fleeing gazelle.</p>
+      <p>The scientist calmly considered the data, weighing each possibility before she decided.</p>
+      <blockquote>Speed and grace are not opposites; they are the same motion, seen from two directions.</blockquote>
+    </convey-body>
+
+    <div>
+      <convey-svo-scene id="svo" scene-height="150" sentence="The cheetah chased the gazelle"></convey-svo-scene>
+      <convey-segmented-control id="svo-pick" selected="chased" aria-label="Verb" style="margin-top: 12px;">
+        <button value="chased">chased</button>
+        <button value="hit">hit</button>
+        <button value="walked">walked</button>
+        <button value="loved">loved</button>
+      </convey-segmented-control>
     </div>
   </section>
+</template>
 
-  <!-- ── Weight ─────────────────────────────────────────────────────── -->
-  <section class="demo-section" id="weight">
-    <div class="section-head">
-      <span class="kicker">ConveyWeight</span>
-      <h2>Visual hierarchy the framework enforces</h2>
-      <p>
-        <code>&lt;convey-weight weight="heroic"&gt;</code> registers into the nearest
-        <code>&lt;convey-system&gt;</code>. The framework's five-level Act-emphasis outline —
-        Heroic, Primary, Secondary, Tertiary, Supporting — descends like HTML headings. There is
-        no quota on any level except Heroic, which is a structural singularity: a title is only a
-        title when it is singular.
-      </p>
-    </div>
-    <convey-system>
-      <div class="demo-box">
-        <div class="label">One Heroic title, then Primary, Secondary, Tertiary, Supporting</div>
-        <div class="stage">
-          <convey-weight weight="heroic"><button class="plain-btn primary">Heroic</button></convey-weight>
-          <convey-weight weight="primary"><button class="plain-btn">Primary</button></convey-weight>
-          <convey-weight weight="secondary"><button class="plain-btn">Secondary</button></convey-weight>
-          <convey-weight weight="tertiary"><button class="plain-btn" style="opacity:.75;">Tertiary</button></convey-weight>
-          <convey-weight weight="supporting"><button class="plain-btn" style="opacity:.5;">Supporting</button></convey-weight>
-        </div>
-        <div class="note">Fifty Primaries is a design smell, not a crash — the registry no longer polices a Primary budget. A second <code>weight="heroic"</code> still is a violation: try <code>document.querySelector('convey-system').weightRegistry.register({}, 'heroic')</code> in the console. Beyond throwing, the whole visible outline then resolves one rung lower (Heroic&nbsp;→&nbsp;Primary&nbsp;→&nbsp;Secondary&nbsp;→&nbsp;Tertiary&nbsp;→&nbsp;Supporting); read it back with <code>weightRegistry.resolvedWeight(el)</code>, which never rewrites what you declared.</div>
-      </div>
-    </convey-system>
+<template id="t-weight">
+  <section class="ladder" id="ladder">
+    <div class="tile" id="tile-a"></div>
+    <div class="tile" id="tile-b"></div>
+    <div class="tile" id="tile-c"></div>
+    <div class="claim"><convey-switch id="claim" aria-label="B claims Heroic"></convey-switch></div>
   </section>
-
-  <!-- ── Components ─────────────────────────────────────────────────── -->
-  <section class="demo-section" id="components">
-    <div class="section-head">
-      <span class="kicker">Components</span>
-      <h2>Every element demonstrates its own state</h2>
-      <p>
-        Selected/unselected, checked/unchecked, present/absent — each is a morph the same
-        element performs, not a swap between two elements.
-      </p>
-    </div>
-    <div class="card-grid">
-
-      <div class="demo-box">
-        <div class="label">convey-switch</div>
-        <div class="stage">
-          <convey-switch id="demo-switch"></convey-switch>
-        </div>
-        <div class="log-line" id="switch-log"></div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-chip</div>
-        <div class="stage" id="chip-stage">
-          <convey-chip selected>Design</convey-chip>
-          <convey-chip>Engineering</convey-chip>
-          <convey-chip>Motion</convey-chip>
-        </div>
-        <div class="note">Click a chip to select it.</div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-badge</div>
-        <div class="stage">
-          <convey-badge id="demo-badge" count="3">
-            <button class="plain-btn">🔔 Inbox</button>
-          </convey-badge>
-        </div>
-        <div class="stage" style="margin-top: 8px;">
-          <button class="plain-btn" id="badge-inc">+1</button>
-          <button class="plain-btn" id="badge-clear">Clear</button>
-        </div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-avatar</div>
-        <div class="stage">
-          <convey-avatar name="Ada Lovelace"></convey-avatar>
-          <convey-avatar name="Grace Hopper"></convey-avatar>
-          <convey-avatar name="Alan Turing"></convey-avatar>
-        </div>
-      </div>
-
-      <div class="demo-box" style="grid-column: 1 / -1;">
-        <div class="label">convey-top-bar / convey-card / convey-list-item</div>
-        <convey-system>
-          <convey-top-bar style="background: var(--surface-container-high); padding: 0 16px; display:flex; align-items:center; height: 56px; border-radius: 14px 14px 0 0; margin-bottom: -2px;">
-            <button slot="leading" class="plain-btn" style="padding:6px 10px;">☰</button>
-            <span slot="title" style="font-weight:700;">Inbox</span>
-            <button slot="actions" class="plain-btn" style="padding:6px 10px;">🔍</button>
-          </convey-top-bar>
-          <convey-card weight="primary" elevation="0px">
-            <convey-list-item weight="primary" clickable>
-              <span slot="leading" style="font-size: 20px;">📦</span>
-              <span slot="title">Shipment #4021</span>
-              <span slot="subtitle">Out for delivery — arrives today</span>
-              <span slot="trailing">→</span>
-            </convey-list-item>
-          </convey-card>
-        </convey-system>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-segmented-control</div>
-        <div class="stage">
-          <convey-segmented-control selected="week" id="seg" style="width: 100%;">
-            <button value="day">Day</button>
-            <button value="week">Week</button>
-            <button value="month">Month</button>
-          </convey-segmented-control>
-        </div>
-        <div class="log-line" id="seg-log"></div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-navigation-bar</div>
-        <div class="stage">
-          <convey-navigation-bar selected="home" id="navbar" style="width: 100%;">
-            <button value="home" style="background:none;border:none;color:inherit;font:inherit;padding:8px;">🏠<br />Home</button>
-            <button value="search" style="background:none;border:none;color:inherit;font:inherit;padding:8px;">🔍<br />Search</button>
-            <button value="profile" style="background:none;border:none;color:inherit;font:inherit;padding:8px;">👤<br />Profile</button>
-          </convey-navigation-bar>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ── Mechanisms ─────────────────────────────────────────────────── -->
-  <section class="demo-section" id="mechanisms">
-    <div class="section-head">
-      <span class="kicker">"Replaces X" mechanisms</span>
-      <h2>Escort, Reversal, Yield, Migration, Offer</h2>
-      <p>
-        Each of these replaces a conventional UI construct — disabled buttons, confirm dialogs,
-        spinners, empty-state illustrations — with one element that stays honest about what it's
-        doing, in place.
-      </p>
-    </div>
-    <div class="card-grid">
-
-      <div class="demo-box">
-        <div class="label">convey-escorted — replaces disabled buttons</div>
-        <convey-system>
-          <div class="escort-stage">
-            <convey-gate-location identity="email">
-              <input id="email-input" placeholder="you@example.com" />
-            </convey-gate-location>
-            <convey-escorted id="escorted-submit">
-              <button class="plain-btn primary">Submit</button>
-            </convey-escorted>
-          </div>
-        </convey-system>
-        <div class="note">Submit is gated on the email field being non-empty. Click it empty — it refuses and escorts you to the field instead of doing nothing.</div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-reversal — replaces confirm dialogs</div>
-        <div id="reversal-list"></div>
-        <div class="note">Delete a message: it collapses to an "Undo" residue for 4s instead of a confirm dialog.</div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-yield — replaces spinners</div>
-        <div class="stage">
-          <convey-yield id="demo-yield" state="idle">
-            <button class="plain-btn primary" id="yield-btn">Process</button>
-          </convey-yield>
-        </div>
-        <div class="note">The button itself fills and compresses while working — no separate spinner appears.</div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-migration — replaces empty-state illustrations</div>
-        <div class="migration-stage">
-          <convey-migration id="demo-migration" empty corner="bottom-end" full-size="72px" compact-size="52px" content-padding="14px">
-            <div slot="content" style="padding: 16px; display:flex; flex-direction: column; gap: 8px;" id="migration-items"></div>
-            <button class="plain-btn primary" id="migration-fab" slot="creation-control" style="width:100%;height:100%;border-radius:50%;font-size:24px;">+</button>
-          </convey-migration>
-        </div>
-        <div class="note">Empty: the "+" control sits centered, full-size. Add an item: it relocates to the corner and shrinks — permanently.</div>
-      </div>
-
-      <div class="demo-box" style="grid-column: 1 / -1;">
-        <div class="label">convey-offer — the framework's Act, offered</div>
-        <div class="stage">
-          <convey-offer id="demo-offer" purpose="Send the invoice" weight="primary" phase="invite">
-            <span slot="invite" style="padding: 10px 22px;">Send Invoice</span>
-            <span slot="progress" style="padding: 10px 22px;">Sending…</span>
-            <span slot="success" style="padding: 10px 22px;">✓ Sent</span>
-            <span slot="failure" style="padding: 10px 22px;">Retry</span>
-          </convey-offer>
-        </div>
-        <div class="note">One element renders Invite → Progress → Success — no separate spinner, no separate toast.</div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ── Interaction / Affordance ──────────────────────────────────── -->
-  <section class="demo-section" id="interaction">
-    <div class="section-head">
-      <span class="kicker">Affordance &amp; interaction</span>
-      <h2>Elements teach themselves, once</h2>
-      <p>
-        <code>ConveyAffordance</code> demonstrates how to use a control through movement, then
-        stops. <code>ConveyInteraction</code> makes touch feedback carry meaning: where, that, and
-        how much longer.
-      </p>
-    </div>
-    <div class="card-grid">
-
-      <div class="demo-box">
-        <div class="label">press-hint (reload the page to see it teach again)</div>
-        <div class="stage">
-          <convey-affordance kind="press-hint" delay="600">
-            <button class="plain-btn primary" style="width:64px;height:64px;border-radius:50%;font-size:22px;">+</button>
-          </convey-affordance>
-        </div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">conveyRipple — teaches WHERE</div>
-        <div class="stage"><div class="ripple-target" id="ripple-target">Tap me</div></div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">conveyLongPress — teaches HOW MUCH LONGER</div>
-        <div class="stage"><div class="ripple-target" id="long-press-target" style="background: var(--tertiary); color: var(--on-tertiary);">Hold me</div></div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">conveySwipe — teaches THAT there's more</div>
-        <div class="stage"><div class="swipe-target" id="swipe-target">Drag me sideways →</div></div>
-        <div class="log-line" id="swipe-log"></div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ── Life ──────────────────────────────────────────────────────── -->
-  <section class="demo-section" id="life">
-    <div class="section-head">
-      <span class="kicker">ConveyLife</span>
-      <h2>Chrome that never looks inert</h2>
-      <p>
-        Unlike an affordance, <code>ConveyLife</code> never stops on its own — it reports that
-        the system is alive right now, for chrome that isn't teaching interactivity.
-      </p>
-    </div>
-    <div class="card-grid">
-      <div class="demo-box"><div class="label">Breathe</div><div class="stage"><div class="life-tile" id="life-breathe">●</div></div></div>
-      <div class="demo-box"><div class="label">Twinkle</div><div class="stage"><div class="life-tile" id="life-twinkle" style="background: var(--secondary);">✦</div></div></div>
-      <div class="demo-box"><div class="label">Wobble</div><div class="stage"><div class="life-tile" id="life-wobble" style="background: var(--error);">!</div></div></div>
-      <div class="demo-box">
-        <div class="label">Burst (one-shot)</div>
-        <div class="stage"><div class="life-tile" id="life-burst" style="background: var(--success); cursor:pointer;">🎉</div></div>
-        <div class="note">Click it.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Kinetic typography ────────────────────────────────────────── -->
-  <section class="demo-section" id="kinetic">
-    <div class="section-head">
-      <span class="kicker">Kinetic typography · @hereliesaz/convey-web/kinetic</span>
-      <h2>Verb-aware motion, from real WordNet + VerbNet data</h2>
-      <p>
-        A separate entry point — deterministic verb/noun classification (Simplified Lesk word-
-        sense disambiguation) over real Princeton WordNet 3.0 + VerbNet 3.3 data drives per-word
-        kinetic typography and a from-scratch 2D force-physics simulation. Not a lookup table of
-        curated words — the same generator that ported this data faithfully reproduces the
-        Compose Multiplatform sibling library's classification for any English verb or noun.
-        Loading the WordNet-derived verb (~1.5MB) and noun (~10MB) lexicon data now, in the
-        background (~4MB gzipped over the wire) — the demos below activate as soon as it's ready.
-      </p>
-      <div class="log-line" id="kinetic-load-log">Loading kinetic engine…</div>
-    </div>
-
-    <div id="kinetic-demos">
-      <div class="card-grid" style="margin-bottom:16px;">
-        <div class="demo-box">
-          <div class="label">convey-kinetic-text — per-glyph idle motion + burst</div>
-          <div class="stage">
-            <convey-kinetic-text id="kt-demo" text="KINETIC" stagger-ms="90" clickable style="font-size:28px; font-weight:700;"></convey-kinetic-text>
-          </div>
-          <div class="note">Click the word — each letter bursts in a wave, left to right.</div>
-        </div>
-
-        <div class="demo-box">
-          <div class="label">convey-kinetic-sentence — per-word motion from verb classification</div>
-          <input id="sentence-input" value="The kitten pounces and giggles"
-            style="width:100%; background:var(--surface-container-highest); border:1px solid var(--outline); color:var(--on-surface); border-radius:10px; padding:10px 12px; font:inherit; margin-bottom:14px;" />
-          <div class="stage" style="justify-content:flex-start;">
-            <convey-kinetic-sentence id="sentence-demo" text="The kitten pounces and giggles"></convey-kinetic-sentence>
-          </div>
-          <div class="note" id="sentence-log"></div>
-        </div>
-      </div>
-
-      <div class="demo-box">
-        <div class="label">convey-svo-scene — a heuristic subject/verb/object chunk, animated by real physics</div>
-        <input id="svo-input" value="The cheetah chased the gazelle"
-          style="width:100%; background:var(--surface-container-highest); border:1px solid var(--outline); color:var(--on-surface); border-radius:10px; padding:10px 12px; font:inherit; margin-bottom:14px;" />
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          <button class="plain-btn" data-svo-example="The cheetah chased the gazelle">chased (continuous Motion)</button>
-          <button class="plain-btn" data-svo-example="The child ran toward the door">ran (MannerAgent)</button>
-          <button class="plain-btn" data-svo-example="The puppy carried the stick">carried (Contact)</button>
-          <button class="plain-btn" data-svo-example="The scientist loved the results">loved (no motion — falls back)</button>
-        </div>
-        <div class="note" style="margin-top:0; margin-bottom:14px;">
-          Try "The dog carried the stick" — the heuristic picks "dog" as the verb (WordNet really
-          does have a verb sense, "to dog" = pursue relentlessly) instead of "carried". Not a bug:
-          this chunker is deliberately not a real syntactic parser, same documented limitation as
-          the Kotlin original.
-        </div>
-        <div style="background:var(--surface-container); border-radius:14px; overflow:hidden;">
-          <convey-svo-scene id="svo-demo" sentence="The cheetah chased the gazelle" scene-width="240" scene-height="110" style="font-size:20px; font-weight:600;"></convey-svo-scene>
-        </div>
-        <div class="note" id="svo-log"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Body block ────────────────────────────────────────────────── -->
-  <section class="demo-section" id="body">
-    <div class="section-head">
-      <span class="kicker">Kinetic typography · Part XII</span>
-      <h2>&lt;convey-body&gt; — prose that moves with what it says</h2>
-      <p>
-        Additive, mandatory, and body-scoped rather than heading-scoped: one WordNet+VerbNet
-        classification pass per word drives both idle motion and fluid font weight, and every
-        line performs a scroll-linked entrance keyed to its role — paragraphs slide in
-        horizontally, quotes vertically. <code>&lt;convey-body&gt;</code> brings its own scroll
-        container. Scroll the box below.
-      </p>
-    </div>
-    <div class="demo-box" id="body-demo-box">
-      <div class="label">convey-body</div>
-      <convey-body id="body-demo" style="display:block; height:260px; border-radius:12px; overflow:hidden; background:var(--surface-container);"></convey-body>
-      <div class="note">Plain text renders immediately; classification (and the motion/weight it drives) fills in once the kinetic engine's WordNet/VerbNet data finishes loading above.</div>
-    </div>
-  </section>
-
-  <!-- ── Install ───────────────────────────────────────────────────── -->
-  <section class="demo-section" id="install">
-    <div class="section-head">
-      <span class="kicker">Get started</span>
-      <h2>Drop it into anything</h2>
-      <p>Vanilla HTML, React, Vue, Svelte — <code>convey-web</code> is plain Custom Elements underneath.</p>
-    </div>
-    <pre>npm install @hereliesaz/convey-web</pre>
-    <pre>import '@hereliesaz/convey-web/style.css'
-import { ConveyMotion, springToLinearEasing } from '@hereliesaz/convey-web'
-
-el.style.transitionTimingFunction = springToLinearEasing(ConveyMotion.Snappy)</pre>
-  </section>
-
-</main>
-
-<footer>
-  Built on the <a href="https://github.com/HereLiesAz/Conveyance">Conveyance Manifesto</a> ·
-  <a href="https://github.com/HereLiesAz/convey-web">convey-web on GitHub</a> ·
-  the Compose Multiplatform counterpart is <a href="https://github.com/HereLiesAz/conveyance-convey">convey</a>
-</footer>
+</template>
 
 <script type="module">
   import {
-    shapeScale,
     ConveyReversalState,
+    ConveyWeightRegistry,
     ConveyGate,
-    conveyRipple,
-    conveyLongPress,
-    conveySwipe,
+    ConveyShape,
     ConveyLife,
-    applyConveyLife,
-    triggerConveyLifeBurst,
-    ConveyTypeAxes,
-    ConveyTypePreset,
-    fontVariationSettings,
-    ConveyExpressiveShape,
   } from './convey-web.js'
+  import * as kinetic from './kinetic.js'
 
-  // ── Shapes ──────────────────────────────────────────────────────────
-  const shapeRow = document.getElementById('shape-row')
-  for (const token of shapeScale) {
-    const wrap = document.createElement('div')
-    const sample = document.createElement('div')
-    sample.className = 'shape-sample'
-    if (token.borderRadius) sample.style.borderRadius = token.borderRadius
-    if (token.clipPath) sample.style.clipPath = token.clipPath
-    const label = document.createElement('div')
-    label.className = 'shape-sample-label'
-    label.textContent = token.name
-    wrap.appendChild(sample)
-    wrap.appendChild(label)
-    shapeRow.appendChild(wrap)
+  const { ConveyMotionPolicy } = kinetic
+
+  const $ = (sel, root = document) => root.querySelector(sel)
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const system = $('#system')
+
+  // ── Motion: the page-level pause rides the same policy prefers-reduced-motion does ──
+  const html = document.documentElement
+  const mirror = () => { html.dataset.motion = ConveyMotionPolicy.current }
+  ConveyMotionPolicy.subscribe(mirror)
+  mirror()
+  const pause = $('#pause')
+  pause.addEventListener('click', () => {
+    const paused = pause.getAttribute('aria-pressed') !== 'true'
+    pause.setAttribute('aria-pressed', String(paused))
+    pause.setAttribute('aria-label', paused ? 'Resume motion' : 'Pause motion')
+    if (paused) ConveyMotionPolicy.set('page', 'rest')
+    else ConveyMotionPolicy.clear('page')
+  })
+
+  // ── Navigation: a destination grows out of the control that led to it ──────────────
+  const stage = $('#stage')
+  const nav = $('#nav')
+  const destinations = { inbox: initInbox, words: initWords, weight: initWeight }
+
+  function rectOf(el) {
+    const r = el.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
   }
 
-  // ── Expressive shapes (Part XII-adjacent: the real M3 Expressive polygons) ─────
-  ConveyExpressiveShape.ensureLoaded().then(() => {
-    const expressiveRow = document.getElementById('expressive-shape-row')
-    for (const name of ['cookie9Sided', 'sunny', 'pill', 'heart', 'clover4Leaf', 'burst']) {
-      const wrap = document.createElement('div')
-      const sample = document.createElement('div')
-      sample.className = 'shape-sample'
-      sample.style.background = 'var(--primary)'
-      const token = ConveyExpressiveShape.shapeOf(name)
-      sample.style.clipPath = token.clipPath
-      const label = document.createElement('div')
-      label.className = 'shape-sample-label'
-      label.textContent = name
-      wrap.appendChild(sample)
-      wrap.appendChild(label)
-      expressiveRow.appendChild(wrap)
-    }
-  })
-
-  // ── Expressive composable gamut (badge/compound badge/tile/morphing offer) ────
-  const expressiveOfferDemo = document.getElementById('expressive-offer-demo')
-  expressiveOfferDemo.addEventListener('convey-invoke', () => {
-    expressiveOfferDemo.setAttribute('phase', 'progress')
-    setTimeout(() => {
-      expressiveOfferDemo.setAttribute('phase', 'success')
-      setTimeout(() => expressiveOfferDemo.setAttribute('phase', 'invite'), 1200)
-    }, 1200)
-  })
-
-  // ── Type (Azrienoch) ───────────────────────────────────────────────
-  const typeSpecimen = document.getElementById('type-specimen')
-  const typeAxesRow = document.getElementById('type-axes')
-  const typeVariation = { ...ConveyTypePreset.Regular }
-  function applyTypeVariation() {
-    typeSpecimen.style.fontVariationSettings = fontVariationSettings(typeVariation)
-  }
-  for (const axisKey of Object.keys(ConveyTypeAxes)) {
-    const axis = ConveyTypeAxes[axisKey]
-    const row = document.createElement('div')
-    row.style.cssText = 'display:flex; align-items:center; gap:12px;'
-    const label = document.createElement('label')
-    label.style.cssText = 'width:110px; font-size:12px; color:var(--on-surface-variant); flex-shrink:0;'
-    label.textContent = `${axisKey} (${axis.tag})`
-    const slider = document.createElement('input')
-    slider.type = 'range'
-    slider.min = String(axis.min)
-    slider.max = String(axis.max)
-    slider.value = String(typeVariation[axisKey] ?? axis.default)
-    slider.style.flex = '1'
-    const value = document.createElement('span')
-    value.style.cssText = 'width:40px; text-align:right; font-size:12px; color:var(--on-surface-variant);'
-    value.textContent = slider.value
-    slider.addEventListener('input', () => {
-      typeVariation[axisKey] = Number.parseFloat(slider.value)
-      value.textContent = slider.value
-      applyTypeVariation()
-    })
-    row.appendChild(label)
-    row.appendChild(slider)
-    row.appendChild(value)
-    typeAxesRow.appendChild(row)
-  }
-  applyTypeVariation()
-
-  // ── Switch ──────────────────────────────────────────────────────────
-  const demoSwitch = document.getElementById('demo-switch')
-  const switchLog = document.getElementById('switch-log')
-  demoSwitch.addEventListener('convey-change', (e) => {
-    demoSwitch.toggleAttribute('checked', e.detail.checked)
-    switchLog.textContent = `convey-change → checked: ${e.detail.checked}`
-  })
-
-  // ── Chips ───────────────────────────────────────────────────────────
-  document.getElementById('chip-stage').addEventListener('convey-click', () => {})
-  for (const chip of document.querySelectorAll('#chip-stage convey-chip')) {
-    chip.toggleAttribute('clickable', true)
-    chip.addEventListener('convey-click', () => {
-      for (const c of document.querySelectorAll('#chip-stage convey-chip')) c.removeAttribute('selected')
-      chip.setAttribute('selected', '')
-    })
+  function mount(name, from) {
+    system.originRegistry.register('dest', rectOf(from))
+    const enter = document.createElement('convey-enter')
+    enter.setAttribute('key', 'dest')
+    enter.append($(`#t-${name}`).content.cloneNode(true))
+    stage.replaceChildren(enter)
+    destinations[name](enter)
   }
 
-  // ── Badge ───────────────────────────────────────────────────────────
-  const demoBadge = document.getElementById('demo-badge')
-  document.getElementById('badge-inc').addEventListener('click', () => {
-    const current = Number.parseInt(demoBadge.getAttribute('count') ?? '0', 10)
-    demoBadge.setAttribute('count', String(current + 1))
-  })
-  document.getElementById('badge-clear').addEventListener('click', () => {
-    demoBadge.setAttribute('count', '0')
+  nav.addEventListener('convey-select', (event) => {
+    const value = event.detail.value
+    nav.setAttribute('selected', value)
+    const button = [...nav.children].find((b) => b.getAttribute('value') === value)
+    mount(value, button)
   })
 
-  // ── Segmented control / nav bar ────────────────────────────────────
-  const seg = document.getElementById('seg')
-  const segLog = document.getElementById('seg-log')
-  seg.addEventListener('convey-select', (e) => {
-    seg.setAttribute('selected', e.detail.value)
-    segLog.textContent = `convey-select → ${e.detail.value}`
-  })
-  const navbar = document.getElementById('navbar')
-  navbar.addEventListener('convey-select', (e) => navbar.setAttribute('selected', e.detail.value))
+  // ── Hero: the Heroic offer is the intro ────────────────────────────────────────────
+  const hero = $('#hero')
+  const heroOffer = $('#hero-offer')
+  heroOffer.shape = ConveyShape.ExtraLarge
+  heroOffer.addEventListener('convey-invoke', async () => {
+    heroOffer.setAttribute('phase', 'progress')
+    await wait(900)
+    heroOffer.setAttribute('phase', 'success')
+    await wait(350)
 
-  // ── Escort ──────────────────────────────────────────────────────────
-  const emailInput = document.getElementById('email-input')
-  const escortedSubmit = document.getElementById('escorted-submit')
-  escortedSubmit.gate = new ConveyGate('email', () => emailInput.value.trim() !== '')
-  escortedSubmit.addEventListener('convey-click', () => {
-    emailInput.value = ''
+    const from = heroOffer
+    system.originRegistry.register('dest', rectOf(from))
+    const before = hero.getBoundingClientRect().height
+    hero.classList.add('entered')
+    heroOffer.setAttribute('target-width', '184px')
+    heroOffer.setAttribute('target-height', '56px')
+    hero.animate?.([{ minHeight: `${before}px` }, { minHeight: '88px' }], { duration: 480, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+
+    $('#app').hidden = false
+    nav.hidden = false
+    mount('inbox', from)
   })
 
-  // ── Reversal ────────────────────────────────────────────────────────
+  // ── Inbox: one living screen ───────────────────────────────────────────────────────
   const messages = [
-    { id: 1, text: 'Quarterly report attached' },
-    { id: 2, text: 'Lunch tomorrow?' },
-    { id: 3, text: 'Server maintenance window' },
+    { from: 'Ada Lovelace', subject: 'Quarterly report attached', tag: 'work', unread: true },
+    { from: 'Grace Hopper', subject: 'Lunch tomorrow?', tag: 'home', unread: true },
+    { from: 'Alan Turing', subject: 'Server maintenance window', tag: 'work', unread: false },
+    { from: 'Katherine Johnson', subject: 'Trajectory numbers', tag: 'work', unread: true },
   ]
-  const reversalState = new ConveyReversalState(messages)
-  const reversalList = document.getElementById('reversal-list')
+  let reversal = new ConveyReversalState(messages)
+  let filter = 'all'
+  let unreadOnly = false
+  let unbind = () => {}
 
-  function renderReversalList() {
-    reversalList.innerHTML = ''
-    for (const item of reversalState.items) {
-      const el = document.createElement('convey-reversal')
-      el.item = item
-      el.state = reversalState
-      el.style.marginBottom = '6px'
-      const row = document.createElement('div')
-      row.slot = 'content'
-      row.style.cssText =
-        'display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--surface-container-high); border-radius:10px;'
-      const label = document.createElement('span')
-      label.textContent = item.text
-      const del = document.createElement('button')
-      del.className = 'plain-btn'
-      del.style.cssText = 'padding:6px 12px; font-size:12px;'
-      del.textContent = 'Delete'
-      del.addEventListener('click', () => reversalState.destroy(item))
-      row.appendChild(label)
-      row.appendChild(del)
-      el.appendChild(row)
-      reversalList.appendChild(el)
+  function initInbox(root) {
+    const list = $('#list', root)
+    const badge = $('#unread', root)
+    const to = $('#to', root)
+    const send = $('#send', root)
+    let rendered = reversal.items
+
+    const trash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>'
+
+    function shown(m) {
+      return (filter === 'all' || m.tag === filter) && (!unreadOnly || m.unread)
     }
-  }
-  reversalState.onChange(() => {
-    if (reversalState.items.length !== reversalList.childElementCount) renderReversalList()
-  })
-  renderReversalList()
 
-  // ── Yield ───────────────────────────────────────────────────────────
-  const demoYield = document.getElementById('demo-yield')
-  document.getElementById('yield-btn').addEventListener('click', async () => {
-    demoYield.setAttribute('state', 'indeterminate')
-    await new Promise((r) => setTimeout(r, 1600))
-    demoYield.setAttribute('state', 'idle')
-  })
+    function renderList() {
+      rendered = reversal.items
+      list.replaceChildren(
+        ...reversal.items.filter((m) => shown(m) || m === reversal.pending).map((m) => {
+          const wrap = document.createElement('convey-reversal')
+          wrap.state = reversal
+          wrap.item = m
+          wrap.setAttribute('label', m.subject)
+          wrap.setAttribute('residue-height', '64px')
 
-  // ── Migration ───────────────────────────────────────────────────────
-  const migration = document.getElementById('demo-migration')
-  const migrationItems = document.getElementById('migration-items')
-  let migrationCount = 0
-  document.getElementById('migration-fab').addEventListener('click', () => {
-    migrationCount += 1
-    const row = document.createElement('div')
-    row.style.cssText = 'padding:8px 12px; background:var(--surface-container-high); border-radius:8px; font-size:13px;'
-    row.textContent = `Note ${migrationCount}`
-    migrationItems.appendChild(row)
-    migration.removeAttribute('empty')
-  })
-
-  // ── Offer ───────────────────────────────────────────────────────────
-  const offer = document.getElementById('demo-offer')
-  offer.addEventListener('convey-invoke', async () => {
-    offer.setAttribute('phase', 'progress')
-    await new Promise((r) => setTimeout(r, 1200))
-    offer.setAttribute('phase', 'success')
-    setTimeout(() => offer.setAttribute('phase', 'invite'), 1800)
-  })
-
-  // ── Interaction ─────────────────────────────────────────────────────
-  conveyRipple(document.getElementById('ripple-target'))
-  conveyLongPress(document.getElementById('long-press-target'), {
-    durationMs: 900,
-    onLongPress: () => {
-      const el = document.getElementById('long-press-target')
-      const original = el.textContent
-      el.textContent = 'Held!'
-      setTimeout(() => (el.textContent = original), 900)
-    },
-  })
-  const swipeLog = document.getElementById('swipe-log')
-  conveySwipe(document.getElementById('swipe-target'), {
-    onSwipe: (direction) => {
-      swipeLog.textContent = `Swiped ${direction}`
-    },
-  })
-
-  // ── Life ────────────────────────────────────────────────────────────
-  applyConveyLife(document.getElementById('life-breathe'), ConveyLife.Breathe())
-  applyConveyLife(document.getElementById('life-twinkle'), ConveyLife.Twinkle())
-  applyConveyLife(document.getElementById('life-wobble'), ConveyLife.Wobble())
-  const burstTile = document.getElementById('life-burst')
-  burstTile.addEventListener('click', () => triggerConveyLifeBurst(burstTile))
-
-  // ── Kinetic typography ─────────────────────────────────────────────
-  // convey-kinetic-text needs no lexicon data (it's plain per-glyph ConveyLife motion), so it
-  // wires up immediately rather than waiting on the verb/noun fetch below.
-  const ktDemo = document.getElementById('kt-demo')
-  ktDemo.idle = ConveyLife.Wobble({ period: 3000, skewDegrees: 3 })
-  ktDemo.addEventListener('convey-click', () => ktDemo.triggerBurst())
-
-  const kineticLoadLog = document.getElementById('kinetic-load-log')
-  ;(async () => {
-    const started = performance.now()
-    try {
-      const kinetic = await import('./kinetic.js')
-      await Promise.all([kinetic.loadConveyVerbData(), kinetic.loadConveyNounData()])
-      const seconds = ((performance.now() - started) / 1000).toFixed(1)
-      kineticLoadLog.textContent = `Kinetic engine loaded in ${seconds}s — real WordNet/VerbNet classification is now live below.`
-      wireKineticDemos(kinetic)
-    } catch (err) {
-      kineticLoadLog.textContent = `Failed to load the kinetic engine: ${err.message}`
+          const row = document.createElement('convey-list-item')
+          row.slot = 'content'
+          row.setAttribute('clickable', '')
+          row.setAttribute('weight', m.unread ? 'primary' : 'secondary')
+          const avatar = document.createElement('convey-avatar')
+          avatar.slot = 'leading'
+          avatar.setAttribute('name', m.from)
+          const title = document.createElement('span')
+          title.slot = 'title'
+          title.textContent = m.subject
+          const sub = document.createElement('span')
+          sub.slot = 'subtitle'
+          sub.textContent = m.from
+          const del = document.createElement('button')
+          del.slot = 'trailing'
+          del.type = 'button'
+          del.className = 'ico'
+          del.setAttribute('aria-label', `Delete ${m.subject}`)
+          del.innerHTML = trash
+          del.addEventListener('click', (e) => {
+            e.stopPropagation()
+            reversal.destroy(m)
+          })
+          row.append(avatar, title, sub, del)
+          row.addEventListener('convey-click', () => {
+            m.unread = false
+            row.setAttribute('weight', 'secondary')
+            countUnread()
+            if (unreadOnly) renderList()
+          })
+          wrap.append(row)
+          return wrap
+        }),
+      )
+      countUnread()
     }
-  })()
 
-  function wireKineticDemos(kinetic) {
-    // convey-kinetic-sentence
-    const sentenceInput = document.getElementById('sentence-input')
-    const sentenceDemo = document.getElementById('sentence-demo')
-    const sentenceLog = document.getElementById('sentence-log')
-    function updateSentence() {
-      sentenceDemo.setAttribute('text', sentenceInput.value)
-      const words = sentenceInput.value.split(/\s+/).filter(Boolean)
-      const classes = words.map((w) => `${w}→${kinetic.classifyVerb(w, sentenceInput.value)}`)
-      sentenceLog.textContent = classes.join('  ·  ')
+    function countUnread() {
+      badge.setAttribute('count', String(reversal.items.filter((m) => m.unread).length))
     }
-    sentenceInput.addEventListener('input', updateSentence)
-    updateSentence()
 
-    // convey-svo-scene
-    const svoInput = document.getElementById('svo-input')
-    const svoDemo = document.getElementById('svo-demo')
-    const svoLog = document.getElementById('svo-log')
-    function updateSvo() {
-      const sentence = svoInput.value
-      svoDemo.setAttribute('sentence', sentence)
-      const parts = kinetic.parseSvoHeuristic(sentence)
-      if (!parts) {
-        svoLog.textContent = 'Could not split into subject/verb/object — rendering as plain kinetic text.'
-        return
-      }
-      const verbClass = kinetic.classifyVerb(parts.verb, sentence)
-      const timeline = kinetic.toEventTimeline(verbClass)
-      const subject = kinetic.classifyNoun(parts.subject, sentence)
-      const object = kinetic.classifyNoun(parts.obj, sentence)
-      svoLog.textContent =
-        `${parts.subject} / ${parts.verb} (${verbClass}) / ${parts.obj} — ` +
-        `approaches:${timeline.approaches} contactAtEnd:${timeline.contactAtEnd} continuousNoContact:${timeline.continuousNoContact} — ` +
-        `subject:${subject?.animacy ?? '?'} object:${object?.countability ?? '?'}`
-    }
-    svoInput.addEventListener('input', updateSvo)
-    for (const btn of document.querySelectorAll('[data-svo-example]')) {
-      btn.addEventListener('click', () => {
-        svoInput.value = btn.dataset.svoExample
-        updateSvo()
+    function follow() {
+      unbind()
+      unbind = reversal.onChange(() => {
+        if (reversal.items !== rendered) renderList()
+        else countUnread()
       })
     }
-    updateSvo()
+    follow()
 
-    // convey-body (Part XII)
-    const bodyDemo = document.getElementById('body-demo')
-    bodyDemo.lines = [
-      { text: 'The cheetah sprints across the plain, chasing the fleeing gazelle with relentless speed.', role: 'paragraph' },
-      { text: 'The scientist calmly considered the data, weighing each possibility before she decided.', role: 'paragraph' },
-      { text: 'Speed and grace are not opposites; they are the same motion, seen from two directions.', role: 'quote' },
-    ]
+    for (const chip of root.querySelectorAll('convey-chip')) {
+      chip.addEventListener('convey-click', () => {
+        filter = chip.dataset.filter
+        for (const c of root.querySelectorAll('convey-chip')) c.toggleAttribute('selected', c === chip)
+        renderList()
+      })
+    }
+    const unreadSwitch = $('#unread-only', root)
+    unreadSwitch.toggleAttribute('checked', unreadOnly)
+    unreadSwitch.addEventListener('convey-change', (event) => {
+      unreadOnly = event.detail.checked
+      unreadSwitch.toggleAttribute('checked', unreadOnly)
+      renderList()
+    })
+
+    send.gate = new ConveyGate('to', () => to.value.trim() !== '')
+    send.addEventListener('convey-invoke', async () => {
+      const recipient = to.value.trim()
+      send.setAttribute('phase', 'progress')
+      await wait(1100)
+      send.setAttribute('phase', 'success')
+      reversal = new ConveyReversalState([{ from: recipient, subject: 'Message sent', tag: 'home', unread: false }, ...reversal.items])
+      follow()
+      to.value = ''
+      renderList()
+      await wait(1400)
+      send.setAttribute('phase', 'invite')
+    })
+    $('#compose', root).addEventListener('submit', (event) => event.preventDefault())
+
+    renderList()
+  }
+
+  // ── Words: the data load is the Tell ───────────────────────────────────────────────
+  const SENTENCES = {
+    chased: 'The cheetah chased the gazelle',
+    hit: 'The car hit the wall',
+    walked: 'The traveler walked toward the village',
+    loved: 'The child loved the music',
+  }
+
+  function initWords(root) {
+    const kt = $('#kt', root)
+    const ktYield = $('#kt-yield', root)
+    const body = $('#body', root)
+    const svo = $('#svo', root)
+    const pick = $('#svo-pick', root)
+
+    pick.addEventListener('convey-select', (event) => {
+      pick.setAttribute('selected', event.detail.value)
+      svo.setAttribute('sentence', SENTENCES[event.detail.value])
+    })
+    svo.addEventListener('click', () => svo.replay())
+    kt.addEventListener('convey-click', () => {
+      if (kinetic.lexiconsLoaded()) kt.triggerBurst()
+      else load()
+    })
+
+    const arrive = () => {
+      ktYield.setAttribute('state', 'idle')
+      kt.idle = ConveyLife.Wobble({ period: 3200, skewDegrees: 3 })
+      kt.triggerBurst()
+      kt.setAttribute('clickable', '')
+    }
+
+    async function load() {
+      kt.removeAttribute('clickable')
+      ktYield.setAttribute('state', 'indeterminate')
+      try {
+        await body.retry()
+        if (!kinetic.lexiconsLoaded()) throw new Error('lexicons did not load')
+        arrive()
+      } catch {
+        ktYield.setAttribute('state', 'idle')
+        kt.setAttribute('clickable', '')
+        kt.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 260 })
+      }
+    }
+
+    if (kinetic.lexiconsLoaded()) arrive()
+    else if (navigator.connection?.saveData) kt.setAttribute('clickable', '')
+    else load()
+  }
+
+  // ── Weight: the hero-of-the-hill ladder, live ──────────────────────────────────────
+  function initWeight(root) {
+    const registry = new ConveyWeightRegistry({ enforce: false })
+    const a = $('#tile-a', root)
+    const b = $('#tile-b', root)
+    const c = $('#tile-c', root)
+    registry.register(a, 'heroic')
+    registry.register(b, 'supporting')
+    registry.register(c, 'primary')
+
+    const paint = () => {
+      for (const tile of [a, b, c]) {
+        const weight = registry.resolvedWeight(tile)
+        tile.dataset.weight = weight
+        tile.textContent = weight
+      }
+    }
+    paint()
+
+    const claim = $('#claim', root)
+    claim.addEventListener('convey-change', (event) => {
+      claim.toggleAttribute('checked', event.detail.checked)
+      registry.register(b, event.detail.checked ? 'heroic' : 'supporting')
+      paint()
+    })
   }
 </script>
-
 </body>
 </html>

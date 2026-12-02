@@ -392,9 +392,14 @@ export function conveySwipe(
     offset = 0
     // A spring-back still in flight would draw over the new drag; end it where it stands.
     animateChange(el, ['transform'], () => {}, { animate: false })
-    // jsdom (and so a consumer test) doesn't implement pointer capture -- the same class of
-    // gap safeAnimate()/escort.ts's scrollIntoView guard already cover.
-    if (typeof el.setPointerCapture === 'function') el.setPointerCapture(e.pointerId)
+    // Capture keeps the drag alive outside the element. jsdom has no pointer capture, and a real
+    // engine refuses it for a pointer that is not active (a synthetic event from a consumer's
+    // test); the drag works without it either way.
+    try {
+      el.setPointerCapture?.(e.pointerId)
+    } catch {
+      // Not an active pointer.
+    }
   }
   const onPointerMove = (e: PointerEvent) => {
     if (!dragging) return

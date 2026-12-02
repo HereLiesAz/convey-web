@@ -1,3 +1,4 @@
+import { ConveyElementBase } from '../base.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/type.js'
 
@@ -31,7 +32,12 @@ import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/typ
  * off-screen span carrying the exact CSS (`fontFamily`, `fontVariationSettings`, `letterSpacing`)
  * production rendering uses, measured via `getBoundingClientRect().width`. That span reflects
  * whatever `wdth`/`wght` point is being tried mid-solve, so the column-fill search converges on
- * the real rendered width rather than the approximation's guess. `fullWidthSp`, despite the name
+ * the real rendered width rather than the approximation's guess. Azrienoch's advance widths
+ * grow with `wght`, so a line is measured at the weight it will render at (the measurement
+ * takes `weight`), not at a default; the elements also re-solve when a web font finishes
+ * loading, since a measurement taken against the fallback font is not the rendered width.
+ * `naturalWidth`, the approximation, is the one model where weight leaves width alone.
+ * `fullWidthSp`, despite the name
  * kept for backward compatibility, is therefore real CSS pixels once real measurement is active
  * — the "sp" in every property name is a holdover from the approximate model's own units, not a
  * unit conversion this file performs. In a non-browser environment (no `document`, or a layout
@@ -138,7 +144,14 @@ function advanceUnits(text: string): number {
  * approximation) — pass a real one (see `createDomMeasurer` below) to size against actual
  * rendered glyph metrics instead.
  */
-export type ConveyDesignMeasure = (text: string, fontSizeSp: number, condensation?: number, trackingSp?: number) => number
+export type ConveyDesignMeasure = (
+  text: string,
+  fontSizeSp: number,
+  condensation?: number,
+  trackingSp?: number,
+  /** The `wght` the line will render at; a measurer that can see weight should use it. */
+  weight?: number,
+) => number
 
 interface ConveyDesignSolverApi {
   readonly DEFAULT_RATIO: number
@@ -148,7 +161,7 @@ interface ConveyDesignSolverApi {
   nominalSize(level: ConveyDesignLevel, baseSizeSp?: number, ratio?: number): number
   nominalWeight(level: ConveyDesignLevel): number
   inkScore(text: string, fontSizeSp: number, weight: number): number
-  naturalWidth(text: string, fontSizeSp: number, condensation?: number, trackingSp?: number): number
+  naturalWidth(text: string, fontSizeSp: number, condensation?: number, trackingSp?: number, weight?: number): number
   solveToWidth(
     text: string,
     nominal: ConveyDesignAxes,
@@ -198,11 +211,13 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   },
 
   /**
-   * A line's rendered width at the given axes. Weight does not appear here: in this model,
-   * weight changes a glyph's ink (stroke mass, §11.3) but not its advance width, so the
-   * column-fill solve below skips straight from size to condensation.
+   * A line's rendered width at the given axes. `weight` is accepted so this fits
+   * {@link ConveyDesignMeasure} but ignored: this fixed per-character approximation models
+   * weight as changing a glyph's ink (stroke mass, §11.3), not its advance width. A real
+   * measurer (`createDomMeasurer`) does see weight, because the real font's advances change
+   * with it; the column-fill solve below passes it through either way.
    */
-  naturalWidth(text: string, fontSizeSp: number, condensation = 100, trackingSp = 0): number {
+  naturalWidth(text: string, fontSizeSp: number, condensation = 100, trackingSp = 0, _weight?: number): number {
     const base = advanceUnits(text) * fontSizeSp * (condensation / 100)
     const gaps = Math.max(0, text.length - 1)
     return base + trackingSp * gaps
@@ -235,18 +250,18 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
     const measure = opts.measure ?? ConveyDesignSolver.naturalWidth
     const weight = nominal.weight
 
-    const size = bisectForTarget(minSizeSp, maxSizeSp, targetWidth, (s) => measure(text, s, nominal.condensation, nominal.trackingSp))
-    let width = measure(text, size, nominal.condensation, nominal.trackingSp)
+    const size = bisectForTarget(minSizeSp, maxSizeSp, targetWidth, (s) => measure(text, s, nominal.condensation, nominal.trackingSp, weight))
+    let width = measure(text, size, nominal.condensation, nominal.trackingSp, weight)
     if (closeEnough(width, targetWidth)) return { fontSizeSp: size, weight, condensation: nominal.condensation, trackingSp: nominal.trackingSp }
 
-    const condensation = bisectForTarget(minCondensation, maxCondensation, targetWidth, (c) => measure(text, size, c, nominal.trackingSp))
-    width = measure(text, size, condensation, nominal.trackingSp)
+    const condensation = bisectForTarget(minCondensation, maxCondensation, targetWidth, (c) => measure(text, size, c, nominal.trackingSp, weight))
+    width = measure(text, size, condensation, nominal.trackingSp, weight)
     if (closeEnough(width, targetWidth)) return { fontSizeSp: size, weight, condensation, trackingSp: nominal.trackingSp }
 
     const remaining = targetWidth - width
     const gaps = Math.max(1, text.length - 1)
     const tracking = clamp(nominal.trackingSp + remaining / gaps, -maxTrackingSp, maxTrackingSp)
-    width = measure(text, size, condensation, tracking)
+    width = measure(text, size, condensation, tracking, weight)
 
     return closeEnough(width, targetWidth, 0.12) ? { fontSizeSp: size, weight, condensation, trackingSp: tracking } : null
   },
@@ -276,7 +291,7 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
       condensation: 100,
       trackingSp: 0,
     }))
-    const naturalWidths = lines.map((line, i) => measure(line.text, nominals[i]!.fontSizeSp))
+    const naturalWidths = lines.map((line, i) => measure(line.text, nominals[i]!.fontSizeSp, 100, 0, nominals[i]!.weight))
 
     const definingLine = lines[0]!
     const definingWidth = naturalWidths[0]!
@@ -312,7 +327,7 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
         solved.push({
           line,
           axes: fit,
-          naturalWidth: measure(line.text, fit.fontSizeSp, fit.condensation, fit.trackingSp),
+          naturalWidth: measure(line.text, fit.fontSizeSp, fit.condensation, fit.trackingSp, fit.weight),
           column: target,
           mirrored: false,
         })
@@ -339,20 +354,22 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
     ratio = ConveyDesignSolver.DEFAULT_RATIO,
     measure: ConveyDesignMeasure = ConveyDesignSolver.naturalWidth,
   ): ConveyDesignSolvedLine[][] {
-    if (blocks.length === 0) return []
-
     const solvedBlocks: ConveyDesignSolvedLine[][] = []
-    let referenceBlock = ConveyDesignSolver.solveBlock(blocks[0]!, fullWidth, baseSizeSp, ratio, measure)
-    solvedBlocks.push(referenceBlock)
-    let accumulatedRightEdge = Math.max(...referenceBlock.map((l) => l.column.end))
-    let accumulatedHeight = referenceBlock.reduce((sum, l) => sum + l.axes.fontSizeSp, 0)
+    // An empty block has no shape to relate to: it stays empty and the next block with lines
+    // relates to the last one that had some (or is the first, if none yet).
+    let referenceBlock: ConveyDesignSolvedLine[] | undefined
+    let accumulatedRightEdge = 0
+    let accumulatedHeight = 0
+    let relatedBlocks = 0
 
-    for (let i = 1; i < blocks.length; i++) {
-      const blockLines = blocks[i]!
-      const spansFull = accumulatedRightEdge >= fullWidth * 0.999
+    for (const blockLines of blocks) {
+      if (blockLines.length === 0) {
+        solvedBlocks.push([])
+        continue
+      }
 
       let solved: ConveyDesignSolvedLine[]
-      if (spansFull) {
+      if (referenceBlock === undefined || accumulatedRightEdge >= fullWidth * 0.999) {
         solved = ConveyDesignSolver.solveBlock(blockLines, fullWidth, baseSizeSp, ratio, measure)
       } else {
         const anchorLine = referenceBlock[0]!.line
@@ -372,9 +389,9 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
       // Height-balancing: a block with fewer lines than its reference scales its lines' sizes
       // so its own total height approaches (never forced exactly to) the accumulated height so
       // far -- the same hierarchy-pull idea used within a block, one level up.
-      if (blockLines.length < referenceBlock.length) {
+      if (referenceBlock !== undefined && blockLines.length < referenceBlock.length) {
         const ownHeight = solved.reduce((sum, l) => sum + l.axes.fontSizeSp, 0)
-        const targetHeight = accumulatedHeight / solvedBlocks.length
+        const targetHeight = accumulatedHeight / relatedBlocks
         if (ownHeight > 0) {
           const scale = clamp(targetHeight / ownHeight, 0.6, 1.8)
           solved = solved.map((l) => ({ ...l, axes: { ...l.axes, fontSizeSp: l.axes.fontSizeSp * scale } }))
@@ -384,6 +401,7 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
       solvedBlocks.push(solved)
       accumulatedRightEdge = Math.max(accumulatedRightEdge, ...solved.map((l) => l.column.end))
       accumulatedHeight += solved.reduce((sum, l) => sum + l.axes.fontSizeSp, 0)
+      relatedBlocks++
       referenceBlock = solved
     }
 
@@ -410,12 +428,11 @@ function boundingColumn(block: ConveyDesignSolvedLine[]): ConveyDesignColumn {
 
 /**
  * Builds a real, DOM-based {@link ConveyDesignMeasure}: a hidden, off-screen, `white-space: pre`
- * span carrying the exact CSS (`fontFamily`, `fontVariationSettings`'s `wdth`, `letterSpacing`)
- * a solved line will actually render with, measured via `getBoundingClientRect().width`. `wght`
- * is deliberately left at the browser default rather than varied per call — `naturalWidth`'s own
- * model treats weight as changing a glyph's ink, not its advance width (§11.3), and this real
- * measurer stays consistent with that rather than introducing a second, contradictory notion of
- * what weight does to a line's width.
+ * span carrying the exact CSS (`fontFamily`, `fontVariationSettings`'s `wdth` and `wght`,
+ * `letterSpacing`) a solved line will actually render with, measured via
+ * `getBoundingClientRect().width`. `wght` is part of the measurement: Azrienoch's advance widths
+ * grow with weight, so a header measured at the default weight would render wider than the
+ * column it was solved to fill. A call that passes no `weight` measures at the font's default.
  *
  * Lazily creates and reuses one span (appended to `document.body` on first use) rather than one
  * per call — `solveToWidth`'s binary search calls this dozens of times per line. Falls back to
@@ -426,7 +443,7 @@ function boundingColumn(block: ConveyDesignSolvedLine[]): ConveyDesignColumn {
 export function createDomMeasurer(): ConveyDesignMeasure {
   let span: HTMLElement | null = null
 
-  return (text: string, fontSizeSp: number, condensation = 100, trackingSp = 0): number => {
+  return (text: string, fontSizeSp: number, condensation = 100, trackingSp = 0, weight?: number): number => {
     if (text.length === 0) return 0
     if (typeof document === 'undefined') return ConveyDesignSolver.naturalWidth(text, fontSizeSp, condensation, trackingSp)
 
@@ -438,13 +455,14 @@ export function createDomMeasurer(): ConveyDesignMeasure {
       span.style.left = '-99999px'
       span.style.top = '0'
       span.style.fontFamily = `'${ConveyType.FontFamily}'`
-      document.body.appendChild(span)
+      // Before <body> exists the root element holds it just as well.
+      ;(document.body ?? document.documentElement).appendChild(span)
     }
 
     span.textContent = text
     span.style.fontSize = `${fontSizeSp}px`
     span.style.letterSpacing = `${trackingSp}px`
-    ;(span.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings = fontVariationSettings({ Width: condensation })
+    ;(span.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings = fontVariationSettings(weight === undefined ? { Width: condensation } : { Width: condensation, Weight: weight })
 
     const width = span.getBoundingClientRect().width
     return width > 0 ? width : ConveyDesignSolver.naturalWidth(text, fontSizeSp, condensation, trackingSp)
@@ -508,6 +526,18 @@ function targetColumnFor(definingLine: ConveyDesignLine, definingColumn: ConveyD
   }
 }
 
+/**
+ * Calls `onSettled` whenever a web font finishes loading, so a solve measured against the
+ * fallback font (the family is named before its file has arrived) is redone against the real
+ * glyphs. Returns the unsubscribe function; a no-op where there is no `document.fonts`.
+ */
+function watchFontLoads(onSettled: () => void): () => void {
+  const fonts = typeof document === 'undefined' ? undefined : document.fonts
+  if (!fonts || typeof fonts.addEventListener !== 'function') return () => {}
+  fonts.addEventListener('loadingdone', onSettled)
+  return () => fonts.removeEventListener('loadingdone', onSettled)
+}
+
 const BOX_ALIGN: Record<ConveyDesignAlignment, string> = {
   left: 'flex-start',
   right: 'flex-end',
@@ -516,13 +546,12 @@ const BOX_ALIGN: Record<ConveyDesignAlignment, string> = {
 }
 
 /**
- * `<convey-design>` — renders a solved block. See the file doc comment above for what
- * `fullWidthSp` means today and what it should become once real glyph-metric measurement is
- * wired in.
- */
-export class ConveyDesignElement extends HTMLElement {
-  #shadow: ShadowRoot
+ * `<convey-design>` — renders a solved block: `lines` solved against `fullWidthSp` (the width, in
+ * CSS pixels, the block composes within) and each line placed in its solved column. Re-solves
+ * when a web font finishes loading. */
+export class ConveyDesignElement extends ConveyElementBase {
   #container: HTMLElement
+  #stopFontWatch: (() => void) | undefined
   #lines: ConveyDesignLine[] = []
   #fullWidthSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP * 20
   #baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP
@@ -532,20 +561,26 @@ export class ConveyDesignElement extends HTMLElement {
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .block { display: flex; flex-direction: column; width: 100%; }
-        .row { display: flex; width: 100%; }
+        .row { display: flex; box-sizing: border-box; }
       </style>
       <div class="block" part="block"></div>
     `
-    this.#container = this.#shadow.querySelector('.block')!
+    this.#container = shadow.querySelector('.block')!
   }
 
   connectedCallback(): void {
+    this.#stopFontWatch = watchFontLoads(() => this.#render())
     this.#render()
+  }
+
+  disconnectedCallback(): void {
+    this.#stopFontWatch?.()
+    this.#stopFontWatch = undefined
   }
 
   get lines(): ConveyDesignLine[] {
@@ -608,13 +643,22 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-design'
   customElements.define('convey-design', ConveyDesignElement)
 }
 
-/** Builds one solved line's `.row` wrapper + text element — shared by `<convey-design>` and `<convey-design-page>`. */
+/**
+ * Builds one solved line's `.row` wrapper + text element — shared by `<convey-design>` and
+ * `<convey-design-page>`. The row occupies the solved `column` (left margin = `column.start`,
+ * width = the column's width, in the solver's own pixels), which is what makes §11.5's column
+ * targeting and §11.6's mirror fallback place anything rather than only choose a size; the
+ * line's alignment then positions its text inside that column. A mirrored line is marked
+ * `data-mirrored`.
+ */
 function createSolvedLineRow(solvedLine: ConveyDesignSolvedLine, color: string): HTMLElement {
   const row = document.createElement('div')
   row.className = 'row'
-  row.style.display = 'flex'
-  row.style.width = '100%'
+  row.style.marginLeft = `${solvedLine.column.start}px`
+  row.style.width = `${columnWidth(solvedLine.column)}px`
+  row.style.whiteSpace = 'nowrap'
   row.style.justifyContent = BOX_ALIGN[solvedLine.line.alignment ?? 'left']
+  if (solvedLine.mirrored) row.dataset.mirrored = ''
   row.appendChild(createSolvedLineTextElement(solvedLine, color))
   return row
 }
@@ -666,9 +710,9 @@ function createSolvedLineTextElement(solvedLine: ConveyDesignSolvedLine, color: 
  * solved together per §11.7 (see {@link ConveyDesignSolver.solvePage}). `blocks` is a JS
  * property (an array of line arrays), the same reason `lines` is on `<convey-design>`.
  */
-export class ConveyDesignPageElement extends HTMLElement {
-  #shadow: ShadowRoot
+export class ConveyDesignPageElement extends ConveyElementBase {
   #container: HTMLElement
+  #stopFontWatch: (() => void) | undefined
   #blocks: ConveyDesignLine[][] = []
   #fullWidthSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP * 20
   #baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP
@@ -679,20 +723,27 @@ export class ConveyDesignPageElement extends HTMLElement {
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .page { display: flex; flex-direction: column; width: 100%; }
         .block { display: flex; flex-direction: column; width: 100%; }
+        .row { display: flex; box-sizing: border-box; }
       </style>
       <div class="page" part="page"></div>
     `
-    this.#container = this.#shadow.querySelector('.page')!
+    this.#container = shadow.querySelector('.page')!
   }
 
   connectedCallback(): void {
+    this.#stopFontWatch = watchFontLoads(() => this.#render())
     this.#render()
+  }
+
+  disconnectedCallback(): void {
+    this.#stopFontWatch?.()
+    this.#stopFontWatch = undefined
   }
 
   get blocks(): ConveyDesignLine[][] {

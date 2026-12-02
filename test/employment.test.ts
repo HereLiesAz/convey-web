@@ -84,3 +84,92 @@ describe('convey-employment', () => {
     expect(registry.underEmployedCount).toBe(1)
   })
 })
+
+describe('ConveyEmploymentRegistry job validation', () => {
+  it('a name that is not a job is not credited, and is reported', () => {
+    const registry = new ConveyEmploymentRegistry()
+    // Four names, but two are invented: only two real jobs, and the invented ones are named.
+    expect(() =>
+      registry.register('el', new Set(['invite', 'locate', 'sparkle', 'delight'] as never)),
+    ).toThrow(/"sparkle", "delight" are not jobs/)
+  })
+
+  it('invented names cannot pad a list up to the minimum', () => {
+    const registry = new ConveyEmploymentRegistry({ enforce: false })
+    registry.register('el', new Set(['invite', 'x1', 'x2', 'x3'] as never))
+    expect(registry.underEmployedCount).toBe(1)
+  })
+
+  it('isConveyJob accepts exactly the eleven jobs', async () => {
+    const { ConveyJobs, isConveyJob } = await import('../src/employment.js')
+    expect(ConveyJobs).toHaveLength(11)
+    for (const job of ConveyJobs) expect(isConveyJob(job)).toBe(true)
+    expect(isConveyJob('delight')).toBe(false)
+    expect(isConveyJob(undefined)).toBe(false)
+  })
+})
+
+describe('convey-employment inside <convey-system>', () => {
+  function errorsDuring(fn: () => void): unknown[] {
+    const errors: unknown[] = []
+    const onError = (e: ErrorEvent) => {
+      errors.push(e.error)
+      e.preventDefault()
+    }
+    window.addEventListener('error', onError)
+    try {
+      fn()
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+    return errors
+  }
+
+  it('shares the system registry, so the ambient budget is per surface', async () => {
+    await import('../src/system.js')
+    const errors = errorsDuring(() => {
+      document.body.innerHTML =
+        '<convey-system>' + '<convey-employment ambient></convey-employment>'.repeat(5) + '</convey-system>'
+    })
+    const system = document.querySelector('convey-system') as HTMLElement & { employmentRegistry: ConveyEmploymentRegistry }
+    expect(system.employmentRegistry.ambientCount).toBe(5)
+    // Budget is 3: elements four and five exceed it.
+    expect(errors).toHaveLength(2)
+  })
+
+  it('outside a system each element gets its own registry, so the budget can never be exhausted', () => {
+    const errors = errorsDuring(() => {
+      document.body.innerHTML = '<convey-employment ambient></convey-employment>'.repeat(5)
+    })
+    expect(errors).toEqual([])
+  })
+
+  it('the system enforce="false" attribute silences employment violations, live', () => {
+    document.body.innerHTML = '<convey-system enforce="false"><convey-employment jobs="invite"></convey-employment></convey-system>'
+    const system = document.querySelector('convey-system') as HTMLElement & { employmentRegistry: ConveyEmploymentRegistry }
+    expect(system.employmentRegistry.underEmployedCount).toBe(1)
+    system.setAttribute('enforce', 'true')
+    const later = errorsDuring(() => {
+      const el = document.createElement('convey-employment')
+      el.setAttribute('jobs', 'invite')
+      system.appendChild(el)
+    })
+    expect(later).toHaveLength(1)
+  })
+
+  it('unregisters on disconnect', () => {
+    document.body.innerHTML = '<convey-system><convey-employment ambient></convey-employment></convey-system>'
+    const system = document.querySelector('convey-system') as HTMLElement & { employmentRegistry: ConveyEmploymentRegistry }
+    expect(system.employmentRegistry.ambientCount).toBe(1)
+    document.querySelector('convey-employment')!.remove()
+    expect(system.employmentRegistry.ambientCount).toBe(0)
+  })
+
+  it('changing the jobs attribute re-registers with the new list', () => {
+    document.body.innerHTML = '<convey-system enforce="false"><convey-employment jobs="invite"></convey-employment></convey-system>'
+    const system = document.querySelector('convey-system') as HTMLElement & { employmentRegistry: ConveyEmploymentRegistry }
+    expect(system.employmentRegistry.underEmployedCount).toBe(1)
+    document.querySelector('convey-employment')!.setAttribute('jobs', 'invite,locate,progress,report')
+    expect(system.employmentRegistry.underEmployedCount).toBe(0)
+  })
+})

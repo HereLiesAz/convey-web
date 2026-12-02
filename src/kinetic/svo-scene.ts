@@ -330,6 +330,8 @@ export class ConveySvoSceneElement extends HTMLElement {
     const el = document.createElement('convey-kinetic-sentence')
     el.setAttribute('text', sentence)
     if (this.getAttribute('motion') === 'off') el.setAttribute('motion', 'off')
+    // Centred in the stage rather than stranded in its top-left corner.
+    el.style.cssText = 'position:absolute;inset:0;display:grid;align-content:center;padding:0 16px;box-sizing:border-box'
     this.#box.appendChild(el)
   }
 

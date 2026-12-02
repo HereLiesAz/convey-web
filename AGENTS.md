@@ -21,28 +21,32 @@ disagree.
 
 ## Demo / repo page
 
-[`demo/index.html`](demo/index.html) is a plain, framework-free HTML page exercising every
-component and mechanism in this package — tokens (including a live `ConveyType` specimen with
-`wght`/`wdth`/`SERF`/`GRAD` sliders — the whole page itself renders in Azrienoch, loaded via
-`@font-face` from `./fonts/Azrienoch-VF.woff2`), weight enforcement, all nine visual
-components, Escort/Reversal/Yield/Migration/Offer, affordance/interaction/life, and the
-kinetic-typography layer — its ~4MB-gzipped data starts fetching automatically on page load (no
-button to click), with the demos below activating live once it resolves: a live
-`<convey-kinetic-text>`, a `<convey-kinetic-sentence>` with an editable sentence
-input showing each word's real classification, and a `<convey-svo-scene>` with an editable
-sentence and four example buttons demonstrating different verb-timeline shapes (continuous
-Motion, MannerAgent, Contact, and a no-motion Emotion fallback) — including one documented
-example ("The dog carried the stick") that deliberately demonstrates the heuristic chunker's
-known limitation live (WordNet really does have a verb sense of "dog"). It imports the library
-directly via `<script type="module">` from `./convey-web.js`/`./convey-web.css`/`./kinetic.js`
-(no bundler of its own), so it only works once those sit next to it — which is exactly what
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) does: build the library, copy
-every `dist/*.js`/`dist/*.css` output (including the kinetic entry point and its data chunks)
-and `demo/fonts/` (the vendored `Azrienoch-VF.woff2` + its OFL notice) alongside a copy of
-`demo/index.html` as `index.html`, and deploy that directory to GitHub
-Pages on every push to `main` that touches `demo/`, `src/`, or the build config. Live at
+[`demo/index.html`](demo/index.html) is a plain, framework-free page that is itself one product
+built from the library, not a catalogue of it. The hero is a single Heroic `<convey-offer>`;
+acting on it grows the app out of it (`<convey-origin>`/`<convey-enter>`). The app has three
+destinations behind a `<convey-navigation-bar>`: an Inbox that composes switch, chip, badge,
+list-item, top-bar and avatar with Reversal (delete), Escort (an empty recipient sends you to the
+field), Offer (send) and exactly one Heroic; Words, where the lexicon fetch is the Tell (a
+`<convey-yield>` on the title while it loads, no text spinner), the prose is a `<convey-body>`,
+and a `<convey-svo-scene>` with a `<convey-segmented-control>` of verbs starts when it scrolls
+into view and keeps its object on stage; and Weight, a live hero-of-the-hill ladder driven by a
+`ConveyWeightRegistry({ enforce: false })`. A corner button pauses motion through
+`ConveyMotionPolicy`, and `prefers-reduced-motion` is honoured. The page carries no captions or
+instructions. The whole page renders in Azrienoch from `./fonts/Azrienoch-VF.woff2`. It imports
+the library directly via `<script type="module">` from `./convey-web.js`/`./convey-web.css`/
+`./kinetic.js` (no bundler of its own), so it only works once those sit next to it, which is
+what [`.github/workflows/pages.yml`](.github/workflows/pages.yml) does: build the library, copy
+every `dist/*.js`/`dist/*.css` output (including the kinetic entry point and its data chunks),
+`demo/fonts/` (the vendored `Azrienoch-VF.woff2` and its OFL notice) and
+`THIRD_PARTY_NOTICES.md` (WordNet's licence must accompany the data) alongside a copy of
+`demo/index.html` as `index.html`, and deploy that directory to GitHub Pages on every push to
+`main` that touches `demo/`, `src/`, the notices or the build config. Live at
 <https://hereliesaz.github.io/convey-web/> (requires the repo's Pages source set to "GitHub
 Actions" under Settings → Pages, a one-time manual step this workflow can't perform on its own).
+Checked in headless Chromium at 390px and 1440px (no horizontal overflow, the SVO collision
+on stage), with reduced motion, and with the lexicon chunks blocked then released (the prose
+stays readable, the title offers a retry, and the scene re-renders once data lands). Those
+checks were run by hand against a build of the page, not by a test that ships in this repo.
 
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
@@ -319,6 +323,11 @@ data — same discipline `convey`'s own Kotlin data follows).
   loadConveyVerbData()`) — the Kotlin original's data is compiled into the binary and can
   afford a synchronous `by lazy`; this port's data is a separate fetched/bundled asset, so
   every classification function throws until loading resolves.
+- `lexicons.ts`/`lexicon-state.ts` — `loadConveyLexicons()` loads both blobs; a rejected load is
+  never cached, so the next call retries, and an explicitly supplied blob replaces earlier data.
+  `lexiconsLoaded()`/`subscribeLexicons()` let components re-render when data arrives.
+- `motion.ts` — how the kinetic elements consult the shared `ConveyMotionPolicy` (`rest` stills
+  them; `prefers-reduced-motion` sets `rest`) plus a per-element `motion="off"`.
 - `noun.ts` — `ConveyNounLexicon`: the same WordNet-data/Simplified-Lesk shape as `verb.ts`,
   classifying animacy and count/mass instead. Returns `null` (not `Unclassified` — nouns have
   no catch-all case) when a word can't be resolved.
@@ -327,55 +336,57 @@ data — same discipline `convey`'s own Kotlin data follows).
   consumes, symplectic-Euler-integrated, no external physics dependency — same hand-scoped
   primitive set as the Kotlin original's `foundation/ConveyForceDynamics.kt`, ported by direct
   translation (self-contained, no data dependency, no web-platform gap to navigate).
-- `kinetic-text.ts` — `<convey-kinetic-text>` (per-glyph idle motion + `triggerBurst()`, the
+- `kinetic-text.ts` — `<convey-kinetic-text>` (per-grapheme idle motion via `Intl.Segmenter`,
+  so emoji and combining marks stay whole; the glyph spans are `aria-hidden` and one visually
+  hidden node carries the text; `triggerBurst()`, the
   imperative equivalent of the Kotlin original's `triggerKey`-change detection since there's no
   composition lifecycle to hook a key comparison into) and `<convey-kinetic-sentence>` (per-word
   motion from `ConveyVerbLexicon`'s classification of each word, each word its own
   `<convey-kinetic-text>` instance so within-word stagger still applies).
 - `svo-scene.ts` — `<convey-svo-scene>` and `parseSvoHeuristic()`: splits a sentence into
   subject/verb/object via a heuristic chunker (deliberately not a real syntactic parser — see
-  its own doc comment for a live example of the resulting limitation), classifies the nouns
-  and verb, and drives `force-dynamics.ts` via a `requestAnimationFrame` loop to animate the
+  its own doc comment for a live example of the resulting limitation; a comma, semicolon or colon
+  ends a clause), classifies the nouns and verb, and drives `force-dynamics.ts` to animate the
   subject toward the object (translate, collide, squash/stretch, gait bob/tilt for an animate
-  subject). Falls back to `<convey-kinetic-sentence>` when the heuristic can't split the
-  sentence or the verb has no spatial component.
-- `body.ts` — `<convey-body>`/`ConveyBodyClassifier`: Part XII (§12.5) of the Conveyance
-  Manifesto, "The Body Block" — a body-prose sibling to `design.ts`'s heading-hierarchy
-  primitive, for `paragraph`/`quote` roles rather than semantic levels. Additive only (never
-  overrides conventional semantic delegation) and mandatory rather than opt-in: every word
-  inside a `<convey-body>` gets one classification pass (reusing `ConveyVerbLexicon`/
-  `ConveyNounLexicon`, the same WordNet+VerbNet engine `kinetic-text.ts` already uses) that
-  drives both its idle motion (`toConveyLife()`, unchanged from `kinetic-text.ts`'s own
-  mapping — "one motion grammar for text, not two") and its font weight, fluidly per word
-  rather than fixed per level (`ConveyBodyClassifier.verbWeightDelta`/`nounWeightDelta` are a
-  deliberate, coarse three-bucket judgment call, same spirit as `design.ts`'s own
-  `inkScore` — not empirically validated). Each line also gets a mandatory §12.5 scroll-linked
-  parallax entrance via `scroll-parallax.ts`, direction keyed to role: `paragraph` enters
-  horizontal, `quote` vertical. `<convey-body>` brings its own scroll container (an internal
-  `.viewport` div wired to a `ConveyScrollParallaxController`) rather than reading an
-  externally-supplied scroll state. Unlike `design.ts`'s motion (optional, only opportunistically
-  touching the kinetic bundle via a runtime `customElements.get()` check), classification here
-  is load-bearing for the block's own layout, so `body.ts` lives in the `kinetic/` entry point
-  as a hard dependency, not the main bundle — matching the async-data reality below: it renders
-  plain text immediately, then re-renders once `Promise.all([loadConveyVerbData(),
-  loadConveyNounData()])` resolves. Wired into `demo/index.html`'s `#body` section and actually
-  visually verified: a headless-Chromium screenshot (Playwright's bundled Chromium, no display)
-  of the built demo page shows real per-word weight variation once the kinetic engine finishes
-  loading — heavy-verb-class words ("sprints", "chasing") render bolder than cognition-verb-class
-  words ("considered", "weighing") within the same rendered line, matching the Kotlin sibling's
-  own verified output.
+  subject). The stage is measured from the element (`scene-height`, optional `scene-width`), the
+  object is kept inside it and the subject's travel is scaled to fit, so the collision is always
+  on stage. The `requestAnimationFrame` loop keeps its handle, stops when the bodies settle
+  (`convey-svo-settled` fires), pauses while off screen or in a hidden tab, and is cancelled on
+  disconnect; integration is frame-rate independent. `replay()` runs it again. At `rest` motion
+  the scene renders its final layout without running the loop. It renders plain text until the
+  lexicons load and re-renders when they do. Falls back to `<convey-kinetic-sentence>` when the
+  heuristic can't split the sentence or the verb has no spatial component.
+- `body.ts` — `<convey-body>`/`ConveyBodyClassifier`: the Body Block, a body-prose sibling to
+  `design.ts`'s heading-hierarchy primitive, for `paragraph`/`quote` roles rather than semantic
+  levels. The Conveyance repository drafted it as Parts XI-XII (commit 27339e6) and this
+  package's own doc comment states the specification, so no section number is cited here. Each
+  row is a real `<p>`/`<blockquote>` with one `<span>` per word and real space text nodes, so
+  the text stays selectable and screen readers read prose. One classification pass over every
+  word (the same WordNet+VerbNet engine as `kinetic-text.ts`) drives the word's idle motion
+  (`toConveyLife()`) and its font weight, fluidly per word (`verbWeightDelta`/`nounWeightDelta`
+  are a deliberate, coarse three-bucket judgment call, not empirically validated). The weights
+  are type, so they stay under reduced motion; the movement does not. Light-DOM `<p>`/
+  `<blockquote>` children are read as lines and kept in sync by a `MutationObserver`. Lines
+  enter as they come into view: scroll-linked through `ConveyScrollParallaxController` when the
+  element is its own scroll container (given a CSS height smaller than its text), otherwise a
+  one-shot entrance per line, and a block that does not scroll never clips a held line, which
+  would keep it out of the observer's sight. `load` is `connect` (default), `visible` or
+  `manual`; `retry()` tries a failed load again, `convey-lexicon-error` fires on failure, and
+  `data-lexicon` reads `idle | loading | ready | failed`. It renders plain text first and
+  re-renders when data arrives. It lives in the `kinetic/` entry point because classification
+  is load-bearing for its layout. The demo's `#body` section was checked in headless Chromium:
+  heavy-verb words ("sprints", "chasing") render bolder than cognition-verb words
+  ("considered", "weighing") in the same line.
 
-The data-generation pipeline (`scripts/generate-lexicon-data.mjs`) is a from-scratch
-reconstruction of `convey`'s own (undocumented, not-checked-into-that-repo) `codegen.py` --
-built from that repo's docs' prose description of the algorithm plus direct inspection of the
-raw WordNet/VerbNet file formats, not a port of code that was never available to read. Its
-output was validated against every specific example `convey`'s own docs cite (breathe→Body
-overridden to SubtleBody via VerbNet's `breathe-40.1.2`, run→MannerAgent via `run-51.3`,
-person/animal as the animacy roots, water as a Mass noun) and its synset/lemma counts land
-almost exactly on the noun counts convey's own SVO doc cites — see
-`src/kinetic/data/README.md`'s own "fidelity" section for the full account, including where
-this reconstruction is a good-faith approximation rather than a guaranteed byte-for-byte match
-(the VerbNet-refinement priority rule in particular).
+The data pipeline (`scripts/lexicon-pipeline.mjs`, driven by `scripts/generate-lexicon-data.mjs`)
+is a reconstruction of `convey`'s generator, which is not checked into that repository, so it is
+measured rather than assumed: `node scripts/lexicon-parity.mjs` diffs the blobs against the
+sibling's compiled ones and `test/fixtures/kotlin-parity-known.json` pins the reviewed result
+(noun data identical; verb domains, lemma order and exceptions identical; 1494 of the sibling's
+1502 refined verb senses match, 8 differ in class and 2 are refined only here). Which side is
+right for those 10 senses is not established. The refinement rules, the override order (last class
+id by code unit wins) and the licence-header handling are documented in
+`src/kinetic/data/README.md`.
 
 Several real jsdom-vs-real-browser gaps were found and fixed while writing these mechanisms'
 tests, all guarded the same way `safeAnimate()` guards `Element.animate()`: `scrollIntoView()`
@@ -413,18 +424,15 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — 340 tests, `npm run build` and `npm test` both pass
-clean, 0 `npm audit` vulnerabilities.
+`components/expressive-offer.ts`) — 642 unit tests (the kinetic ones included) pass under
+`npx vitest run`; `npm audit` was last run when this line was written, not since.
 
-**Not yet done:** nothing from `convey`'s current inventory — every mechanism/enforcement
-primitive and the kinetic-typography layer are now ported. Two honest, documented gaps within
-what IS built: `ConveyMorph` uses CSS's native shape interpolation rather than a from-scratch
-path-sampling engine (covers fewer shape-pair transitions than the Kotlin original — see its
-own doc comment), and the kinetic layer's data-generation pipeline
-(`scripts/generate-lexicon-data.mjs`) is a from-scratch reconstruction of `convey`'s own
-undocumented `codegen.py` rather than a port of it (that script was never checked into the
-Kotlin repo to read) — validated against every specific example the Kotlin docs cite, but not
-diffed synset-by-synset against real `codegen.py` output. See `src/kinetic/data/README.md`.
+**Not yet done:** two honest gaps within what is built. `ConveyMorph` uses CSS's native shape
+interpolation rather than a from-scratch path-sampling engine (fewer shape-pair transitions
+than the Kotlin original — see its own doc comment). And the kinetic data pipeline is a
+reconstruction of `convey`'s undocumented generator, matching it on all but 10 refined verb
+senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
+replays, and dragging a verb onto a sentence.
 
 ## License
 

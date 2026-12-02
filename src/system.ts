@@ -1,5 +1,4 @@
 import { ConveyElementBase } from './base.js'
-import { composedClosest } from './context.js'
 import { ConveyGrammar } from './grammar.js'
 import { ConveyWeightRegistry, provideWeightRegistry } from './weight.js'
 import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
@@ -99,8 +98,4 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-system'
   customElements.define('convey-system', ConveySystemElement)
 }
 
-/** Finds the nearest ancestor `<convey-system>`'s grammar, or `ConveyGrammar.Default` if none. */
-export function grammarOf(el: Element): ConveyGrammar {
-  const system = composedClosest(el, 'convey-system') as ConveySystemElement | null
-  return system?.grammar ?? ConveyGrammar.Default
-}
+export { grammarOf } from './context.js'

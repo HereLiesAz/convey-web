@@ -4,6 +4,8 @@
  * through shadow roots.
  */
 
+import { ConveyGrammar } from './grammar.js'
+
 const SYSTEM_TAG = 'convey-system'
 
 /** The next ancestor of `node`, crossing a shadow root to its host. */
@@ -41,6 +43,9 @@ export function composedClosest(el: Element, selector: string): Element | null {
  * `customElements.whenDefined('convey-system')`, which resolves after the system elements have
  * upgraded and provided their registries. In every other state it runs immediately.
  *
+ * An exception from `run` after waiting is reported (`reportError`) rather than left as an unhandled
+ * rejection, matching how a `connectedCallback` exception is reported.
+ *
  * Returns a function that cancels the pending run; call it from `disconnectedCallback` so a
  * disconnected element does not register late.
  */
@@ -55,9 +60,32 @@ export function whenContextReady(el: Element, run: () => void): () => void {
   }
   let cancelled = false
   void customElements.whenDefined(SYSTEM_TAG).then(() => {
-    if (!cancelled && el.isConnected) run()
+    if (cancelled || !el.isConnected) return
+    // A throw here would be an unhandled rejection. Report it the way the same throw is reported
+    // from a connectedCallback (an `error` event on window), so a weight violation surfaces
+    // through one channel whichever way the page was loaded.
+    try {
+      run()
+    } catch (e) {
+      if (typeof reportError === 'function') reportError(e)
+      else setTimeout(() => {
+        throw e
+      })
+    }
   })
   return () => {
     cancelled = true
   }
+}
+
+/**
+ * The nearest ancestor `<convey-system>`'s grammar, or `ConveyGrammar.Default` if none. Lives
+ * here rather than in `system.ts` so a module `system.ts` itself imports (`enter.ts`) can use
+ * it without an import cycle: with the cycle, importing `enter.js` first defined
+ * `<convey-system>` before `enter.ts` had evaluated, and upgrading an existing `<convey-system>`
+ * then touched an uninitialised binding.
+ */
+export function grammarOf(el: Element): ConveyGrammar {
+  const system = composedClosest(el, SYSTEM_TAG) as (Element & { grammar?: ConveyGrammar }) | null
+  return system?.grammar ?? ConveyGrammar.Default
 }

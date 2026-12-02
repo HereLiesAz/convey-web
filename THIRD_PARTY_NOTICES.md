@@ -47,8 +47,9 @@ Source: `https://wordnetcode.princeton.edu/3.0/WordNet-3.0.tar.gz`, via the NLTK
 computed byproduct (a WordNet synset offset → `ConveyVerbClass` refinement code table,
 produced by analyzing each class's member sense-keys and `SEMANTICS`/`PRED` predicates at
 generation time; see `src/kinetic/data/README.md`). VerbNet itself is used only as a build-time
-input, per its listed distribution terms ("Distributed with permission of the author",
-Karin Kipper-Schuler).
+input. The distribution terms quoted in the NLTK mirror's copy ("Distributed with permission
+of the author", Karin Kipper-Schuler) were not re-checked against the upstream VerbNet 3.3
+licence when this file was last edited; check them before relying on this section.
 
 Source: `https://verbs.colorado.edu/verbnet/`, via the NLTK data mirror at
 `https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/verbnet3.zip`.
@@ -56,13 +57,19 @@ Source: `https://verbs.colorado.edu/verbnet/`, via the NLTK data mirror at
 ### Relationship to `convey` (the Compose Multiplatform sibling package)
 
 This data and the classification logic that reads it (`src/kinetic/verb.ts`,
-`src/kinetic/noun.ts`) are an independent TypeScript port of the same subsystem in
-[`convey`](https://github.com/HereLiesAz/convey)'s `ConveyVerb.kt`/`ConveyNoun.kt` — same
-algorithm, regenerated from the same raw corpora, not a copy of convey's compiled Kotlin data
-(the Kotlin data is chunked into ≤40,000-character string literals to fit the JVM class file
-format's per-constant limit; this package's data has no such constraint and ships as two plain
-text assets instead). See `src/kinetic/data/README.md` for the generator and how to reproduce
-or update this data.
+`src/kinetic/noun.ts`) follow the same subsystem in
+[`convey`](https://github.com/HereLiesAz/convey)'s `ConveyVerb.kt`/`ConveyNoun.kt`. The
+generator is a reconstruction from that library's prose documentation and the raw corpora, not
+a copy of its compiled Kotlin data (which is chunked into 40,000-character string literals for
+the JVM class file format; this package ships two plain text assets instead). The two blobs are
+diffed against the Kotlin ones by `scripts/lexicon-parity.mjs`; the measured differences are
+listed in `src/kinetic/data/README.md`.
+
+## Where these notices travel
+
+The WordNet licence above must accompany every copy of the data. The npm package lists this
+file in `files`, and the GitHub Pages deploy copies it next to the page's data chunks as
+`THIRD_PARTY_NOTICES.md` (the Azrienoch licence already sits beside the font in `demo/fonts/`).
 
 ## Azrienoch (typeface)
 

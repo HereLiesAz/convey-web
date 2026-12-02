@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConveyMotionPolicy } from '../src/tokens/motion.js'
 import { ConveyScrollParallax, ConveyScrollParallaxController } from '../src/scroll-parallax.js'
 
 describe('ConveyScrollParallax.entranceProgress', () => {
@@ -112,5 +113,156 @@ describe('ConveyScrollParallaxController', () => {
     const controller = new ConveyScrollParallaxController(container)
     controller.destroy()
     expect(removeSpy).toHaveBeenCalledWith('scroll', expect.any(Function))
+  })
+})
+
+describe('ConveyScrollParallaxController lifecycle', () => {
+  function mockRect(top: number, height: number): DOMRect {
+    return { top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect
+  }
+
+  class FakeResizeObserver {
+    static instances: FakeResizeObserver[] = []
+    observed = new Set<Element>()
+    disconnected = false
+    constructor(public callback: () => void) {
+      FakeResizeObserver.instances.push(this)
+    }
+    observe(el: Element) {
+      this.observed.add(el)
+    }
+    unobserve(el: Element) {
+      this.observed.delete(el)
+    }
+    disconnect() {
+      this.disconnected = true
+      this.observed.clear()
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    ConveyMotionPolicy.clear('test')
+    FakeResizeObserver.instances = []
+  })
+
+  function setup() {
+    const container = document.createElement('div')
+    const item = document.createElement('span')
+    document.body.appendChild(container)
+    container.appendChild(item)
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(mockRect(0, 600))
+    vi.spyOn(item, 'getBoundingClientRect').mockReturnValue(mockRect(590, 20))
+    return { container, item }
+  }
+
+  it('destroy() gives every item back the inline style it had when registered', () => {
+    const { container, item } = setup()
+    item.style.opacity = '0.9'
+    item.style.transform = 'rotate(1deg)'
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    controller.recompute()
+    expect(item.style.opacity).not.toBe('0.9')
+    controller.destroy()
+    expect(item.style.opacity).toBe('0.9')
+    expect(item.style.transform).toBe('rotate(1deg)')
+  })
+
+  it('unregistering restores that item and leaves the others controlled', () => {
+    const { container, item } = setup()
+    const other = document.createElement('span')
+    container.appendChild(other)
+    vi.spyOn(other, 'getBoundingClientRect').mockReturnValue(mockRect(590, 20))
+    const controller = new ConveyScrollParallaxController(container)
+    const off = controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    controller.register({ element: other, direction: 'vertical', distancePx: 48 })
+    controller.recompute()
+    off()
+    expect(item.style.opacity).toBe('')
+    expect(item.style.transform).toBe('')
+    expect(other.style.opacity).not.toBe('')
+  })
+
+  it('a pending animation frame is cancelled by destroy() and never writes afterwards', () => {
+    const { container, item } = setup()
+    let frame: (() => void) | undefined
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      frame = cb
+      return 7
+    })
+    const cancel = vi.fn()
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    controller.destroy()
+    expect(cancel).toHaveBeenCalledWith(7)
+    frame?.()
+    expect(item.style.opacity).toBe('')
+  })
+
+  it('observes the container and each item for layout changes, and disconnects on destroy', () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const { container, item } = setup()
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    const observer = FakeResizeObserver.instances[0]!
+    expect(observer.observed.has(container)).toBe(true)
+    expect(observer.observed.has(item)).toBe(true)
+    controller.destroy()
+    expect(observer.disconnected).toBe(true)
+  })
+
+  it('a layout change recomputes without any scroll event', () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      cb()
+      return 1
+    })
+    const { container, item } = setup()
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    item.style.opacity = 'sentinel'
+    FakeResizeObserver.instances[0]!.callback()
+    expect(item.style.opacity).not.toBe('sentinel')
+    controller.destroy()
+  })
+
+  it('under rest items sit at their settled state instead of parked off-screen', () => {
+    const { container, item } = setup()
+    item.style.opacity = '0.7'
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    controller.recompute()
+    expect(item.style.opacity).not.toBe('0.7') // entering, so partly transparent
+    ConveyMotionPolicy.set('test', 'rest')
+    controller.recompute()
+    expect(item.style.opacity).toBe('0.7')
+    expect(item.style.transform).toBe('')
+    controller.destroy()
+  })
+
+  it('a policy change schedules a recompute', () => {
+    const { container, item } = setup()
+    const frames: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frames.push(cb))
+    const controller = new ConveyScrollParallaxController(container)
+    controller.register({ element: item, direction: 'vertical', distancePx: 48 })
+    frames.splice(0).forEach((cb) => cb())
+    ConveyMotionPolicy.set('test', 'rest')
+    expect(frames.length).toBeGreaterThan(0)
+    controller.destroy()
+  })
+
+  it('after destroy() the policy no longer drives it', () => {
+    const { container } = setup()
+    const frames: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frames.push(cb))
+    const controller = new ConveyScrollParallaxController(container)
+    controller.destroy()
+    frames.length = 0
+    ConveyMotionPolicy.set('test', 'rest')
+    expect(frames).toHaveLength(0)
   })
 })

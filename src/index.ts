@@ -8,8 +8,12 @@ export {
   springToLinearEasing,
   toCss,
   safeAnimate,
+  animateChange,
+  ConveyMotionPolicy,
 } from './tokens/motion.js'
-export type { AnimationSpec, SpringSpec, TweenSpec, SnapSpec } from './tokens/motion.js'
+export type { AnimationSpec, SpringSpec, TweenSpec, SnapSpec, ConveyMotionLevel } from './tokens/motion.js'
+
+export { whenContextReady } from './context.js'
 
 export { ConveyShape, shapeScale, escalate, deescalate, applyShape } from './tokens/shape.js'
 export type { ConveyShapeToken } from './tokens/shape.js'
@@ -32,6 +36,8 @@ export {
   ConveyWeightElement,
   ConveyWeightLadder,
   demoteConveyWeight,
+  isConveyWeight,
+  parseConveyWeight,
   provideWeightRegistry,
   nearestWeightRegistry,
 } from './weight.js'
@@ -71,6 +77,8 @@ export {
 export {
   ConveyEmploymentRegistry,
   ConveyEmploymentElement,
+  ConveyJobs,
+  isConveyJob,
   provideEmploymentRegistry,
   nearestEmploymentRegistry,
 } from './employment.js'

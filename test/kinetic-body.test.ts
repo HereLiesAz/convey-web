@@ -375,6 +375,18 @@ describe('convey-body entrance', () => {
     expect(entrances()).toHaveLength(3)
   })
 
+  it('does not clip held lines while the text sits in the page flow, so the observer can see them arrive', () => {
+    const el = mount(lines)
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    expect(viewport.dataset.entrance).toBe('flow')
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toMatch(/\.viewport\[data-entrance="flow"\]\s*\{[^}]*overflow-y:\s*visible/)
+
+    geometry.scrollHeight = 400
+    resizeAll()
+    expect(viewport.dataset.entrance).toBe('scroll')
+  })
+
   it('switches to scroll-linked when the block starts to scroll', () => {
     const el = mount(lines)
     expect(entrances()).toHaveLength(3)

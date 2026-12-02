@@ -63,3 +63,51 @@ describe('ConveyExpressiveShape.shapeOf', () => {
     expect(after).toBe(1)
   })
 })
+
+describe('ConveyExpressiveShape id safety and robustness', () => {
+  it('a name with quotes and parentheses neither throws nor breaks the url(#...) reference', () => {
+    const name = 'a"b)c\'d e'
+    const token = ConveyExpressiveShape.shapeOf(name)
+    expect(token.name).toBe(name)
+    const match = /^url\(#([A-Za-z0-9_-]+)\)$/.exec(token.clipPath)
+    expect(match).not.toBeNull()
+    // The def is actually reachable by the id the reference names.
+    expect(document.getElementById(match![1]!)).not.toBeNull()
+  })
+
+  it('an unknown name (circle fallback) is registered under its own sanitised id, never as a different shape', () => {
+    const odd = ConveyExpressiveShape.shapeOf('x y')
+    const pill = ConveyExpressiveShape.shapeOf('pill')
+    expect(odd.clipPath).not.toBe(pill.clipPath)
+  })
+
+  it('re-registers a def that has been removed from the document', () => {
+    const token = ConveyExpressiveShape.shapeOf('heart')
+    document.getElementById('convey-expressive-heart')!.remove()
+    const again = ConveyExpressiveShape.shapeOf('heart')
+    expect(again.clipPath).toBe(token.clipPath)
+    expect(document.getElementById('convey-expressive-heart')).not.toBeNull()
+  })
+
+  it('works before <body> exists, putting the defs host on the root element', () => {
+    document.querySelector('svg[data-convey-expressive-defs]')?.remove()
+    const body = document.body
+    body.remove()
+    try {
+      expect(() => ConveyExpressiveShape.shapeOf('sunny')).not.toThrow()
+      expect(document.documentElement.querySelector('svg[data-convey-expressive-defs] clipPath')).not.toBeNull()
+    } finally {
+      document.documentElement.appendChild(body)
+    }
+  })
+
+  it('shapeOfIn registers inside the given shadow root, with a sanitised id', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = host.attachShadow({ mode: 'open' })
+    const token = ConveyExpressiveShape.shapeOfIn(root, 'we"ird')
+    const id = /^url\(#([A-Za-z0-9_-]+)\)$/.exec(token.clipPath)![1]!
+    expect(root.getElementById(id)).not.toBeNull()
+    expect(document.getElementById(id)).toBeNull()
+  })
+})

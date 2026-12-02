@@ -12,11 +12,15 @@
 // test/fixtures/kotlin-parity-known.json (`--update-known` rewrites it after review).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// Plain path arithmetic instead of `new URL(..., import.meta.url)`: a test environment that
+// swaps in its own URL class (jsdom) would otherwise reject the file: URL.
+const HERE = dirname(fileURLToPath(import.meta.url))
+
 export const DEFAULT_KOTLIN_DIR = resolve(
-  fileURLToPath(new URL('.', import.meta.url)),
+  HERE,
   '../../convey/convey/src/commonMain/kotlin/compose/conveyance/internal',
 )
 
@@ -156,14 +160,14 @@ export function readKotlinBlobs(dir) {
   }
 }
 
-export function readWebBlobs(dir = fileURLToPath(new URL('../src/kinetic/data/', import.meta.url))) {
+export function readWebBlobs(dir = resolve(HERE, '../src/kinetic/data')) {
   return {
     verb: readFileSync(join(dir, 'verb-data.txt'), 'utf8'),
     noun: readFileSync(join(dir, 'noun-data.txt'), 'utf8'),
   }
 }
 
-const KNOWN = fileURLToPath(new URL('../test/fixtures/kotlin-parity-known.json', import.meta.url))
+const KNOWN = resolve(HERE, '../test/fixtures/kotlin-parity-known.json')
 
 /** The reviewed, pinned diff: what the two platforms are known to disagree on. */
 export function summarize(report) {

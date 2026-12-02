@@ -215,7 +215,9 @@ export class ConveyAffordanceElement extends ConveyElementBase {
 
   connectedCallback(): void {
     this.style.display ||= this.firstElementChild ? 'contents' : 'inline-block'
-    if (!this.#taught) this.#reapply()
+    // Upgrading an element that already has attributes runs attributeChangedCallback (already
+    // connected) first, which has applied the hint; applying again would restart it.
+    if (!this.#taught && !this.#handle) this.#reapply()
   }
 
   disconnectedCallback(): void {

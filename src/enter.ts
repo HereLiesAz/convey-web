@@ -1,7 +1,6 @@
 import { ConveyElementBase } from './base.js'
-import { lookupProvided, whenContextReady } from './context.js'
+import { grammarOf, lookupProvided, whenContextReady } from './context.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
-import { grammarOf } from './system.js'
 
 /**
  * Law 2 — Continuity: "Nothing appears from nowhere and nothing goes nowhere" — the web port

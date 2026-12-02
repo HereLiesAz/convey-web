@@ -25,10 +25,11 @@
     },
     "./style.css": "./dist/convey-web.css",
     "./kinetic": {
-      "types": "./dist/kinetic.d.ts",
+      "types": "./dist/kinetic/index.d.ts",
       "import": "./dist/kinetic.js"
     },
-    "./fonts/Azrienoch-VF.woff2": "./fonts/Azrienoch-VF.woff2"
+    "./fonts/Azrienoch-VF.woff2": "./fonts/Azrienoch-VF.woff2",
+    "./package.json": "./package.json"
   },
   "sideEffects": [
     "./dist/*.js",
@@ -45,9 +46,12 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/verify-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "test:unit": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:package": "node scripts/verify-package.mjs"
   },
   "dependencies": {
     "material-shapes-ts": "^0.3.0"

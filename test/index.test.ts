@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import * as api from '../src/index.js'
+
+// Nothing else imports the package entry point, so a missing or misspelt re-export (or an
+// element a module forgot to define) would otherwise only show up in a consumer's build.
+describe('package entry point (src/index.ts)', () => {
+  it('registers every custom element it ships', () => {
+    const tags = [
+      'convey-weight', 'convey-system', 'convey-gate-location', 'convey-escorted', 'convey-reversal',
+      'convey-yield', 'convey-migration', 'convey-offer', 'convey-origin', 'convey-enter',
+      'convey-employment', 'convey-act-text', 'convey-affordance', 'convey-badge', 'convey-chip',
+      'convey-switch', 'convey-avatar', 'convey-list-item', 'convey-card', 'convey-design',
+      'convey-design-page', 'convey-segmented-control', 'convey-top-bar', 'convey-navigation-bar',
+      'convey-expressive-badge', 'convey-expressive-compound-badge', 'convey-expressive-tile',
+      'convey-expressive-offer',
+    ]
+    for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
+  })
+
+  it('each tag maps to the class the entry point exports for it', () => {
+    expect(customElements.get('convey-switch')).toBe(api.ConveySwitchElement)
+    expect(customElements.get('convey-offer')).toBe(api.ConveyOfferElement)
+    expect(customElements.get('convey-system')).toBe(api.ConveySystemElement)
+    expect(customElements.get('convey-expressive-offer')).toBe(api.ConveyExpressiveOfferElement)
+  })
+
+  it('exports the runtime vocabulary a consumer is told about', () => {
+    const names = [
+      'ConveyMotion', 'ConveyMotionPolicy', 'animateChange', 'safeAnimate', 'whenContextReady',
+      'ConveyShape', 'ConveyExpressiveShape', 'ConveyColor', 'ConveySize', 'ConveyType',
+      'ConveyWeightRegistry', 'ConveyViolationError', 'isConveyWeight', 'parseConveyWeight',
+      'ConveyGrammar', 'ConveyEscortRegistry', 'ConveyGate', 'ConveyReversalState',
+      'ConveyEmploymentRegistry', 'ConveyJobs', 'isConveyJob', 'ConveyPracticeRegistry',
+      'ConveyScrollParallaxController', 'ConveyAffordance', 'applyConveyAffordance',
+      'conveyRipple', 'conveyPress', 'conveyLongPress', 'conveySwipe', 'conveyLiftOnHover',
+      'ConveyMorphController', 'ConveyLife', 'applyConveyLife', 'ConveyDesignSolver',
+    ]
+    for (const name of names) expect((api as Record<string, unknown>)[name], name).toBeDefined()
+  })
+
+  it('does not leak the kinetic entry point into the main bundle', () => {
+    expect(customElements.get('convey-kinetic-text')).toBeUndefined()
+    expect((api as Record<string, unknown>).ConveyVerbLexicon).toBeUndefined()
+  })
+
+  it('the exported motion policy is the same instance the components consult', async () => {
+    const { ConveyMotionPolicy } = await import('../src/tokens/motion.js')
+    expect(api.ConveyMotionPolicy).toBe(ConveyMotionPolicy)
+  })
+})
