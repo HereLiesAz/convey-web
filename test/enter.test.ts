@@ -177,7 +177,7 @@ describe('convey-enter', () => {
       system.appendChild(enter)
       flush()
       expect(calls).toHaveLength(1)
-      expect(calls[0]!.keyframes).toEqual([{ transform: 'translate(-200px, -200px) scale(0.25, 0.25)' }])
+      expect(calls[0]!.keyframes).toEqual([{ transform: 'translate(-200px, -200px) scale(0.25, 0.25)' }, { transform: 'none' }])
     } finally {
       delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
     }

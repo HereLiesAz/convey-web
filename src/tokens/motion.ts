@@ -6,9 +6,11 @@
  * acknowledged immediately. "Deliberate" because slow motion signals weight and
  * consequence. "Elastic" because the overshoot communicates playfulness and life.
  *
- * The parameters are deliberate and are ported bit-for-bit from `convey`'s
- * `tokens/ConveyMotion.kt` (stiffness/dampingRatio pairs). Do not adjust them for
- * aesthetic reasons — if you need different motion, add a new named entry to your
+ * The spring stiffness/dampingRatio pairs, tween durations and easing curves carry the same
+ * values as `convey`'s `tokens/ConveyMotion.kt` (compared by reading both files). The
+ * realization is this port's own: `estimatedDurationMs` solves critically- and over-damped
+ * springs numerically where the Kotlin helper uses `3000 / stiffness`. The parameters are
+ * deliberate. Do not adjust them for aesthetic reasons — if you need different motion, add a new named entry to your
  * `ConveyGrammar` instead of hand-tuning one of these.
  *
  * CSS has no native spring easing, so every `SpringSpec` here is realized as a CSS
@@ -432,6 +434,12 @@ function readStyles(el: Element, props: readonly string[]): Record<string, strin
   return out
 }
 
+/** The element's computed value of `property` now, or `fallback` where there is no layout engine. */
+export function computedOr(el: Element, property: string, fallback: string): string {
+  const value = getComputedStyle(el).getPropertyValue(kebab(property)).trim()
+  return value === '' ? fallback : value
+}
+
 /**
  * `Element.animate()` (Web Animations API) behind the motion policy. Every component in this
  * package animates through this helper or `animateChange` rather than calling `el.animate()`.
@@ -446,7 +454,9 @@ function readStyles(el: Element, props: readonly string[]): Record<string, strin
  *   property; so on finish the end state is committed to inline style and the animation is
  *   cancelled. A newer held animation over the same properties replaces an older one.
  *
- * A one-keyframe animation animates from that frame to the element's own underlying value.
+ * Give every animation both its start and end keyframe. A single keyframe is the animation's
+ * END (Web Animations treats it as offset 1 and animates there from the element's own value),
+ * so an entrance pose written as one frame plays backwards.
  */
 export function safeAnimate(
   el: Element,

@@ -122,13 +122,16 @@ describe('conveyRotateOnHover', () => {
 })
 
 describe('conveyScaleIn', () => {
-  it('plays one keyframe from the entrance pose to the element\'s own style', () => {
+  it('plays from the entrance pose to the element\'s own style (a lone keyframe would be the END pose)', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const calls = recordAnimate(el)
     conveyScaleIn(el, { initialScale: 0.5, initialAlpha: 0.2 })
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.keyframes).toEqual([{ transform: 'scale(0.5)', opacity: '0.2' }])
+    expect(calls[0]!.keyframes).toEqual([
+      { transform: 'scale(0.5)', opacity: '0.2' },
+      { transform: 'none', opacity: '1' },
+    ])
   })
 
   it('under rest nothing plays and the element is left untouched', () => {
@@ -152,8 +155,8 @@ describe('conveySlideIn', () => {
     const h = recordAnimate(horizontal)
     conveySlideIn(vertical, { offsetPx: 20 })
     conveySlideIn(horizontal, { offsetPx: 20, horizontal: true })
-    expect(v[0]!.keyframes).toEqual([{ transform: 'translateY(20px)' }])
-    expect(h[0]!.keyframes).toEqual([{ transform: 'translateX(20px)' }])
+    expect(v[0]!.keyframes).toEqual([{ transform: 'translateY(20px)' }, { transform: 'none' }])
+    expect(h[0]!.keyframes).toEqual([{ transform: 'translateX(20px)' }, { transform: 'none' }])
   })
 
   it('reads the grammar when called, so an undeclared meaning fails at the call site', () => {

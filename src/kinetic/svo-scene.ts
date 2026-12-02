@@ -1,3 +1,4 @@
+import { ConveyElementBase } from '../base.js'
 import { ConveyGrammar } from '../grammar.js'
 import { classify as classifyVerb, lemmatize as lemmatizeVerb, toConveyLife, toEventTimeline } from './verb.js'
 import { classify as classifyNoun } from './noun.js'
@@ -168,7 +169,7 @@ interface Simulation {
  * interpolation are out of scope, same as the Kotlin original -- only position/scale/rotation
  * are simulated; subject and object render as plain unmorphed kinetic text.
  */
-export class ConveySvoSceneElement extends HTMLElement {
+export class ConveySvoSceneElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['sentence', 'scene-width', 'scene-height', 'motion']
   }

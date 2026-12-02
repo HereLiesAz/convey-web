@@ -1,3 +1,4 @@
+import { ConveyElementBase } from '../base.js'
 import { applyConveyLife, triggerConveyLifeBurst, ConveyLife, type ConveyLifeProfile } from '../life.js'
 import { ConveyGrammar } from '../grammar.js'
 import { classify as classifyVerb, toConveyLife } from './verb.js'
@@ -54,7 +55,7 @@ const SR_ONLY = `
  * `ConveyMotionPolicy` at `rest` (which `prefers-reduced-motion` sets). A `clickable` element
  * is a button for the keyboard and assistive technology too.
  */
-export class ConveyKineticTextElement extends HTMLElement {
+export class ConveyKineticTextElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['text', 'stagger-ms', 'burst-meaning', 'peak-burst-scale', 'clickable', 'motion']
   }
@@ -245,7 +246,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-kinetic
  * to detect a caused-motion construction overriding a verb's ordinary sense, same
  * limitation as the Kotlin original.
  */
-export class ConveyKineticSentenceElement extends HTMLElement {
+export class ConveyKineticSentenceElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['text', 'stagger-ms', 'word-spacing', 'motion']
   }

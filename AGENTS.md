@@ -8,16 +8,32 @@ framework choice.
 
 ## Building
 
-```
+~~~
 npm install
-npm run build      # tsc --noEmit, then vite library build -> dist/
-npm test           # vitest
-npm run typecheck  # tsc --noEmit only
-```
+npm run build        # tsc --noEmit, then vite library build -> dist/
+npm test             # vitest (all three projects), then scripts/verify-package.mjs
+npm run typecheck    # tsc --noEmit only
+npm run test:unit    # the jsdom project only
+npm run test:browser # the real-Chromium project only
+npm run test:package # pack the tarball and check it, against the current dist/
+~~~
 
-CI (`.github/workflows/build.yml`) runs `npm ci && npm run build && npm test` — treat that
-workflow as the source of truth for how this project is built if this document and it ever
-disagree.
+`npm test` needs a Chromium that Playwright can launch (`npx playwright install chromium`).
+It runs three Vitest projects (`vitest.config.ts`): `unit` (jsdom, `test/`), `browser` (headless
+Chromium, `test-browser/`) and `browser-reduced-motion` (the same engine with
+`prefers-reduced-motion: reduce` on, for `test-browser/*.reduced.test.ts`). Then
+`scripts/verify-package.mjs` packs the tarball (the `prepare` script builds first) and checks
+that every `package.json` export target exists, that no data `.map` ships, that Node can
+import `dist/convey-web.js` and `dist/kinetic.js` (importing on a server must not throw), and
+that a scratch TypeScript consumer compiles against the packed types with `skipLibCheck: false`.
+
+CI: `.github/workflows/ci.yml` runs `npm ci`, installs Chromium, then `npm run build` and
+`npm test`. `.github/workflows/build.yml` is a centrally managed hand-off stub: it runs
+nothing itself and only points at a result that `HereLiesAz/workflows` reports as a commit
+status, so it is not evidence that this repository's tests ran. `pages.yml` builds and
+deploys the demo. `jules-review.yml`/`jules-triage.yml` are `workflow_call`-only (no caller in
+this repository); they only run for `OWNER`/`MEMBER`/`COLLABORATOR` authors and hand the
+author's text to the agent as delimited untrusted data.
 
 ## Demo / repo page
 
@@ -60,7 +76,7 @@ same enforcement rules, ported vocabulary rather than a fresh design:
 
 - `tokens/motion.ts` — `ConveyMotion`: named springs (`Snappy`/`Standard`/`Deliberate`/`Elastic`/
   `Heroic`), tweens (`Exit`/`Enter`), `Interrupt` (a snap), the duration scale, and easing curves —
-  values ported bit-for-bit from `convey`'s `ConveyMotion.kt`. CSS has no native spring easing, so
+  values equal to `convey`'s `ConveyMotion.kt` (compared by reading both files). CSS has no native spring easing, so
   `springToLinearEasing()` samples a damped harmonic oscillator into a CSS `linear()` easing
   function (Baseline 2023+) — the only way to get spring motion out of a declarative
   `transition`/`animation`, with no per-frame JS stepping.
@@ -143,7 +159,8 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
 
 `components/` holds the concrete visual components — every one of `convey`'s first batch, ported
-bit-for-bit from the same Kotlin source:
+from the same Kotlin source (the vocabulary and behaviour carry over; the web-specific parts,
+such as keyboard operation, ARIA and form association, are this port's own):
 
 - `avatar.ts` — `<convey-avatar>`: circular identity, falls back to name initials (capped at two)
   when nothing is slotted.
@@ -252,8 +269,11 @@ sources:
   entirely until `components/expressive-offer.ts` needed it as a real consumer.
 - `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: Law 2 continuity for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
-  translate transform), instead of appearing from nowhere. Same honest caveat as the Kotlin
-  original: not visually verified against a real display in this environment.
+  translate transform), instead of appearing from nowhere. The mechanics are tested in headless
+  Chromium (`test-browser/layout.test.ts`: the origin records its child's box, the transform
+  starts on the origin's rectangle and ends on the destination's own box); how the motion feels on
+  a real display has not been judged. Both hosts are `display: contents`, so they measure and move
+  their first element child.
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
@@ -303,6 +323,41 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
   directly, skipping any framework re-render — the same "read position, write a transform"
   discipline `convey`'s `Modifier.conveyScrollParallax` gets from `graphicsLayer`'s draw-phase
   state reads.
+
+### Cross-cutting infrastructure
+
+- `base.ts` — `ConveyElementBase`: every element extends this rather than `HTMLElement`, which
+  does not exist on a server, so importing the package from a server module does not throw. Every
+  `customElements.define` is guarded the same way. `scripts/verify-package.mjs` imports both
+  entry points in Node to keep this true (the kinetic classes too).
+- `context.ts` — `whenContextReady(el, run)`: HTML parsed before any module runs upgrades
+  elements in definition order, so a descendant can connect before `<convey-system>` is defined.
+  A component that needs the nearest registry waits on `customElements.whenDefined('convey-system')`
+  when an undefined `convey-system` ancestor exists, and cancels on disconnect (a throw after the
+  wait is reported with `reportError`, as a `connectedCallback` throw is). `grammarOf` lives here,
+  not in `system.ts`, to keep `enter.ts` and `system.ts` out of an import cycle (the cycle made
+  `<convey-system>` upgrade fail with a temporal-dead-zone error depending on import order).
+- `tokens/motion.ts` — `ConveyMotionPolicy` (`full`/`economy`/`rest`): `prefers-reduced-motion`
+  maps to `rest`, named sources can only ask for less, and endless loops (idle life, the drag
+  hint, the indeterminate yield) stop. `safeAnimate` honours it and is the only place a held
+  `fill` is handled: the end state is committed to inline style on finish and the animation is
+  cancelled, because a held fill outranks inline style forever. `animateChange` is the FLIP-style
+  helper (read computed before and after a mutation, play with no fill) that makes interrupted
+  transitions retarget from where the element is drawn. Give every animation both keyframes: a
+  lone keyframe is the animation's END, so an entrance written as one frame plays backwards.
+- Weight validation: `syncWeightRegistration` throws `ConveyViolationError` for an unknown
+  `weight` after leaving the registry consistent; colour-only components use
+  `parseConveyWeight`. The expressive badges render asynchronously, so an invalid weight there
+  surfaces as an unhandled rejection rather than a thrown error.
+- Form and keyboard semantics are part of each component's contract, not decoration:
+  `<convey-switch>` is a form-associated `role="switch"` (`auto` makes it toggle itself for plain
+  forms); clickable cards, list items and chips activate only on keys pressed on the surface
+  itself; segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
+  and act text are focusable buttons. `<convey-escorted>` blocks in the capture phase, so a
+  blocked act (click, Enter in a field, programmatic `click()`) never reaches its handler or
+  form. `requestSubmit(submitter)` does not click the submitter, so it bypasses an escort.
+- `<convey-design>`: `column` places each row and `mirrored` is marked; the DOM measurer measures
+  at the weight a line will render at and re-solves when `document.fonts` finishes loading.
 
 ### `kinetic/` — the WordNet+VerbNet-backed kinetic-typography layer
 
@@ -424,8 +479,12 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — 642 unit tests (the kinetic ones included) pass under
-`npx vitest run`; `npm audit` was last run when this line was written, not since.
+`components/expressive-offer.ts`) — `npm test` passes: 641 unit tests (the kinetic ones
+included) and 54 real-Chromium tests across the browser and reduced-motion projects, then the
+package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
+`package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
+the emitted types pass the package check). The CI workflow runs the same commands.
 
 **Not yet done:** two honest gaps within what is built. `ConveyMorph` uses CSS's native shape
 interpolation rather than a from-scratch path-sampling engine (fewer shape-pair transitions

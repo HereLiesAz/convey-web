@@ -1,3 +1,4 @@
+import { ConveyElementBase } from '../base.js'
 import { classify as classifyVerb, toConveyLife } from './verb.js'
 import type { ConveyVerbClass } from './verb.js'
 import { classify as classifyNoun } from './noun.js'
@@ -131,7 +132,7 @@ export const ConveyBodyClassifier = {
 
 type LexiconState = 'idle' | 'loading' | 'ready' | 'failed'
 
-export class ConveyBodyElement extends HTMLElement {
+export class ConveyBodyElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['motion', 'load']
   }

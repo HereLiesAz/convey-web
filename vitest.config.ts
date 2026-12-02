@@ -17,6 +17,8 @@ export default defineConfig({
         },
       },
       {
+        // Pre-bundled up front so Vite does not discover it mid-run and reload a test.
+        optimizeDeps: { include: ['material-shapes-ts'] },
         test: {
           name: 'browser',
           include: ['test-browser/**/*.test.ts'],
@@ -30,6 +32,7 @@ export default defineConfig({
         },
       },
       {
+        optimizeDeps: { include: ['material-shapes-ts'] },
         test: {
           name: 'browser-reduced-motion',
           include: ['test-browser/**/*.reduced.test.ts'],

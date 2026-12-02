@@ -55,6 +55,15 @@ import { ConveyMotion, springToLinearEasing } from '@hereliesaz/convey-web'
 el.style.transitionTimingFunction = springToLinearEasing(ConveyMotion.Snappy)
 ```
 
+Motion respects the person's `prefers-reduced-motion` setting. `ConveyMotionPolicy` maps it to
+a `rest` level at which nothing animates and every change still lands; your own code can ask for
+less motion with `ConveyMotionPolicy.set('source', 'economy' | 'rest')`.
+
+Custom elements register as the package is imported, so markup that was parsed first works, and
+importing the package on a server does not throw.
+
+To work on the library: `npm ci`, `npx playwright install chromium`, then `npm test`.
+
 See [AGENTS.md](AGENTS.md) for the full module shape and build instructions.
 
 ## Typeface
@@ -112,7 +121,9 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
-`scripts/lexicon-parity.mjs`). 642 unit tests.
+`scripts/lexicon-parity.mjs`). `npm test` runs 641 unit tests, 54 tests in headless Chromium
+(upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
+package check (export map, tarball contents, Node import, published types).
 
 Two honest, documented gaps within what's built: `ConveyMorph` uses CSS's native shape
 interpolation rather than a from-scratch path-sampling engine (fewer shape-pair transitions

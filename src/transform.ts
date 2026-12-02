@@ -1,4 +1,4 @@
-import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
+import { animateChange, computedOr, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyGrammar } from './grammar.js'
 import { conveyPress } from './interaction.js'
 
@@ -183,8 +183,15 @@ export function conveyScaleIn(
   const grammar = options.grammar ?? ConveyGrammar.Default
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'reveal'))
 
-  // One keyframe: animates from the entrance pose to the element's own style.
-  safeAnimate(el, [{ transform: `scale(${initialScale})`, opacity: String(initialAlpha) }], { duration: durationMs, easing })
+  // From the entrance pose to where the element's own style puts it.
+  safeAnimate(
+    el,
+    [
+      { transform: `scale(${initialScale})`, opacity: String(initialAlpha) },
+      { transform: computedOr(el, 'transform', 'none'), opacity: computedOr(el, 'opacity', '1') },
+    ],
+    { duration: durationMs, easing },
+  )
 }
 
 /**
@@ -207,5 +214,8 @@ export function conveySlideIn(
   const { durationMs, easing } = toCss(grammar.get(options.meaning ?? 'navigate'))
   const axis = horizontal ? 'X' : 'Y'
 
-  safeAnimate(el, [{ transform: `translate${axis}(${offsetPx}px)` }], { duration: durationMs, easing })
+  safeAnimate(el, [{ transform: `translate${axis}(${offsetPx}px)` }, { transform: computedOr(el, 'transform', 'none') }], {
+    duration: durationMs,
+    easing,
+  })
 }

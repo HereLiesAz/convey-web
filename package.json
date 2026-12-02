@@ -64,5 +64,8 @@
     "vite": "^7.1.12",
     "vite-plugin-dts": "^5.1.2",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
   }
 }

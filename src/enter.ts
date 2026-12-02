@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
 import { grammarOf, lookupProvided, whenContextReady } from './context.js'
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { computedOr, safeAnimate, toCss } from './tokens/motion.js'
 
 /**
  * Law 2 — Continuity: "Nothing appears from nowhere and nothing goes nowhere" — the web port
@@ -186,11 +186,15 @@ export class ConveyEnterElement extends ConveyElementBase {
     const translateY = originCenterY - ownCenterY
 
     const { durationMs, easing } = toCss(grammarOf(this).get('navigate'))
-    // One keyframe: from the origin's rectangle to wherever the element's own style puts it.
-    safeAnimate(this, [{ transform: `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})` }], {
-      duration: durationMs,
-      easing,
-    })
+    // From the origin's rectangle to wherever the element's own style puts it.
+    safeAnimate(
+      this,
+      [
+        { transform: `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})` },
+        { transform: computedOr(this, 'transform', 'none') },
+      ],
+      { duration: durationMs, easing },
+    )
   }
 }
 

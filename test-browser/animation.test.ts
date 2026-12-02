@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { safeAnimate, animateChange } from '../src/tokens/motion.js'
 import { applyConveyLife, triggerConveyLifeBurst } from '../src/life.js'
 import { conveySwipe } from '../src/interaction.js'
+import { conveyScaleIn, conveySlideIn } from '../src/transform.js'
 import '../src/yield.js'
 import '../src/components/switch.js'
 import '../src/migration.js'
@@ -194,5 +195,34 @@ describe('convey-migration', () => {
     expect(rect.left + rect.width / 2).toBeCloseTo(host.left + host.width / 2, 0)
     expect(rect.top + rect.height / 2).toBeCloseTo(host.top + host.height / 2, 0)
     expect(box.getAnimations()).toHaveLength(0)
+  })
+})
+
+describe('entrances play from the pose to the element\'s own style', () => {
+  // A lone keyframe is the animation's END in Web Animations, so these used to start at rest
+  // and slide out to the pose.
+  it('conveyScaleIn starts at the pose and ends at rest', () => {
+    const el = mount<HTMLElement>('<div style="width:100px;height:40px">x</div>')
+    conveyScaleIn(el, { initialScale: 0.5, initialAlpha: 0.2 })
+    const anim = el.getAnimations()[0]!
+    anim.pause()
+    anim.currentTime = 0
+    expect(getComputedStyle(el).opacity).toBe('0.2')
+    expect(el.getBoundingClientRect().width).toBeCloseTo(50, 0)
+    anim.finish()
+    expect(getComputedStyle(el).opacity).toBe('1')
+    expect(el.getBoundingClientRect().width).toBeCloseTo(100, 0)
+  })
+
+  it('conveySlideIn starts offset and ends in place', () => {
+    const el = mount<HTMLElement>('<div style="width:100px;height:40px">x</div>')
+    const rest = el.getBoundingClientRect().top
+    conveySlideIn(el, { offsetPx: 30 })
+    const anim = el.getAnimations()[0]!
+    anim.pause()
+    anim.currentTime = 0
+    expect(el.getBoundingClientRect().top).toBeCloseTo(rest + 30, 0)
+    anim.finish()
+    expect(el.getBoundingClientRect().top).toBeCloseTo(rest, 0)
   })
 })

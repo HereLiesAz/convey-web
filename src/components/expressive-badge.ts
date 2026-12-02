@@ -11,6 +11,10 @@ import { ConveyElementBase } from '../base.js'
  * instead of that library's `rank`/`ExpressiveRole` string vocabulary, plain HTML
  * attributes/properties instead of its `ComposableRequest` object.
  *
+ * Rendering is asynchronous (the shape is resolved on demand), so an invalid `weight` is
+ * reported as an unhandled promise rejection (`window` `unhandledrejection`), not as a thrown
+ * error from the attribute write. A badge must render with a valid weight or say so.
+ *
  * `<convey-expressive-badge>` — `ShapeBadge` (`expressive.badge.shape`): a static
  * `ConveyExpressiveShape`-clipped badge. Attributes: `label`, `shape` (a name
  * `ConveyExpressiveShape` resolves), `weight` (default `secondary`), `size` (CSS length,
