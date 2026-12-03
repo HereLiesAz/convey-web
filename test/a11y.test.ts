@@ -125,6 +125,30 @@ describe('convey-switch', () => {
     expect(el.checked).toBe(true)
   })
 
+  it('formResetCallback restores the state from the first connection, not from a later move', () => {
+    const el = mount('checked') as unknown as HTMLElement & { formResetCallback(): void; checked: boolean }
+    el.checked = false
+    const holder = document.createElement('div')
+    document.body.appendChild(holder)
+    holder.appendChild(el) // a move reconnects it while unchecked
+    el.formResetCallback()
+    expect(el.checked).toBe(true)
+  })
+
+  it('formDisabledCallback disables it like its own disabled attribute, and re-enables it', () => {
+    const el = mount('auto') as unknown as HTMLElement & { formDisabledCallback(d: boolean): void; checked: boolean }
+    el.formDisabledCallback(true)
+    expect(el.getAttribute('aria-disabled')).toBe('true')
+    expect(el.hasAttribute('tabindex')).toBe(false)
+    el.click()
+    expect(el.checked).toBe(false)
+    el.formDisabledCallback(false)
+    expect(el.getAttribute('aria-disabled')).toBe('false')
+    expect(el.getAttribute('tabindex')).toBe('0')
+    el.click()
+    expect(el.checked).toBe(true)
+  })
+
   it('formStateRestoreCallback restores from the saved state', () => {
     const el = mount('') as unknown as { formStateRestoreCallback(s: unknown): void; checked: boolean }
     el.formStateRestoreCallback('checked')
