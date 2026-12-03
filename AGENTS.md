@@ -251,7 +251,11 @@ sources:
   location, instead of doing nothing or looking disabled.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
-  dialog or a toast that steals space and leaves.
+  dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
+  focus is in the content focuses the residue, and restoring from a focused residue focuses the
+  content's first focusable element (or the host). Disconnecting a pending element commits the
+  destruction, unless it is reconnected (a move) or another connected `<convey-reversal>` shows
+  the same `state`/`item` (a re-render) by the next microtask.
 - `yield.ts` — `<convey-yield state="idle|determinate|indeterminate">`: the engaged element
   deforms under load (a proportional or rhythmic fill overlay, plus compression) instead of a
   separate spinner/progress-bar object appearing beside it. The indeterminate loop is a plain
