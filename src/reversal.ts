@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperties } from './upgrade.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
@@ -117,6 +118,21 @@ export class ConveyReversalState<T> {
  * person did not choose, so it does not elapse while the residue holds focus; it restarts when
  * focus leaves.
  *
+ * Focus follows the subject. When the item collapses while focus is inside its content (the
+ * person pressed a delete control in the row), focus moves to the residue rather than falling
+ * to the document body with the hidden content. When the residue is restored while it holds
+ * focus, focus returns to the first focusable element in the content, or to the host itself
+ * (given `tabindex="-1"` if it has no `tabindex`) when the content has none.
+ *
+ * Leaving the document commits. A pending destruction whose element is disconnected is
+ * committed (`state.commit()`, as if the window had elapsed), because the residue that offered
+ * the undo is gone and nothing else can restore it. A move within the same synchronous run
+ * (`appendChild`/`insertBefore` of a connected element, which disconnects and reconnects it at
+ * once) is not a departure: the check runs in a microtask and does nothing if the element is
+ * connected again by then, and the window restarts on reconnection. Nor is a re-render that
+ * replaces the element with a new `<convey-reversal>` for the same `state` and `item`: the
+ * destruction stays pending while any connected element still shows its residue.
+ *
  * Attributes:
  * - `window-ms` — how long the residue stays reversible (default `4000`). The framework's
  *   guidance is that this should scale with the weight of what was destroyed — a single
@@ -195,6 +211,8 @@ export class ConveyReversalElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['item', 'state'])
+    connectedReversals.add(this)
     applyShape(this.#box, ConveyShape.None)
     this.#subscribe()
     this.#render(false)
@@ -204,6 +222,15 @@ export class ConveyReversalElement extends ConveyElementBase {
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#clearTimer()
+    connectedReversals.delete(this)
+    const state = this.#state
+    const item = this.#item
+    if (state === undefined || state.pending !== item) return
+    queueMicrotask(() => {
+      if (this.isConnected || state.pending !== item) return
+      for (const other of connectedReversals) if (other.#state === state && other.#item === item) return
+      state.commit()
+    })
   }
 
   attributeChangedCallback(name: string): void {
@@ -262,6 +289,9 @@ export class ConveyReversalElement extends ConveyElementBase {
     const isPending = this.#state !== undefined && this.#state.pending === this.#item
     const wasResidue = this.#isResidue
     this.#isResidue = isPending
+    // Read before the content or residue is hidden, which drops focus.
+    const focusToResidue = isPending && !wasResidue && this.#contentHasFocus()
+    const focusToContent = !isPending && wasResidue && this.#shadow.activeElement === this.#residue
     const residueHeight = this.getAttribute('residue-height') ?? '40px'
     this.#clearTimer()
 
@@ -282,11 +312,42 @@ export class ConveyReversalElement extends ConveyElementBase {
       this.#labelResidue()
       if (!wasResidue) this.#status.textContent = `${this.getAttribute('label') ?? 'Item'} removed. Undo available.`
       if (!this.#held) this.#startTimer()
+      // Focusing the residue holds the window open until focus leaves, as described above.
+      if (focusToResidue) this.#residue.focus()
     } else {
       this.#status.textContent = ''
+      if (focusToContent) this.#focusContent()
     }
   }
+
+  /** Whether focus is on something slotted into `content` (or inside a shadow tree slotted there). */
+  #contentHasFocus(): boolean {
+    const root = this.getRootNode() as Document | ShadowRoot
+    const active = root.activeElement
+    if (active === null || active === this) return false
+    return this.#contentSlot.assignedElements({ flatten: true }).some((el) => el === active || el.contains(active))
+  }
+
+  #focusContent(): void {
+    for (const el of this.#contentSlot.assignedElements({ flatten: true })) {
+      const target = el.matches(FOCUSABLE) ? el : el.querySelector(FOCUSABLE)
+      if (target instanceof HTMLElement || target instanceof SVGElement) {
+        target.focus()
+        return
+      }
+    }
+    if (!this.hasAttribute('tabindex')) this.tabIndex = -1
+    this.focus()
+  }
 }
+
+/** Every connected `<convey-reversal>`, so a disconnect can tell whether another one still shows the same residue. */
+const connectedReversals = new Set<ConveyReversalElement>()
+
+const FOCUSABLE =
+  'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
+  'select:not([disabled]), textarea:not([disabled]), iframe, [contenteditable=""], ' +
+  '[contenteditable="true"], [tabindex]:not([tabindex="-1"])'
 
 if (typeof customElements !== 'undefined' && !customElements.get('convey-reversal')) {
   customElements.define('convey-reversal', ConveyReversalElement)

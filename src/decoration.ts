@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperty } from './upgrade.js'
 import { ConveyMotionPolicy } from './tokens/motion.js'
 import { ConveyPracticeRegistry } from './practice.js'
 
@@ -73,6 +74,7 @@ export class ConveyActTextElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperty(this, 'registry')
     this.#render()
   }
 

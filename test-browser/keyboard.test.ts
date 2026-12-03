@@ -66,6 +66,38 @@ describe('convey-switch', () => {
     expect(beta!.hasAttribute('checked')).toBe(false)
   })
 
+  it('a reset after the switch was moved restores its first state, not the one it was moved in', async () => {
+    const form = mount(
+      '<form><div id="a"><convey-switch auto name="dark" value="yes" checked aria-label="Dark"></convey-switch></div><div id="b"></div></form>',
+    ) as HTMLFormElement
+    await frame()
+    const sw = form.querySelector('convey-switch') as HTMLElement
+    sw.click()
+    form.querySelector('#b')!.appendChild(sw)
+    form.reset()
+    expect(sw.hasAttribute('checked')).toBe(true)
+    expect(Object.fromEntries(new FormData(form))).toEqual({ dark: 'yes' })
+  })
+
+  it('a disabled fieldset disables it: no toggle, out of the tab order', async () => {
+    const form = mount(
+      '<form><fieldset disabled><convey-switch auto name="dark" aria-label="Dark"></convey-switch></fieldset><button>after</button></form>',
+    ) as HTMLFormElement
+    await frame()
+    const sw = form.querySelector('convey-switch') as HTMLElement
+    const fieldset = form.querySelector('fieldset')!
+    expect(sw.getAttribute('aria-disabled')).toBe('true')
+    sw.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(sw.hasAttribute('checked')).toBe(false)
+    await userEvent.tab()
+    expect(document.activeElement).not.toBe(sw)
+
+    fieldset.disabled = false
+    expect(sw.getAttribute('aria-disabled')).toBe('false')
+    sw.click()
+    expect(sw.hasAttribute('checked')).toBe(true)
+  })
+
   it('without auto it only reports the change and leaves the state to the caller', async () => {
     const sw = mount('<convey-switch aria-label="Alerts"></convey-switch>')
     await frame()

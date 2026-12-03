@@ -1,4 +1,5 @@
 import { ConveyElementBase } from '../base.js'
+import { upgradeProperties } from '../upgrade.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/type.js'
 
@@ -575,6 +576,7 @@ export class ConveyDesignElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['lines', 'fullWidthSp', 'baseSizeSp', 'ratio', 'color', 'measure'])
     this.#stopFontWatch = watchFontLoads(() => this.#render())
     this.#render()
   }
@@ -738,6 +740,7 @@ export class ConveyDesignPageElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['blocks', 'fullWidthSp', 'baseSizeSp', 'ratio', 'color', 'blockSpacingPx', 'measure'])
     this.#stopFontWatch = watchFontLoads(() => this.#render())
     this.#render()
   }

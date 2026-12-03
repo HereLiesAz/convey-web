@@ -1,4 +1,5 @@
 import { ConveyElementBase } from '../base.js'
+import { upgradeProperties } from '../upgrade.js'
 import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { grammarOf } from '../system.js'
@@ -21,7 +22,9 @@ import { grammarOf } from '../system.js'
  * `aria-checked`/`aria-disabled` follow its state. It is named by `aria-label`, by an
  * associated `<label>`, or by text slotted into it. It is form-associated: with a `name`, a
  * checked switch submits `value` and an unchecked one submits nothing, like a checkbox, and a
- * form reset restores the `checked` it started with.
+ * form reset restores the `checked` it had when it was first connected (moving it later does not
+ * change that). A disabled ancestor `<fieldset>` disables it exactly as its own `disabled`
+ * attribute does.
  *
  * `checked` is both an attribute and a settable property (setting it writes the attribute, the
  * single source of truth).
@@ -42,7 +45,8 @@ export class ConveySwitchElement extends ConveyElementBase {
   #track!: HTMLElement
   #thumb!: HTMLElement
   #internals: ElementInternals | undefined
-  #defaultChecked = false
+  #defaultChecked: boolean | undefined
+  #formDisabled = false
 
   constructor() {
     super()
@@ -50,7 +54,7 @@ export class ConveySwitchElement extends ConveyElementBase {
     shadow.innerHTML = `
       <style>
         :host { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
-        :host([disabled]) { opacity: 0.5; pointer-events: none; }
+        :host([disabled]), :host(:disabled) { opacity: 0.5; pointer-events: none; }
         :host(:focus-visible) { outline: none; }
         :host(:focus-visible) .track { outline: 2px solid ${ConveyColor.Primary}; outline-offset: 2px; }
         .track {
@@ -81,7 +85,9 @@ export class ConveySwitchElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    this.#defaultChecked = this.checked
+    upgradeProperties(this, ['checked', 'value'])
+    // Once: a reset restores the state the switch started with, not the one it had when moved.
+    this.#defaultChecked ??= this.checked
     if (!this.hasAttribute('role')) this.setAttribute('role', 'switch')
     this.#syncDisabled()
     this.#applyGeometry()
@@ -113,7 +119,13 @@ export class ConveySwitchElement extends ConveyElementBase {
   }
 
   formResetCallback(): void {
-    this.checked = this.#defaultChecked
+    this.checked = this.#defaultChecked ?? false
+  }
+
+  /** Called when an ancestor `<fieldset disabled>` changes; it disables the switch like its own `disabled`. */
+  formDisabledCallback(disabled: boolean): void {
+    this.#formDisabled = disabled
+    this.#syncDisabled()
   }
 
   formStateRestoreCallback(state: unknown): void {
@@ -137,8 +149,12 @@ export class ConveySwitchElement extends ConveyElementBase {
     this.#applyState(false)
   }
 
+  #disabled(): boolean {
+    return this.hasAttribute('disabled') || this.#formDisabled
+  }
+
   #syncDisabled(): void {
-    const disabled = this.hasAttribute('disabled')
+    const disabled = this.#disabled()
     this.setAttribute('aria-disabled', String(disabled))
     if (disabled) this.removeAttribute('tabindex')
     else if (!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0')
@@ -174,7 +190,7 @@ export class ConveySwitchElement extends ConveyElementBase {
   }
 
   #toggle(): void {
-    if (this.hasAttribute('disabled')) return
+    if (this.#disabled()) return
     const next = !this.checked
     if (this.hasAttribute('auto')) this.checked = next
     this.dispatchEvent(new CustomEvent('convey-change', { detail: { checked: next } }))

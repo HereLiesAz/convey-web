@@ -226,12 +226,90 @@ describe('convey-reversal accessibility and lifecycle', () => {
     vi.useFakeTimers()
     try {
       const { el, state } = mount('window-ms="500"')
-      state.destroy('row-1')
       el.remove()
+      state.destroy('row-1')
       vi.advanceTimersByTime(2000)
-      expect(state.pending).toBe('row-1') // the timer died with the element
+      expect(state.pending).toBe('row-1') // no timer: the element was gone before the destroy
+      const content = el.shadowRoot!.querySelector('slot[name="content"]') as HTMLElement
+      expect(content.style.display).toBe('') // and it did not render the residue
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('commits a pending destruction when it leaves the document, since no residue is left to undo it', async () => {
+    const { el, state } = mount('window-ms="60000"')
+    state.destroy('row-1')
+    el.remove()
+    expect(state.pending).toBe('row-1') // checked in a microtask, not synchronously
+    await Promise.resolve()
+    expect(state.pending).toBeNull()
+    expect(state.items).toEqual([])
+  })
+
+  it('a move within the same run does not commit, and the window restarts', async () => {
+    vi.useFakeTimers()
+    try {
+      const { el, state } = mount('window-ms="500"')
+      state.destroy('row-1')
+      const holder = document.createElement('div')
+      document.body.appendChild(holder)
+      holder.appendChild(el)
+      await Promise.resolve()
+      expect(state.pending).toBe('row-1')
+      vi.advanceTimersByTime(501)
+      expect(state.pending).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a re-render that replaces it with another element for the same item does not commit', async () => {
+    const { el, state } = mount()
+    state.destroy('row-1')
+    const next = document.createElement('convey-reversal') as ConveyReversalElement
+    next.state = state
+    next.item = 'row-1'
+    el.replaceWith(next)
+    await Promise.resolve()
+    expect(state.pending).toBe('row-1')
+    expect((next.shadowRoot!.querySelector('.residue') as HTMLElement).style.display).toBe('block')
+  })
+
+  it('moves focus from the content to the residue on destroy, and back to the content on restore', () => {
+    document.body.innerHTML =
+      '<convey-reversal><div slot="content">Row <button id="del">Delete</button></div></convey-reversal>'
+    const el = document.querySelector('convey-reversal') as ConveyReversalElement
+    const state = new ConveyReversalState(['row-1'])
+    el.state = state
+    el.item = 'row-1'
+    const del = document.getElementById('del') as HTMLButtonElement
+    const residue = el.shadowRoot!.querySelector('.residue') as HTMLElement
+
+    del.focus()
+    state.destroy('row-1')
+    expect(el.shadowRoot!.activeElement).toBe(residue)
+
+    state.restore()
+    expect(document.activeElement).toBe(del)
+  })
+
+  it('does not take focus on destroy when focus was elsewhere', () => {
+    const { el, state } = mount()
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    state.destroy('row-1')
+    expect(document.activeElement).toBe(outside)
+    expect(el.shadowRoot!.activeElement).toBeNull()
+  })
+
+  it('returns focus to the host on restore when the content has nothing focusable', () => {
+    const { el, state, residue } = mount()
+    state.destroy('row-1')
+    residue.focus()
+    state.restore()
+    expect(document.activeElement).toBe(el)
+    expect(el.getAttribute('tabindex')).toBe('-1')
   })
 })

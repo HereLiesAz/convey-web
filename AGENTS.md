@@ -251,7 +251,11 @@ sources:
   location, instead of doing nothing or looking disabled.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
-  dialog or a toast that steals space and leaves.
+  dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
+  focus is in the content focuses the residue, and restoring from a focused residue focuses the
+  content's first focusable element (or the host). Disconnecting a pending element commits the
+  destruction, unless it is reconnected (a move) or another connected `<convey-reversal>` shows
+  the same `state`/`item` (a re-render) by the next microtask.
 - `yield.ts` — `<convey-yield state="idle|determinate|indeterminate">`: the engaged element
   deforms under load (a proportional or rhythmic fill overlay, plus compression) instead of a
   separate spinner/progress-bar object appearing beside it. The indeterminate loop is a plain
@@ -280,11 +284,13 @@ Plus two enforcement/audit primitives from convey's top-level package:
 
 - `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`:
   `employment.four-jobs` — every element does at least `minimumJobs` (default 4) declared jobs,
-  or is honestly `ambient` (`employment.ambient`). Two places this port is behind canon: the
-  per-surface ambient budget (`ambientBudget`) is a rule canon has since retired
-  (`employment.ambient-budget`) that this port still enforces, and the job list has the original
-  eleven where `employment.jobs` now has twelve (no `receive`). `<convey-system>` provides one
-  `ConveyEmploymentRegistry` for every descendant, so the budget is counted per surface; a
+  or is honestly `ambient` (`employment.ambient`). There is no ambient budget: canon retired it
+  (`employment.ambient-budget`), so `ambientCount` is reported and never enforced, and the
+  `ambientBudget` option is still accepted but ignored (`@deprecated`). The job list has canon's
+  twelve, `receive` included (`employment.jobs`); canon and `convey` derive `invite`/`locate`/
+  `identify`/`receive`, while this port derives none, so all twelve are declared.
+  `<convey-system>` provides one `ConveyEmploymentRegistry` for every descendant, so counts are
+  per surface; a
   `<convey-employment>` with no `<convey-system>` above it gets its own fresh, unshared registry,
   as `convey`'s `staticCompositionLocalOf { ConveyEmploymentRegistry() }` default does.
 - `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: `practice.decay` —
@@ -333,6 +339,11 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
   does not exist on a server, so importing the package from a server module does not throw. Every
   `customElements.define` is guarded the same way. `scripts/verify-package.mjs` imports both
   entry points in Node to keep this true (the kinetic classes too).
+- `upgrade.ts` — `upgradeProperty`/`upgradeProperties`: a JS property assigned to an element
+  before its definition runs is an own data property that would shadow the class accessor after
+  the upgrade (the setter never runs). Every element with a settable JS property re-assigns each
+  one through the accessor at the top of `connectedCallback` (`test/upgrade-property.test.ts`).
+  The kinetic elements import the same helper (still re-exported from `kinetic/kinetic-text.ts`).
 - `context.ts` — `whenContextReady(el, run)`: HTML parsed before any module runs upgrades
   elements in definition order, so a descendant can connect before `<convey-system>` is defined.
   A component that needs the nearest registry waits on `customElements.whenDefined('convey-system')`
@@ -483,8 +494,8 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — `npm test` passes: 641 unit tests (the kinetic ones
-included) and 57 real-Chromium tests across the browser and reduced-motion projects, then the
+`components/expressive-offer.ts`) — `npm test` passes: 661 unit tests (the kinetic ones
+included) and 59 real-Chromium tests across the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and

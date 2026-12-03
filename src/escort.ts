@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperty } from './upgrade.js'
 import { lookupProvided, whenContextReady } from './context.js'
 import { ConveyMotionPolicy, safeAnimate } from './tokens/motion.js'
 
@@ -180,6 +181,10 @@ export class ConveyEscortedElement extends ConveyElementBase {
     // any form submission the click would trigger), so a blocked act never starts. A listener
     // on the wrapper's bubble phase could only comment on the act after it had already happened.
     this.addEventListener('click', (e) => this.#handleClick(e), true)
+  }
+
+  connectedCallback(): void {
+    upgradeProperty(this, 'gate')
   }
 
   get gate(): ConveyGate | null {

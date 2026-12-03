@@ -20,10 +20,13 @@ describe('ConveyEmploymentRegistry', () => {
     expect(() => registry.register('a', new Set(), true)).not.toThrow()
   })
 
-  it('throws once ambient count exceeds the budget', () => {
+  it('has no ambient budget: canon retired it, so a deprecated ambientBudget is accepted and ignored', () => {
     const registry = new ConveyEmploymentRegistry({ ambientBudget: 1 })
     registry.register('a', new Set(), true)
-    expect(() => registry.register('b', new Set(), true)).toThrow(ConveyViolationError)
+    expect(() => registry.register('b', new Set(), true)).not.toThrow()
+    const defaults = new ConveyEmploymentRegistry()
+    for (let i = 0; i < 10; i++) expect(() => defaults.register(i, new Set(), true)).not.toThrow()
+    expect(defaults.ambientCount).toBe(10)
   })
 
   it('does not enforce when enforce is false', () => {
@@ -39,13 +42,14 @@ describe('ConveyEmploymentRegistry', () => {
     expect(registry.underEmployedCount).toBe(0)
   })
 
-  it('snapshot reports counts against the configured minimum/budget', () => {
+  it('snapshot reports counts against the configured minimum, with no ambient budget', () => {
     const registry = new ConveyEmploymentRegistry({ minimumJobs: 4, ambientBudget: 3, enforce: false })
     registry.register('a', new Set(['invite']))
     registry.register('b', new Set(), true)
     const snap = registry.snapshot()
     expect(snap).toContain('Under-employed: 1  (min 4 jobs)')
-    expect(snap).toContain('Ambient:        1  (budget 3)')
+    expect(snap).toContain('Ambient:        1')
+    expect(snap).not.toContain('budget')
   })
 
   it('a custom minimumJobs is honored', () => {
@@ -100,9 +104,12 @@ describe('ConveyEmploymentRegistry job validation', () => {
     expect(registry.underEmployedCount).toBe(1)
   })
 
-  it('isConveyJob accepts exactly the eleven jobs', async () => {
+  it('isConveyJob accepts exactly the twelve jobs of employment.jobs, receive included', async () => {
     const { ConveyJobs, isConveyJob } = await import('../src/employment.js')
-    expect(ConveyJobs).toHaveLength(11)
+    expect(ConveyJobs).toHaveLength(12)
+    expect(isConveyJob('receive')).toBe(true)
+    const registry = new ConveyEmploymentRegistry()
+    expect(() => registry.register('el', new Set(['receive', 'report', 'confirm', 'warn']))).not.toThrow()
     for (const job of ConveyJobs) expect(isConveyJob(job)).toBe(true)
     expect(isConveyJob('delight')).toBe(false)
     expect(isConveyJob(undefined)).toBe(false)
@@ -125,7 +132,7 @@ describe('convey-employment inside <convey-system>', () => {
     return errors
   }
 
-  it('shares the system registry, so the ambient budget is per surface', async () => {
+  it('shares the system registry, and any number of ambient elements is allowed', async () => {
     await import('../src/system.js')
     const errors = errorsDuring(() => {
       document.body.innerHTML =
@@ -133,11 +140,11 @@ describe('convey-employment inside <convey-system>', () => {
     })
     const system = document.querySelector('convey-system') as HTMLElement & { employmentRegistry: ConveyEmploymentRegistry }
     expect(system.employmentRegistry.ambientCount).toBe(5)
-    // Budget is 3: elements four and five exceed it.
-    expect(errors).toHaveLength(2)
+    // The retired ambient budget (3) is not enforced: elements four and five are not reported.
+    expect(errors).toEqual([])
   })
 
-  it('outside a system each element gets its own registry, so the budget can never be exhausted', () => {
+  it('outside a system each element gets its own registry', () => {
     const errors = errorsDuring(() => {
       document.body.innerHTML = '<convey-employment ambient></convey-employment>'.repeat(5)
     })

@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperty } from './upgrade.js'
 import { ConveyGrammar } from './grammar.js'
 import { ConveyWeightRegistry, provideWeightRegistry } from './weight.js'
 import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
@@ -13,9 +14,8 @@ import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employmen
  * registers into, a `ConveyEscortRegistry` any descendant `<convey-gate-location>`/
  * `<convey-escorted>` pair uses, a `ConveyOriginRegistry` any descendant `<convey-origin>`/
  * `<convey-enter>` pair uses, a `ConveyEmploymentRegistry` every descendant
- * `<convey-employment>` shares (so the ambient budget — a rule canon has since retired as
- * `employment.ambient-budget`, still enforced here — is counted per surface; an unprovided
- * element otherwise gets a registry of its own and can never reach it), and
+ * `<convey-employment>` shares (so its counts are per surface; an unprovided element otherwise
+ * gets a registry of its own), and
  * a `ConveyGrammar` descendant components resolve motion meanings against.
  *
  * Works whether the elements are created after the module loads or parsed before it: a
@@ -53,6 +53,7 @@ export class ConveySystemElement extends ConveyElementBase {
   #grammar: ConveyGrammar = ConveyGrammar.Default
 
   connectedCallback(): void {
+    upgradeProperty(this, 'grammar')
     provideWeightRegistry(this, this.#weightRegistry)
     provideEscortRegistry(this, this.#escortRegistry)
     provideOriginRegistry(this, this.#originRegistry)
