@@ -42,17 +42,37 @@ author's text to the agent as delimited untrusted data.
 ## Demo / repo page
 
 [`demo/index.html`](demo/index.html) is a plain, framework-free page that is itself one product
-built from the library, not a catalogue of it. The hero is a single Heroic `<convey-offer>`;
-acting on it grows the app out of it (`<convey-origin>`/`<convey-enter>`). The app has three
-destinations behind a `<convey-navigation-bar>`: an Inbox that composes switch, chip, badge,
-list-item, top-bar and avatar with Reversal (delete), Escort (an empty recipient sends you to the
-field), Offer (send) and exactly one Heroic; Words, where the lexicon fetch is the Tell (a
-`<convey-yield>` on the title while it loads, no text spinner), the prose is a `<convey-body>`,
-and a `<convey-svo-scene>` with a `<convey-segmented-control>` of verbs starts when it scrolls
-into view and keeps its object on stage; and Weight, a live hero-of-the-hill ladder driven by a
-`ConveyWeightRegistry({ enforce: false })`. A corner button pauses motion through
+built from the library, not a catalogue of it: a composer, black on black (a `#000` page, `#0b0b0b`
+message surfaces, one ink colour), with Azrienoch's size, `wght` and `wdth` carrying all of the
+hierarchy; no colour marks rank. The first screen is one huge empty line (an autofocused, labelled
+`<textarea>`) and nothing else. Typing reveals the `To` field and Send, a `<convey-offer>` built from
+`ConveyAct.send` with `emphasis: 'heroic'` (the only Heroic act on the page) and one `ConveyActGate`
+whose `livesAt` is the `<convey-gate-location identity="recipient">` around `To`: Send does not exist
+until there is text, and with text but no recipient it exists and a press refuses and escorts to the
+field instead of looking disabled. Enter sends from either field (Shift+Enter is a new line in the
+message) by pressing the offer, so the keyboard path escorts too. A sent message grows out of the
+line it was typed on (the composer's rectangle is registered in the `<convey-system>`'s origin
+registry and the message enters through `<convey-enter>`) into the thread below, newest first. Each
+message sits in a `<convey-reversal>` of its own `ConveyReversalState`; its Recall offer is a
+`ConveyAct.destroy` whose inverse is a `create` back into the thread, so recalling leaves a residue
+in place (window from `reversalWindowMillis`, 10 s) and the draft and recipient return to the
+composer line, which re-enters growing from the message. Restoring the residue puts the message
+back and clears the draft it had left; sending again commits any pending recall. Pin is a
+`ConveyAct.alter` that switches the message's `<convey-weight>` between `secondary` and `heroic`.
+The thread has its own `ConveyWeightRegistry({ enforce: false })` (provided on the list with
+`provideWeightRegistry`), separate from the page registry Send claims Heroic in, and the page styles
+`convey-weight[resolved-weight]`: a second pin demotes the whole thread a rung (both pinned messages
+present `primary`, unpinned ones `tertiary`), visible only as type. Messages render through
+`<convey-kinetic-sentence>` from `./kinetic.js`; the verb lexicon (`loadConveyVerbData()`, not the
+noun data) is fetched on the first keystroke, a failed fetch is retried on the next send, and until
+it lands messages are plain text. Only the newest message keeps moving (older ones get
+`motion="off"`), and which words move is whatever the classifier decides (in "She carried the boxes
+up the stairs" it is "up", not "carried"). A corner button pauses motion through
 `ConveyMotionPolicy`, and `prefers-reduced-motion` is honoured. The page carries no captions or
-instructions. The whole page renders in Azrienoch from `./fonts/Azrienoch-VF.woff2`. It imports
+instructions. Azrienoch's `x` renders as a broken shape between roughly `wght` 260 and 390, so the
+page uses no weight in that band; some digits and the heavy-weight `e` also show interpolation
+defects, which are the font's, not the page's.
+The whole page renders in Azrienoch from `./fonts/Azrienoch-VF.woff2`. It imports
 the library directly via `<script type="module">` from `./convey-web.js`/`./convey-web.css`/
 `./kinetic.js` (no bundler of its own), so it only works once those sit next to it, which is
 what [`.github/workflows/pages.yml`](.github/workflows/pages.yml) does: build the library, copy
@@ -63,10 +83,16 @@ every `dist/*.js`/`dist/*.css` output (including the kinetic entry point and its
 `main` that touches `demo/`, `src/`, the notices or the build config. Live at
 <https://hereliesaz.github.io/convey-web/> (requires the repo's Pages source set to "GitHub
 Actions" under Settings → Pages, a one-time manual step this workflow can't perform on its own).
-Checked in headless Chromium at 390px and 1440px (no horizontal overflow, the SVO collision
-on stage), with reduced motion, and with the lexicon chunks blocked then released (the prose
-stays readable, the title offers a retry, and the scene re-renders once data lands). Those
-checks were run by hand against a build of the page, not by a test that ships in this repo.
+Checked by hand with a Playwright script in headless Chromium against a build of the page, not by a
+test that ships in this repo: the first screen shows only the line; typing reveals Send presenting
+`resolved-weight="heroic"`; Send with no recipient focuses `To` and adds nothing; a send empties the
+composer and the message's `<convey-enter>` is animating; Recall restores text and recipient and
+shows the residue, the residue restores the message and clears the draft, and recall-edit-resend
+leaves one message; pinning one message resolves it `heroic`, pinning a second resolves both
+`primary` and the third `tertiary`; no horizontal overflow at 390px and 1440px; with reduced motion
+the policy is `rest` and no animations run; with the lexicon chunks blocked, sending, the text and
+pinning all still work. A very long single word is clipped at the message's edge at 390px, since
+kinetic words do not break.
 
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
@@ -523,7 +549,7 @@ data — same discipline `convey`'s own Kotlin data follows).
   `manual`; `retry()` tries a failed load again, `convey-lexicon-error` fires on failure, and
   `data-lexicon` reads `idle | loading | ready | failed`. It renders plain text first and
   re-renders when data arrives. It lives in the `kinetic/` entry point because classification
-  is load-bearing for its layout. The demo's `#body` section was checked in headless Chromium:
+  is load-bearing for its layout. An earlier version of the demo, which had a `<convey-body>` section, was checked in headless Chromium:
   heavy-verb words ("sprints", "chasing") render bolder than cognition-verb words
   ("considered", "weighing") in the same line.
 

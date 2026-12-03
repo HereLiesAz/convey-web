@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
 <title>convey-web</title>
-<meta name="description" content="convey-web: the Conveyance Manifesto as framework-agnostic Web Components." />
+<meta name="description" content="convey-web: the Conveyance Manifesto as framework-agnostic Web Components, shown as one composer." />
 <link rel="stylesheet" href="./convey-web.css" />
 <style>
   @font-face {
@@ -16,87 +17,195 @@
     font-display: swap;
   }
 
+  /* Black on black. One ink: colour carries no rank here, type does.
+     Azrienoch's x interpolates badly between roughly wght 260 and 390, so no style here sits in that band. */
   :root {
-    --primary: #D0BCFF;
-    --on-primary: #381E72;
-    --primary-container: #4F378B;
-    --on-primary-container: #EADDFF;
-    --secondary: #CCC2DC;
-    --secondary-container: #4A4458;
-    --on-secondary-container: #E8DEF8;
-    --tertiary: #EFB8C8;
-    --on-tertiary: #492532;
-    --surface: #1C1B1F;
-    --on-surface: #E6E1E5;
-    --on-surface-variant: #CAC4D0;
-    --surface-container: #2A2831;
-    --surface-container-high: #302D38;
-    --outline-variant: #49454F;
+    --black: #000;
+    --surface: #0b0b0b;
+    --surface-raised: #111;
+    --hairline: #242424;
+    --ink: #ececec;
     --gutter: 16px;
+    --measure: 960px;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
   }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
 
   * { box-sizing: border-box; }
-  html { color-scheme: dark; }
-
+  html { color-scheme: dark; background: var(--black); }
   body {
     margin: 0;
     min-height: 100svh;
-    background: var(--surface);
-    color: var(--on-surface);
-    font: 400 16px/1.55 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
-
-  button, input { font: inherit; color: inherit; }
+  button, input, textarea { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
-
-  /* ── Hero: one Heroic offer ───────────────────────────────────────── */
-  #hero {
-    min-height: 100svh;
-    display: grid;
-    place-items: center;
-    padding: var(--gutter);
-    background: radial-gradient(60% 50% at 50% 0%, rgba(208, 188, 255, 0.2), transparent 70%), var(--surface);
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  ::selection { background: var(--ink); color: var(--black); }
+  .sr {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
   }
-  #hero.entered { min-height: 88px; padding-block: 16px; }
-  #hero-offer { max-width: 100%; }
-  .hero-word {
-    display: inline-block;
-    padding: 0 28px;
-    font-size: clamp(2rem, 9vw, 3.6rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-    transition: font-size 360ms cubic-bezier(0.2, 0, 0, 1), padding 360ms cubic-bezier(0.2, 0, 0, 1);
-  }
-  #hero.entered .hero-word { font-size: 1.15rem; padding: 0 20px; }
 
-  /* ── App shell ────────────────────────────────────────────────────── */
-  #app { max-width: 760px; margin: 0 auto; padding: 8px var(--gutter) 120px; }
-  #stage { display: block; min-width: 0; }
-  #stage > * { max-width: 100%; }
-
-  #nav {
-    position: fixed;
-    inset: auto 0 0 0;
-    z-index: 10;
-    max-width: 760px;
+  #app {
+    max-width: var(--measure);
     margin: 0 auto;
-    padding: 0 var(--gutter) env(safe-area-inset-bottom, 0px);
+    padding: 0 var(--gutter) 30svh;
   }
-  #nav button {
-    background: none;
-    border: none;
-    padding: 12px 8px 6px;
-    min-height: 64px;
-    justify-content: flex-start;
-    gap: 4px;
-    font-weight: 600;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  #nav svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 
+  /* ── The composer: one huge empty line ─────────────────────────────── */
+  #composer { padding-top: 30svh; }
+  #compose { margin: 0; }
+  #draft-place { display: block; }
+  #draft {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 0.12em;
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    background: transparent;
+    resize: none;
+    overflow: hidden;
+    caret-color: var(--ink);
+    font-size: clamp(2.4rem, 8.5vw, 5.25rem);
+    font-weight: 240;
+    font-stretch: 88%;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+  #draft:focus { outline: none; border-bottom-color: var(--ink); }
+  #draft:focus-visible { outline: none; }
+
+  #addressing {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-top: 18px;
+    min-width: 0;
+  }
+  #recipient {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: baseline;
+    gap: 10px;
+  }
+  #recipient label { font-size: 1rem; font-weight: 240; font-stretch: 100%; flex: none; }
+  #to {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    background: transparent;
+    font-size: 1.3rem;
+    font-weight: 520;
+  }
+  #to:focus { outline: none; border-bottom-color: var(--ink); }
+
+  /* Send is the only Heroic act, and it says so through type. */
+  #send { flex: none; }
+  #send::part(box) { min-height: 48px; padding: 0 4px; }
+  .send-label {
+    display: inline-block;
+    font-size: 1.4rem;
+    font-weight: 600;
+    line-height: 1;
+    transition: font-size 300ms var(--ease), font-weight 300ms var(--ease), font-stretch 300ms var(--ease);
+  }
+  #send[resolved-weight="heroic"] .send-label {
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 900;
+    font-stretch: 75%;
+    letter-spacing: -0.01em;
+  }
+
+  /* ── The thread ───────────────────────────────────────────────────── */
+  #thread {
+    list-style: none;
+    margin: 56px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+  }
+  #thread:empty { display: none; }
+  #thread > li { min-width: 0; }
+  convey-enter { min-width: 0; }
+  convey-reversal { display: block; border-radius: 20px; overflow: hidden; }
+  convey-reversal::part(residue) { background: var(--surface); line-height: 56px; padding: 0 20px; }
+  .residue-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 200;
+    font-stretch: 100%;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .msg {
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 20px 20px 8px;
+    min-width: 0;
+  }
+  .msg-text {
+    display: block;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    padding-bottom: 0.06em;
+    transition:
+      font-size 420ms var(--ease),
+      font-weight 420ms var(--ease),
+      font-stretch 420ms var(--ease),
+      letter-spacing 420ms var(--ease),
+      line-height 420ms var(--ease);
+  }
+  .msg-text convey-kinetic-sentence { display: block; }
+
+  /* Emphasis, as the registry resolves it. Size, weight and width only; never colour. */
+  convey-weight[resolved-weight="heroic"] .msg-text {
+    font-size: clamp(2.3rem, 7vw, 4.25rem); font-weight: 880; font-stretch: 75%;
+    line-height: 1.02; letter-spacing: -0.012em;
+  }
+  convey-weight[resolved-weight="primary"] .msg-text {
+    font-size: clamp(1.6rem, 4.2vw, 2.5rem); font-weight: 660; font-stretch: 84%;
+    line-height: 1.1; letter-spacing: -0.006em;
+  }
+  convey-weight[resolved-weight="secondary"] .msg-text {
+    font-size: clamp(1.2rem, 2.6vw, 1.5rem); font-weight: 480; font-stretch: 100%; line-height: 1.3;
+  }
+  convey-weight[resolved-weight="tertiary"] .msg-text {
+    font-size: 1.05rem; font-weight: 400; font-stretch: 100%; line-height: 1.35;
+  }
+  convey-weight[resolved-weight="supporting"] .msg-text {
+    font-size: 0.92rem; font-weight: 240; font-stretch: 100%; line-height: 1.4;
+  }
+
+  .msg-foot {
+    display: flex;
+    align-items: center;
+    gap: 4px 18px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    font-size: 0.92rem;
+    font-weight: 240;
+  }
+  .msg-to { margin-right: auto; overflow-wrap: anywhere; min-width: 0; }
+  .act::part(box) { min-height: 44px; padding: 0 2px; }
+  .act-label { font-weight: 560; font-stretch: 90%; letter-spacing: 0.01em; }
+
+  /* ── Motion pause ─────────────────────────────────────────────────── */
   #pause {
     position: fixed;
     top: 12px;
@@ -105,125 +214,47 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    border: 1px solid var(--outline-variant);
-    background: var(--surface-container);
+    border: 1px solid var(--hairline);
+    background: var(--black);
     display: grid;
     place-items: center;
     cursor: pointer;
+    padding: 0;
   }
-  #pause svg { width: 20px; height: 20px; fill: currentColor; }
+  #pause svg { width: 18px; height: 18px; fill: currentColor; }
   #pause .play { display: none; }
   #pause[aria-pressed="true"] .play { display: block; }
   #pause[aria-pressed="true"] .pause { display: none; }
 
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-  /* ── Inbox ────────────────────────────────────────────────────────── */
-  .screen { background: var(--surface-container); border-radius: 20px; overflow: hidden; }
-  convey-top-bar { display: block; }
-  convey-top-bar [slot="title"] { font-weight: 700; font-size: 1.15rem; }
-  .bell { width: 24px; height: 24px; fill: var(--on-surface); display: block; }
-  .filters { display: flex; align-items: center; gap: 8px; padding: 12px 16px; flex-wrap: wrap; }
-  .filters .spacer { flex: 1; }
-  #list { padding: 0 12px 8px; display: grid; gap: 8px; }
-  convey-reversal { border-radius: 14px; }
-  convey-reversal::part(residue) {
-    background: var(--secondary-container); color: var(--on-secondary-container);
-    font-weight: 600; text-align: center; line-height: 64px;
-  }
-  convey-list-item { background: var(--surface-container-high); border-radius: 14px; }
-  convey-list-item .ico {
-    width: 40px; height: 40px; border-radius: 50%; border: none; background: transparent; cursor: pointer;
-    display: grid; place-items: center; color: var(--on-surface-variant);
-  }
-  convey-list-item .ico svg { width: 20px; height: 20px; fill: currentColor; }
-  .compose { display: flex; gap: 10px; align-items: center; padding: 8px 12px 14px; }
-  .compose convey-gate-location { flex: 1; min-width: 0; display: block; }
-  .compose input {
-    width: 100%; height: 48px; border-radius: 24px; border: 1px solid var(--outline-variant);
-    background: var(--surface); padding: 0 18px;
-  }
-  .send-label { display: inline-block; padding: 0 22px; font-weight: 700; }
-
-  /* ── Words ────────────────────────────────────────────────────────── */
-  .words { display: grid; gap: 28px; }
-  #kt-yield { display: inline-block; border-radius: 14px; overflow: hidden; max-width: 100%; }
-  #kt {
-    display: block;
-    padding: 4px 8px;
-    font-size: clamp(2.6rem, 15vw, 4.8rem);
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    color: var(--primary);
-    overflow-wrap: anywhere;
-  }
-  #kt[clickable] { cursor: pointer; }
-  convey-body { display: block; font-size: 17px; color: var(--on-surface); }
-  convey-body p, convey-body blockquote { margin: 0 0 12px; }
-  convey-svo-scene {
-    display: block;
-    background: var(--surface-container);
-    border-radius: 20px;
-    font-size: clamp(1.4rem, 6vw, 2rem);
-    font-weight: 700;
-    cursor: pointer;
-  }
-  convey-segmented-control { display: block; width: 100%; }
-  convey-segmented-control::part(track), convey-segmented-control::part(indicator), convey-navigation-bar::part(pill) { border-radius: 999px; }
-  convey-segmented-control button { background: none; border: none; padding: 10px 4px; min-height: 44px; font-weight: 600; cursor: pointer; color: var(--on-surface); }
-  convey-segmented-control button[aria-checked="true"] { color: var(--on-primary); }
-
-  /* ── Weight ───────────────────────────────────────────────────────── */
-  .ladder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
-  .tile {
-    border-radius: 18px;
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    text-align: center;
-    padding: 4px;
-    min-width: 0;
-    overflow-wrap: break-word;
-    hyphens: none;
-    transition: min-height 420ms cubic-bezier(0.2, 0, 0, 1), background-color 420ms, color 420ms, font-size 420ms, opacity 420ms;
-  }
-  .tile[data-weight="heroic"] { min-height: 190px; font-size: clamp(1rem, 5vw, 1.5rem); background: var(--primary); color: var(--on-primary); }
-  .tile[data-weight="primary"] { min-height: 150px; font-size: clamp(0.85rem, 4.2vw, 1.25rem); background: var(--primary-container); color: var(--on-primary-container); }
-  .tile[data-weight="secondary"] { min-height: 118px; font-size: clamp(0.8rem, 3.8vw, 1.1rem); background: var(--secondary-container); color: var(--on-secondary-container); }
-  .tile[data-weight="tertiary"] { min-height: 92px; font-size: clamp(0.75rem, 3.4vw, 1rem); background: var(--surface-container-high); color: var(--on-surface-variant); }
-  .tile[data-weight="supporting"] { min-height: 72px; font-size: clamp(0.65rem, 3vw, 0.9rem); background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); opacity: 0.85; }
-  .claim { display: flex; justify-content: center; padding-top: 12px; grid-column: 2; }
-
-  html[data-motion="rest"] *, html[data-motion="rest"] *::before { transition: none !important; }
+  html[data-motion="rest"] *, html[data-motion="rest"] *::before, html[data-motion="rest"] *::after { transition: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
 <convey-system id="system">
-  <header id="hero">
-    <convey-origin key="hero">
-      <convey-affordance kind="press-hint" delay="1400">
-        <convey-offer id="hero-offer" weight="heroic" purpose="Enter convey-web" phase="invite"
-                      target-color="var(--primary)" target-content-color="var(--on-primary)"
-                      target-width="min(88vw, 520px)" target-height="190px">
-          <span slot="invite" class="hero-word">convey-web</span>
-          <span slot="progress" class="hero-word"><convey-yield state="indeterminate" label="Opening">convey-web</convey-yield></span>
-          <span slot="success" class="hero-word">convey-web</span>
-        </convey-offer>
-      </convey-affordance>
-    </convey-origin>
-  </header>
+  <main id="app">
+    <section id="composer" aria-label="Compose">
+      <form id="compose" novalidate>
+        <label class="sr" for="draft">Message</label>
+        <convey-enter id="draft-place" key="draft">
+          <textarea id="draft" rows="1" autocomplete="off" autofocus></textarea>
+        </convey-enter>
+        <div id="addressing" hidden>
+          <convey-gate-location id="recipient" identity="recipient">
+            <label for="to">To</label>
+            <input id="to" type="text" autocomplete="off" spellcheck="false" />
+          </convey-gate-location>
+          <convey-offer id="send" purpose="Send message" phase="invite">
+            <span slot="invite" class="send-label">Send</span>
+            <span slot="success" class="send-label">Sent</span>
+          </convey-offer>
+        </div>
+      </form>
+    </section>
 
-  <main id="app" hidden>
-    <div id="stage"></div>
+    <ol id="thread" aria-label="Thread"></ol>
   </main>
-
-  <convey-navigation-bar id="nav" aria-label="Sections" selected="inbox" height="64px" hidden>
-    <button value="inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14z"/></svg>Inbox</button>
-    <button value="words"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5l5.5 16h-3l-1.2-3.6H8.2L7 20H4zm-.4 10.4h5.8L12 6.2z"/></svg>Words</button>
-    <button value="weight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zm0 12.5L4.5 11.8 2 13l10 5 10-5-2.5-1.2zm0 4.5-7.5-3.7L2 17.5l10 5 10-5-2.5-1.2z"/></svg>Weight</button>
-  </convey-navigation-bar>
 </convey-system>
 
 <button id="pause" type="button" aria-label="Pause motion" aria-pressed="false">
@@ -231,90 +262,49 @@
   <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
 </button>
 
-<template id="t-inbox">
-  <section class="screen">
-    <convey-top-bar height="60px" color="var(--surface-container-high)" content-color="var(--on-surface)">
-      <convey-avatar slot="leading" name="You"></convey-avatar>
-      <span slot="title">Inbox</span>
-      <convey-badge slot="actions" id="unread" count="0" label="unread messages">
-        <svg class="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1z"/></svg>
-      </convey-badge>
-    </convey-top-bar>
-    <div class="filters">
-      <convey-chip clickable selected data-filter="all">All</convey-chip>
-      <convey-chip clickable data-filter="work">Work</convey-chip>
-      <convey-chip clickable data-filter="home">Home</convey-chip>
-      <span class="spacer"></span>
-      <convey-switch id="unread-only" aria-label="Unread only"></convey-switch>
-    </div>
-    <div id="list"></div>
-    <form class="compose" id="compose" novalidate>
-      <convey-gate-location identity="to">
-        <input id="to" type="text" autocomplete="off" aria-label="To" placeholder="To" />
-      </convey-gate-location>
-      <convey-affordance kind="press-hint" delay="2200">
-        <convey-offer id="send" weight="primary" purpose="Send message" phase="invite"
-                      target-color="var(--primary-container)" target-content-color="var(--on-primary-container)"
-                      target-height="48px">
-          <span slot="invite" class="send-label">Send</span>
-          <span slot="progress" class="send-label"><convey-yield state="indeterminate" label="Sending">Sending</convey-yield></span>
-          <span slot="success" class="send-label">Sent</span>
-        </convey-offer>
-      </convey-affordance>
-    </form>
-  </section>
-</template>
-
-<template id="t-words">
-  <section class="words">
-    <convey-yield id="kt-yield" state="idle" label="Loading the language data">
-      <convey-kinetic-text id="kt" text="KINETIC" stagger-ms="90"></convey-kinetic-text>
-    </convey-yield>
-
-    <convey-body id="body" load="manual">
-      <p>Words that move should move like what they mean. The cheetah sprints across the plain, chasing the fleeing gazelle.</p>
-      <p>The scientist calmly considered the data, weighing each possibility before she decided.</p>
-      <blockquote>Speed and grace are not opposites; they are the same motion, seen from two directions.</blockquote>
-    </convey-body>
-
-    <div>
-      <convey-svo-scene id="svo" scene-height="150" sentence="The cheetah chased the gazelle"></convey-svo-scene>
-      <convey-segmented-control id="svo-pick" selected="chased" aria-label="Verb" style="margin-top: 12px;">
-        <button value="chased">chased</button>
-        <button value="hit">hit</button>
-        <button value="walked">walked</button>
-        <button value="loved">loved</button>
-      </convey-segmented-control>
-    </div>
-  </section>
-</template>
-
-<template id="t-weight">
-  <section class="ladder" id="ladder">
-    <div class="tile" id="tile-a"></div>
-    <div class="tile" id="tile-b"></div>
-    <div class="tile" id="tile-c"></div>
-    <div class="claim"><convey-switch id="claim" aria-label="B claims Heroic"></convey-switch></div>
-  </section>
+<template id="t-message">
+  <li>
+    <convey-enter>
+      <convey-reversal residue-height="56px">
+        <article slot="content" class="msg">
+          <convey-weight weight="secondary">
+            <div class="msg-text"><convey-kinetic-sentence word-spacing="0.26em" stagger-ms="70"></convey-kinetic-sentence></div>
+          </convey-weight>
+          <div class="msg-foot">
+            <span class="msg-to"></span>
+            <convey-offer class="act pin" phase="invite"><span slot="invite" class="act-label">Pin</span></convey-offer>
+            <convey-offer class="act recall" purpose="Recall message" phase="invite"><span slot="invite" class="act-label">Recall</span></convey-offer>
+          </div>
+        </article>
+        <span slot="residue"><span class="sr">Restore message: </span><span class="residue-text"></span></span>
+      </convey-reversal>
+    </convey-enter>
+  </li>
 </template>
 
 <script type="module">
   import {
+    ConveyAct,
+    ConveyActGate,
     ConveyReversalState,
     ConveyWeightRegistry,
-    ConveyGate,
-    ConveyShape,
-    ConveyLife,
+    ConveyMotionPolicy,
+    provideWeightRegistry,
+    safeAnimate,
+    toCss,
+    grammarOf,
   } from './convey-web.js'
-  import * as kinetic from './kinetic.js'
-
-  const { ConveyMotionPolicy } = kinetic
+  import { loadConveyVerbData } from './kinetic.js'
 
   const $ = (sel, root = document) => root.querySelector(sel)
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const system = $('#system')
+  const draft = $('#draft')
+  const to = $('#to')
+  const addressing = $('#addressing')
+  const send = $('#send')
+  const thread = $('#thread')
 
-  // ── Motion: the page-level pause rides the same policy prefers-reduced-motion does ──
+  // ── Motion: the pause rides the same policy prefers-reduced-motion feeds ─────────────
   const html = document.documentElement
   const mirror = () => { html.dataset.motion = ConveyMotionPolicy.current }
   ConveyMotionPolicy.subscribe(mirror)
@@ -328,250 +318,191 @@
     else ConveyMotionPolicy.clear('page')
   })
 
-  // ── Navigation: a destination grows out of the control that led to it ──────────────
-  const stage = $('#stage')
-  const nav = $('#nav')
-  const destinations = { inbox: initInbox, words: initWords, weight: initWeight }
+  // ── Language: the verb lexicon is fetched once there is something to classify ────────
+  // A failed fetch is not remembered, so the next send asks again; until then messages
+  // render as plain, still text.
+  let lexicon = null
+  function wantLexicon() {
+    if (lexicon) return
+    lexicon = loadConveyVerbData().catch(() => { lexicon = null })
+  }
 
-  function rectOf(el) {
+  // ── Weight: the thread is its own outline. Send claims Heroic in the page's ──────────
+  // registry; a pinned message claims it here, and a second pin demotes the whole thread a
+  // rung (hero-of-the-hill). Not enforced: the ladder is the product, not an error.
+  const threadWeights = new ConveyWeightRegistry({ enforce: false })
+  provideWeightRegistry(thread, threadWeights)
+
+  // ── Send: absent until there is text; then present, gated on a recipient ────────────
+  const recipientKnown = new ConveyActGate('recipient-known', 'recipient', () => to.value.trim() !== '')
+  send.act = ConveyAct.send({
+    id: 'message.send',
+    subject: 'draft',
+    to: 'thread',
+    emphasis: 'heroic',
+    requires: [recipientKnown],
+  })
+
+  const sendBox = () => send.shadowRoot.querySelector('[part="box"]')
+  const reveal = (el) => {
+    const { durationMs, easing } = toCss(grammarOf(el).get('reveal'))
+    safeAnimate(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: durationMs, easing })
+  }
+
+  function fitDraft() {
+    draft.style.height = 'auto'
+    draft.style.height = `${draft.scrollHeight}px`
+  }
+
+  function syncComposer() {
+    const hasText = draft.value.trim() !== ''
+    if (send.getAttribute('phase') !== 'invite') send.setAttribute('phase', 'invite')
+    if (hasText === !addressing.hidden) return
+    addressing.hidden = !hasText
+    if (hasText) reveal(addressing)
+  }
+
+  draft.addEventListener('input', () => {
+    fitDraft()
+    syncComposer()
+    wantLexicon()
+  })
+  window.addEventListener('resize', fitDraft)
+
+  // Enter sends from either field (Shift+Enter is a new line in the message); the press goes
+  // through the offer, so an unaddressed message escorts exactly as a click does.
+  for (const field of [draft, to]) {
+    field.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
+      event.preventDefault()
+      if (draft.value.trim() !== '') sendBox().click()
+    })
+  }
+  $('#compose').addEventListener('submit', (event) => event.preventDefault())
+
+  const rectOf = (el) => {
     const r = el.getBoundingClientRect()
     return { x: r.x, y: r.y, width: r.width, height: r.height }
   }
 
-  function mount(name, from) {
-    system.originRegistry.register('dest', rectOf(from))
-    const enter = document.createElement('convey-enter')
-    enter.setAttribute('key', 'dest')
-    enter.append($(`#t-${name}`).content.cloneNode(true))
-    stage.replaceChildren(enter)
-    destinations[name](enter)
-  }
+  let serial = 0
+  const live = []
 
-  nav.addEventListener('convey-select', (event) => {
-    const value = event.detail.value
-    nav.setAttribute('selected', value)
-    const button = [...nav.children].find((b) => b.getAttribute('value') === value)
-    mount(value, button)
+  send.addEventListener('convey-invoke', () => {
+    const text = draft.value.replace(/\s+/g, ' ').trim()
+    const recipient = to.value.trim()
+    if (text === '') return
+    wantLexicon()
+
+    // A pending recall is superseded: its draft has just left again.
+    for (const entry of live) if (entry.state.pending) entry.state.commit()
+
+    // The line you typed is where the message comes from.
+    const message = { id: ++serial, text, to: recipient, pinned: false }
+    system.originRegistry.register(`message-${message.id}`, rectOf(draft))
+    addMessage(message)
+
+    draft.value = ''
+    fitDraft()
+    send.setAttribute('phase', 'success')
+    addressing.hidden = true
+    draft.focus({ preventScroll: true })
   })
 
-  // ── Hero: the Heroic offer is the intro ────────────────────────────────────────────
-  const hero = $('#hero')
-  const heroOffer = $('#hero-offer')
-  heroOffer.shape = ConveyShape.ExtraLarge
-  heroOffer.addEventListener('convey-invoke', async () => {
-    heroOffer.setAttribute('phase', 'progress')
-    await wait(900)
-    heroOffer.setAttribute('phase', 'success')
-    await wait(350)
+  function addMessage(message) {
+    const li = $('#t-message').content.firstElementChild.cloneNode(true)
+    const enter = $('convey-enter', li)
+    const reversal = $('convey-reversal', li)
+    const article = $('article', li)
+    const weight = $('convey-weight', li)
+    const sentence = $('convey-kinetic-sentence', li)
+    const pin = $('.pin', li)
+    const recall = $('.recall', li)
+    const subject = `message.${message.id}`
 
-    const from = heroOffer
-    system.originRegistry.register('dest', rectOf(from))
-    const before = hero.getBoundingClientRect().height
-    hero.classList.add('entered')
-    heroOffer.setAttribute('target-width', '184px')
-    heroOffer.setAttribute('target-height', '56px')
-    hero.animate?.([{ minHeight: `${before}px` }, { minHeight: '88px' }], { duration: 480, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+    enter.setAttribute('key', `message-${message.id}`)
+    sentence.setAttribute('text', message.text)
+    $('.msg-to', li).textContent = message.to
+    $('.residue-text', li).textContent = message.text
+    reversal.setAttribute('label', 'Message')
+    article.setAttribute('aria-label', `To ${message.to}`)
 
-    $('#app').hidden = false
-    nav.hidden = false
-    mount('inbox', from)
-  })
+    const state = new ConveyReversalState([message])
+    reversal.state = state
+    reversal.item = message
 
-  // ── Inbox: one living screen ───────────────────────────────────────────────────────
-  const messages = [
-    { from: 'Ada Lovelace', subject: 'Quarterly report attached', tag: 'work', unread: true },
-    { from: 'Grace Hopper', subject: 'Lunch tomorrow?', tag: 'home', unread: true },
-    { from: 'Alan Turing', subject: 'Server maintenance window', tag: 'work', unread: false },
-    { from: 'Katherine Johnson', subject: 'Trajectory numbers', tag: 'work', unread: true },
-  ]
-  let reversal = new ConveyReversalState(messages)
-  let filter = 'all'
-  let unreadOnly = false
-  let unbind = () => {}
-
-  function initInbox(root) {
-    const list = $('#list', root)
-    const badge = $('#unread', root)
-    const to = $('#to', root)
-    const send = $('#send', root)
-    let rendered = reversal.items
-
-    const trash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>'
-
-    function shown(m) {
-      return (filter === 'all' || m.tag === filter) && (!unreadOnly || m.unread)
+    // Pinning alters one property of one message; its emphasis is what the outline resolves.
+    const renderPin = () => {
+      weight.setAttribute('weight', message.pinned ? 'heroic' : 'secondary')
+      pin.setAttribute('purpose', message.pinned ? 'Unpin message' : 'Pin message')
+      $('.act-label', pin).textContent = message.pinned ? 'Unpin' : 'Pin'
     }
-
-    function renderList() {
-      rendered = reversal.items
-      list.replaceChildren(
-        ...reversal.items.filter((m) => shown(m) || m === reversal.pending).map((m) => {
-          const wrap = document.createElement('convey-reversal')
-          wrap.state = reversal
-          wrap.item = m
-          wrap.setAttribute('label', m.subject)
-          wrap.setAttribute('residue-height', '64px')
-
-          const row = document.createElement('convey-list-item')
-          row.slot = 'content'
-          row.setAttribute('clickable', '')
-          row.setAttribute('weight', m.unread ? 'primary' : 'secondary')
-          const avatar = document.createElement('convey-avatar')
-          avatar.slot = 'leading'
-          avatar.setAttribute('name', m.from)
-          const title = document.createElement('span')
-          title.slot = 'title'
-          title.textContent = m.subject
-          const sub = document.createElement('span')
-          sub.slot = 'subtitle'
-          sub.textContent = m.from
-          const del = document.createElement('button')
-          del.slot = 'trailing'
-          del.type = 'button'
-          del.className = 'ico'
-          del.setAttribute('aria-label', `Delete ${m.subject}`)
-          del.innerHTML = trash
-          del.addEventListener('click', (e) => {
-            e.stopPropagation()
-            reversal.destroy(m)
-          })
-          row.append(avatar, title, sub, del)
-          row.addEventListener('convey-click', () => {
-            m.unread = false
-            row.setAttribute('weight', 'secondary')
-            countUnread()
-            if (unreadOnly) renderList()
-          })
-          wrap.append(row)
-          return wrap
-        }),
-      )
-      countUnread()
-    }
-
-    function countUnread() {
-      badge.setAttribute('count', String(reversal.items.filter((m) => m.unread).length))
-    }
-
-    function follow() {
-      unbind()
-      unbind = reversal.onChange(() => {
-        if (reversal.items !== rendered) renderList()
-        else countUnread()
-      })
-    }
-    follow()
-
-    for (const chip of root.querySelectorAll('convey-chip')) {
-      chip.addEventListener('convey-click', () => {
-        filter = chip.dataset.filter
-        for (const c of root.querySelectorAll('convey-chip')) c.toggleAttribute('selected', c === chip)
-        renderList()
-      })
-    }
-    const unreadSwitch = $('#unread-only', root)
-    unreadSwitch.toggleAttribute('checked', unreadOnly)
-    unreadSwitch.addEventListener('convey-change', (event) => {
-      unreadOnly = event.detail.checked
-      unreadSwitch.toggleAttribute('checked', unreadOnly)
-      renderList()
+    pin.act = ConveyAct.alter({ id: `${subject}.pin`, subject, property: 'pinned', target: subject })
+    renderPin()
+    pin.addEventListener('convey-invoke', () => {
+      message.pinned = !message.pinned
+      renderPin()
     })
 
-    send.gate = new ConveyGate('to', () => to.value.trim() !== '')
-    send.addEventListener('convey-invoke', async () => {
-      const recipient = to.value.trim()
-      send.setAttribute('phase', 'progress')
-      await wait(1100)
-      send.setAttribute('phase', 'success')
-      reversal = new ConveyReversalState([{ from: recipient, subject: 'Message sent', tag: 'home', unread: false }, ...reversal.items])
-      follow()
-      to.value = ''
-      renderList()
-      await wait(1400)
-      send.setAttribute('phase', 'invite')
+    // Recall destroys the sent message, leaving its residue in place; the residue's restore is
+    // the inverse. The draft goes back to the line it came from.
+    recall.act = ConveyAct.destroy({
+      id: `${subject}.recall`,
+      subject,
+      target: 'thread',
+      inverse: ConveyAct.create({ id: `${subject}.resend`, subject, into: 'thread' }),
     })
-    $('#compose', root).addEventListener('submit', (event) => event.preventDefault())
-
-    renderList()
-  }
-
-  // ── Words: the data load is the Tell ───────────────────────────────────────────────
-  const SENTENCES = {
-    chased: 'The cheetah chased the gazelle',
-    hit: 'The car hit the wall',
-    walked: 'The traveler walked toward the village',
-    loved: 'The child loved the music',
-  }
-
-  function initWords(root) {
-    const kt = $('#kt', root)
-    const ktYield = $('#kt-yield', root)
-    const body = $('#body', root)
-    const svo = $('#svo', root)
-    const pick = $('#svo-pick', root)
-
-    pick.addEventListener('convey-select', (event) => {
-      pick.setAttribute('selected', event.detail.value)
-      svo.setAttribute('sentence', SENTENCES[event.detail.value])
-    })
-    svo.addEventListener('click', () => svo.replay())
-    kt.addEventListener('convey-click', () => {
-      if (kinetic.lexiconsLoaded()) kt.triggerBurst()
-      else load()
+    recall.addEventListener('convey-invoke', (event) => {
+      const { reversal: host } = event.detail
+      $('#composer').scrollIntoView({ block: 'start' })
+      system.originRegistry.register('draft', rectOf(article))
+      host.state.destroy(host.item)
+      restoreDraft(message)
     })
 
-    const arrive = () => {
-      ktYield.setAttribute('state', 'idle')
-      kt.idle = ConveyLife.Wobble({ period: 3200, skewDegrees: 3 })
-      kt.triggerBurst()
-      kt.setAttribute('clickable', '')
-    }
-
-    async function load() {
-      kt.removeAttribute('clickable')
-      ktYield.setAttribute('state', 'indeterminate')
-      try {
-        await body.retry()
-        if (!kinetic.lexiconsLoaded()) throw new Error('lexicons did not load')
-        arrive()
-      } catch {
-        ktYield.setAttribute('state', 'idle')
-        kt.setAttribute('clickable', '')
-        kt.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 260 })
+    let wasPending = false
+    state.onChange(() => {
+      if (state.items.length === 0) {
+        li.remove()
+        live.splice(live.indexOf(entry), 1)
+        return
       }
-    }
-
-    if (kinetic.lexiconsLoaded()) arrive()
-    else if (navigator.connection?.saveData) kt.setAttribute('clickable', '')
-    else load()
-  }
-
-  // ── Weight: the hero-of-the-hill ladder, live ──────────────────────────────────────
-  function initWeight(root) {
-    const registry = new ConveyWeightRegistry({ enforce: false })
-    const a = $('#tile-a', root)
-    const b = $('#tile-b', root)
-    const c = $('#tile-c', root)
-    registry.register(a, 'heroic')
-    registry.register(b, 'supporting')
-    registry.register(c, 'primary')
-
-    const paint = () => {
-      for (const tile of [a, b, c]) {
-        const weight = registry.resolvedWeight(tile)
-        tile.dataset.weight = weight
-        tile.textContent = weight
+      if (wasPending && state.pending === null) {
+        // Brought back: the draft it left in the composer went with it.
+        if (draft.value === message.text && to.value.trim() === message.to) {
+          draft.value = ''
+          fitDraft()
+          syncComposer()
+        }
       }
-    }
-    paint()
-
-    const claim = $('#claim', root)
-    claim.addEventListener('convey-change', (event) => {
-      claim.toggleAttribute('checked', event.detail.checked)
-      registry.register(b, event.detail.checked ? 'heroic' : 'supporting')
-      paint()
+      wasPending = state.pending !== null
     })
+
+    // Only the newest message keeps moving; the ones before it settle.
+    for (const older of live) older.sentence.setAttribute('motion', 'off')
+    const entry = { state, sentence }
+    live.push(entry)
+    thread.prepend(li)
   }
+
+  function restoreDraft(message) {
+    draft.value = message.text
+    to.value = message.to
+    // The line is re-entered, so it grows out of the message it came back from.
+    const place = $('#draft-place')
+    const fresh = document.createElement('convey-enter')
+    fresh.id = 'draft-place'
+    fresh.setAttribute('key', 'draft')
+    place.replaceWith(fresh)
+    fresh.append(draft)
+    fitDraft()
+    syncComposer()
+    draft.focus({ preventScroll: true })
+    draft.setSelectionRange(draft.value.length, draft.value.length)
+  }
+
+  fitDraft()
+  if (draft.value.trim() !== '') syncComposer()
 </script>
 </body>
 </html>
