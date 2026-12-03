@@ -6,28 +6,28 @@ The web-native counterpart to [`convey`](https://github.com/HereLiesAz/convey) (
 Multiplatform) — same vocabulary, same enforcement rules, framework-agnostic Web Components
 instead of Compose composables.
 
-**[Live demo →](https://hereliesaz.github.io/convey-web/)** — every component and mechanism in
-this package, running and interactive, built by [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
+**[Live demo →](https://hereliesaz.github.io/convey-web/)** — one small product built from this
+package (not a catalogue of it), built by [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
 from [`demo/index.html`](demo/index.html).
 
-```ts
+~~~ts
 import { ConveyGrammar, ConveyWeightRegistry } from '@hereliesaz/convey-web'
 
 const registry = new ConveyWeightRegistry()
 registry.register(sendButtonId, 'heroic')
 registry.register(cancelButtonId, 'heroic') // throws: a title is only a title when it is singular
-```
+~~~
 
-```html
+~~~html
 <convey-system>
   <convey-weight weight="heroic"><button>Send</button></convey-weight>
 </convey-system>
-```
+~~~
 
 ## Why this exists
 
 `convey` gives Compose apps the Manifesto's rules as compiler-adjacent constraints — motion
-that must carry a declared meaning, hierarchy that throws when violated, disabled controls and
+that must carry a declared meaning, hierarchy that reports a contested title, disabled controls and
 confirm dialogs replaced by mechanisms that respect the person on the other end of the screen.
 None of that reaches a web app. `convey-web` is the same argument, ported: not a component kit
 first, enforcement first.
@@ -42,18 +42,18 @@ first, enforcement first.
 
 ## Getting started
 
-```bash
+~~~bash
 npm install @hereliesaz/convey-web
 # or straight from git -- `prepare` builds dist/ on install
 npm install github:HereLiesAz/convey-web#<tag>
-```
+~~~
 
-```ts
+~~~ts
 import '@hereliesaz/convey-web/style.css'
 import { ConveyMotion, springToLinearEasing } from '@hereliesaz/convey-web'
 
 el.style.transitionTimingFunction = springToLinearEasing(ConveyMotion.Snappy)
-```
+~~~
 
 Motion respects the person's `prefers-reduced-motion` setting. `ConveyMotionPolicy` maps it to
 a `rest` level at which nothing animates and every change still lands; your own code can ask for
@@ -73,16 +73,15 @@ multiplex variable font (SIL OFL 1.1): one family exposing `wght`/`wdth`/`SERF`/
 axes instead of a family per weight or style. It ships with this package at
 `fonts/Azrienoch-VF.woff2`.
 
-```ts
+~~~ts
 import { ConveyType, fontVariationSettings, toFontFaceCss } from '@hereliesaz/convey-web'
 
 document.head.insertAdjacentHTML('beforeend', `<style>${toFontFaceCss('/fonts/Azrienoch-VF.woff2')}</style>`)
 document.body.style.fontFamily = ConveyType.FontFamily
 el.style.fontVariationSettings = fontVariationSettings({ Weight: 700, Serif: 100 })
-```
+~~~
 
-The [live demo](https://hereliesaz.github.io/convey-web/#tokens) renders entirely in Azrienoch
-and includes a live `wght`/`wdth`/`SERF`/`GRAD` specimen.
+The [live demo](https://hereliesaz.github.io/convey-web/) renders entirely in Azrienoch.
 
 ## Kinetic typography
 
@@ -93,15 +92,15 @@ typography and a from-scratch 2D force-physics simulation, the same subsystem as
 ~10MB noun) is never part of the default bundle. Both licences travel with it in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-```ts
+~~~ts
 import { loadConveyVerbData, loadConveyNounData } from '@hereliesaz/convey-web/kinetic'
 
 await Promise.all([loadConveyVerbData(), loadConveyNounData()])
-```
+~~~
 
-```html
+~~~html
 <convey-svo-scene sentence="The cheetah chased the gazelle"></convey-svo-scene>
-```
+~~~
 
 Try it live in the [demo](https://hereliesaz.github.io/convey-web/) — the Words tab loads the
 data as you arrive and runs a real `<convey-svo-scene>` over four verbs with different
