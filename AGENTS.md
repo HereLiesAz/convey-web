@@ -10,13 +10,17 @@ framework choice.
 
 ~~~
 npm install
-npm run build        # tsc --noEmit, then vite library build -> dist/
+npm run build        # tsc --noEmit (library, then test/types), then vite library build -> dist/
 npm test             # vitest (all three projects), then scripts/verify-package.mjs
-npm run typecheck    # tsc --noEmit only
+npm run typecheck    # tsc --noEmit only: tsconfig.json, then tsconfig.types.json (test/types)
 npm run test:unit    # the jsdom project only
 npm run test:browser # the real-Chromium project only
 npm run test:package # pack the tarball and check it, against the current dist/
 ~~~
+
+`test/types/*.ts` are type-level tests (`// @ts-expect-error` lines that must stay compile
+errors, such as a `ConveyAct.destroy` with no inverse); Vitest does not run them, `tsconfig.types.json`
+typechecks them as part of `typecheck` and `build`.
 
 `npm test` needs a Chromium that Playwright can launch; its `pretest` (`scripts/ensure-chromium.mjs`) installs one when none is present, because the central hand-off workflow runs only `npm ci`, `npm run build` and `npm test`.
 It runs three Vitest projects (`vitest.config.ts`): `unit` (jsdom, `test/`), `browser` (headless
@@ -122,6 +126,29 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   own to resolve that path for you, so `url` is yours to provide, pointed at wherever your own
   build serves the file from. See `THIRD_PARTY_NOTICES.md` for the font's license, which
   travels with it as `fonts/Azrienoch-OFL.txt`.
+- `act.ts` — `ConveyAct`, the "Act-first bridge": a port of `conveyance-core`'s Act model
+  (`Act.kt`, `Consequence.kt`, `Gate.kt`, `Place.kt`, `Grammar.kt`, `Weight.kt`, `Reversal.kt`,
+  `ActEmphasis.kt` in the Conveyance repository). No public constructor; the factories are core's,
+  by name and invariant: `reveal`, `enter` (a `ConveyPlace.from`; a root throws), `create`,
+  `destroy`, `destroyIrreversibly`, `alter`, `send`, each taking an options object. Six
+  consequence classes (`ConveyConsequence`, a `kind` union whose `target` is an element address
+  string), `ConveyActScope`, `emphasis` (the five `ConveyWeight` levels, default `supporting` as in
+  core), `requires` (`ConveyActGate`s) and `inverse`. `destroy`'s inverse is required and must be a
+  `create`/`alter`: both are compile errors (`ConveyAct` is covariant in its consequence kind and
+  nominal through a private field), proved by `test/types/act.types.ts`; at runtime a missing,
+  wrong-kind, look-alike or other-subject inverse throws `ConveyViolationError`, as do blank ids,
+  an unknown scope or emphasis, and a gate without an address. `ConveyActGate(id, livesAt,
+  condition)` is a `ConveyGate` whose `identity` is `livesAt`, so every escort path takes it
+  unchanged; a throwing condition is unmet. Derived, mirroring core: `verb`, `signature` (core's
+  nine-verb `Grammar` table, `reducedSignature`), `reversible`, `weight` (**canon's** weight, the
+  inertia `light`/`medium`/`heavy` from `Weight.of`, which this library had no name for; the
+  emphasis outline this library calls weight is `emphasis`), `blockingGate()`/`escortTarget()`,
+  `resolveActEmphasis`, `reversalWindowMillis(act)` (4/10/30/60 s by scope, 0 with no inverse).
+  `meaning` maps a verb onto this library's grammar vocabulary only where a meaning already says
+  it (`ConveyActMeanings`): `reveal`→`reveal`, `enter`/`return`→`navigate`; `create`, `destroy`,
+  `alter`, `send`, `refuse` and `yield` have none here and are `undefined`, not approximated (see
+  the grammar's parity gap below). Not ported: `perform`/`engage()`/`ActState`, `Route`,
+  `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`.
 - `grammar.ts` — `ConveyGrammar`: the meaning→spec vocabulary contract, `ConveyGrammar.Default`
   with eight meanings (`navigate`/`reveal`/`confirm`/`dismiss`/`morph`/`load`/`error`/`delight`),
   fail-fast `get()` on an undeclared meaning, `audit()`. **Parity gap:** `convey`'s
@@ -295,6 +322,19 @@ sources:
   public `shape` JS property (`ConveyShapeToken`, default `ConveyShape.Medium`) — mirroring
   `ConveyOffer`'s own `targetShape` parameter on the Kotlin side, which this element was missing
   entirely until `components/expressive-offer.ts` needed it as a real consumer.
+  An `act` JS property (a `ConveyAct`, upgrade-safe) builds the offer from the Act instead: the
+  act's `emphasis` is the declared weight (the `weight` attribute is ignored while it is set),
+  its `requires` gate the click and escort to the first unmet gate's `livesAt` (the `gate`
+  property is ignored while it is set), and `convey-invoke` carries a `ConveyOfferInvokeDetail`
+  (`act`, `verb`, `meaning`, enclosing `reversal`); without an act nothing changes, the event
+  still has no detail. A reversible destruction must be offered from inside a `<convey-reversal>`
+  (connecting it anywhere else, or setting such an act while connected, throws
+  `ConveyViolationError`); the offer fills in that reversal's missing `window-ms` from
+  `reversalWindowMillis(act)` and never overrides one the page set. The listener still calls
+  `detail.reversal.state.destroy(detail.reversal.item)`: the offer does not do the work. An
+  irreversible destruction is not required to sit in a reversal, and an offer wrapping a
+  reversal is not accepted, since its slots are phase content. `ConveyWeightBinding` gained a
+  `declared` option for this.
 - `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: `continuity.antecedent` for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
   translate transform), instead of appearing from nowhere. The mechanics are tested in headless
@@ -517,8 +557,9 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — `npm test` passes: 678 unit tests (the kinetic ones
-included) and 62 real-Chromium tests across the browser and reduced-motion projects, then the
+`components/expressive-offer.ts`), and the Act model (`act.ts`) with `<convey-offer act>` —
+`npm test` passes: 705 unit tests (the kinetic ones included) and 63 real-Chromium tests across
+the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
