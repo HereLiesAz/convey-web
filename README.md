@@ -161,16 +161,21 @@ component batch — `<convey-avatar>`, `<convey-badge>`, `<convey-card>`, `<conv
 `<convey-list-item>`, `<convey-navigation-bar>`, `<convey-segmented-control>`,
 `<convey-switch>`, `<convey-top-bar>`; all six framework-named "Replaces X" mechanisms —
 `<convey-escorted>`, `<convey-reversal>`, `<convey-yield>`, `<convey-migration>`,
-`<convey-offer>`, `<convey-enter>`; two mechanisms invented here, `<convey-fuse>` (an irreversible
-act settles at once while a fuse burns along its own edge; touch to revert, burn-out commits) and
+`<convey-offer>`, `<convey-enter>`; four mechanisms invented here: `<convey-fuse>` (an irreversible
+act settles at once while a fuse burns along its own edge; touch to revert, burn-out commits),
 `<convey-shoal>` (selection without checkboxes: selected rows lean into one mass, shared acts grow
-from its edge, a bulk destroy leaves one Ghost as thick as the count); Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
+from its edge, a bulk destroy leaves one Ghost as thick as the count),
+`<convey-summons>` (no command palette: typing lifts every matching act where it lives and recedes
+the rest, choosing escorts to the real control until practice says you are fluent, and an unknown
+word can resolve through WordNet) and `<convey-tether>` (no offline banner: a network act sent
+offline hangs short of its destination on a slack line, the lines tighten on reconnect, a refusal
+comes home with its reason, and pulling an item back cancels it); Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
 remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`,
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
 `scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
-that `<convey-offer act>` builds from. `npm test` runs 781 unit tests, 77 tests in headless Chromium
+that `<convey-offer act>` builds from. `npm test` runs 831 unit tests, 87 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

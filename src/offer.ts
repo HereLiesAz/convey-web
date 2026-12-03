@@ -6,7 +6,8 @@ import { grammarOf } from './system.js'
 import { nearestEscortRegistry, playRefuseShake } from './escort.js'
 import type { ConveyGate } from './escort.js'
 import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
-import { composedClosest, composedParent } from './context.js'
+import { composedClosest, composedParent, whenContextReady } from './context.js'
+import { nearestActRegistry, type ConveyActRegistry } from './act-registry.js'
 import { ConveyAct, reversalWindowMillis, type ConveyActVerb } from './act.js'
 
 /**
@@ -151,6 +152,8 @@ export class ConveyOfferElement extends ConveyElementBase {
   #styled = false
   #shape: ConveyShapeToken = ConveyShape.Medium
   #announcedPhase: ConveyOfferPhase | undefined
+  #actRegistry: ConveyActRegistry | undefined
+  #cancelPending: (() => void) | undefined
 
   constructor() {
     super()
@@ -195,11 +198,42 @@ export class ConveyOfferElement extends ConveyElementBase {
     this.#styled = true
     this.#applyPhaseVisibility()
     this.#bindReversal()
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#actRegistry = nearestActRegistry(this)
+      this.#syncActRegistration()
+    })
   }
 
   disconnectedCallback(): void {
     this.#weight.disconnect()
     this.#styled = false
+    this.#cancelPending?.()
+    this.#actRegistry?.unregister(this)
+    this.#actRegistry = undefined
+  }
+
+  /**
+   * Focuses the offer's own box (the control), so a caller, or an escort, can bring a person to
+   * it: the host itself is not focusable.
+   */
+  override focus(options?: FocusOptions): void {
+    this.#box.focus(options)
+  }
+
+  /**
+   * Presses the offer as a person would: the same path as a pointer click or Enter on the box,
+   * gate, escort and phase rules included (`HTMLElement.click()` on the host would not reach the
+   * box). The click is a real event on the box, so an enclosing `<convey-fuse>` or
+   * `<convey-escorted>` sees it in its capture phase.
+   */
+  override click(): void {
+    this.#box.click()
+  }
+
+  #syncActRegistration(): void {
+    if (this.#actRegistry === undefined) return
+    if (this.#act === null) this.#actRegistry.unregister(this)
+    else this.#actRegistry.register(this, this.#act)
   }
 
   attributeChangedCallback(name: string): void {
@@ -245,6 +279,7 @@ export class ConveyOfferElement extends ConveyElementBase {
     if (!this.isConnected) return
     this.#weight.sync()
     this.#bindReversal()
+    this.#syncActRegistration()
   }
 
   /**

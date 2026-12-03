@@ -1,0 +1,342 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../src/system.js'
+import '../src/offer.js'
+import '../src/summons.js'
+import {
+  ConveySummonsElement,
+  ConveySummonsJobs,
+  summonsMatch,
+  summonsTermsOf,
+  type ConveySummonEventDetail,
+  type ConveySummonsChangeDetail,
+} from '../src/summons.js'
+import { ConveyAct, ConveyActGate } from '../src/act.js'
+import { ConveyActRegistry } from '../src/act-registry.js'
+import { ConveyPracticeRegistry } from '../src/practice.js'
+import type { ConveySystemElement } from '../src/system.js'
+import type { ConveyOfferElement } from '../src/offer.js'
+
+const restore = ConveyAct.create({ id: 'account.restore', subject: 'account', into: 'settings' })
+const acts = {
+  deleteAccount: ConveyAct.destroyIrreversibly({ id: 'account.delete', subject: 'account', target: 'settings' }),
+  sendInvoice: ConveyAct.send({ id: 'invoice.send', subject: 'invoice', to: 'client' }),
+  archive: ConveyAct.alter({ id: 'thread.archive', subject: 'thread', property: 'archived', target: 'inbox' }),
+}
+
+function mount(): { system: ConveySystemElement; summons: ConveySummonsElement; offers: Record<string, ConveyOfferElement> } {
+  document.body.innerHTML = `
+    <convey-system>
+      <convey-summons label="Find an act"></convey-summons>
+      <section>
+        <convey-offer id="del" purpose="Delete account"><span slot="invite">Delete</span></convey-offer>
+        <convey-offer id="inv" purpose="Send invoice"><span slot="invite">Send</span></convey-offer>
+        <convey-offer id="arc" purpose="Archive thread"><span slot="invite">Archive</span></convey-offer>
+        <convey-offer id="plain" purpose="No act"><span slot="invite">Plain</span></convey-offer>
+      </section>
+    </convey-system>`
+  const offers = {
+    del: document.getElementById('del') as ConveyOfferElement,
+    inv: document.getElementById('inv') as ConveyOfferElement,
+    arc: document.getElementById('arc') as ConveyOfferElement,
+    plain: document.getElementById('plain') as ConveyOfferElement,
+  }
+  offers.inv.act = acts.sendInvoice
+  offers.arc.act = acts.archive
+  offers.del.act = acts.deleteAccount
+  return {
+    system: document.querySelector('convey-system') as ConveySystemElement,
+    summons: document.querySelector('convey-summons') as ConveySummonsElement,
+    offers,
+  }
+}
+
+function inputOf(summons: ConveySummonsElement): HTMLInputElement {
+  return summons.shadowRoot!.querySelector('input')!
+}
+
+function statusOf(summons: ConveySummonsElement): string {
+  return summons.shadowRoot!.querySelector('.status')!.textContent ?? ''
+}
+
+function type(summons: ConveySummonsElement, text: string): void {
+  const input = inputOf(summons)
+  input.value = text
+  input.dispatchEvent(new Event('input'))
+}
+
+function key(summons: ConveySummonsElement, k: string): KeyboardEvent {
+  const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
+  inputOf(summons).dispatchEvent(e)
+  return e
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  document.body.innerHTML = ''
+})
+
+describe('summonsTermsOf / summonsMatch', () => {
+  it('derives terms from the verb, the id, the consequence and the label', () => {
+    expect(summonsTermsOf(acts.sendInvoice, 'Send invoice Send')).toEqual(['send', 'invoice', 'client'])
+    expect(summonsTermsOf(acts.archive)).toEqual(['alter', 'thread', 'archive', 'archived', 'inbox'])
+    expect(summonsTermsOf(restore)).toEqual(['create', 'account', 'restore', 'settings'])
+  })
+
+  it('every query word must begin a term; an empty query matches nothing', () => {
+    const candidates = [{ terms: ['destroy', 'account', 'delete'] }, { terms: ['send', 'invoice'] }]
+    expect(summonsMatch('del', candidates).matches).toEqual([0])
+    expect(summonsMatch('  Delete ACC ', candidates).matches).toEqual([0])
+    expect(summonsMatch('send account', candidates).matches).toEqual([])
+    expect(summonsMatch('', candidates)).toEqual({ matches: [], unknown: [] })
+  })
+
+  it('reports words no candidate knows, and matches an alias as its whole term', () => {
+    const candidates = [{ terms: ['delete', 'account'] }, { terms: ['send'] }]
+    expect(summonsMatch('erase', candidates)).toEqual({ matches: [], unknown: ['erase'] })
+    const aliases = new Map([['erase', 'delete']])
+    expect(summonsMatch('erase', candidates, aliases)).toEqual({ matches: [0], unknown: [] })
+    // An alias is the term itself, not a prefix of it.
+    expect(summonsMatch('erase', [{ terms: ['deleted'] }], aliases).matches).toEqual([])
+  })
+})
+
+describe('<convey-summons>', () => {
+  it('finds the acts the surface offers, through the system act registry', () => {
+    const { system, summons, offers } = mount()
+    expect(system.actRegistry).toBeInstanceOf(ConveyActRegistry)
+    expect(system.actRegistry.entries().map((e) => e.element)).toEqual([offers.del, offers.inv, offers.arc])
+    offers.plain.act = ConveyAct.reveal({ id: 'plain.reveal', target: 'x' })
+    expect(system.actRegistry.size).toBe(4)
+    offers.plain.act = null
+    offers.arc.remove()
+    expect(system.actRegistry.entries().map((e) => e.element)).toEqual([offers.del, offers.inv])
+    expect(summons.results).toEqual([])
+  })
+
+  it('typing lifts the matches where they are and recedes the rest; clearing restores', () => {
+    const { summons, offers } = mount()
+    offers.inv.style.opacity = '0.9'
+    type(summons, 'del')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.del])
+    expect(offers.del.dataset.conveySummons).toBe('lifted')
+    expect(offers.del.style.transform).toBe('translateY(-4px) scale(1.04)')
+    expect(offers.inv.dataset.conveySummons).toBe('receded')
+    expect(offers.inv.style.opacity).toBe('0.35')
+    expect(offers.inv.style.transform).toBe('scale(0.97)')
+    // An offer with no act is not the summons's to touch.
+    expect(offers.plain.dataset.conveySummons).toBeUndefined()
+    // The active match is marked whatever the motion policy.
+    expect(offers.del.style.outline).toMatch(/^2px solid currentcolor$/i)
+
+    key(summons, 'Escape')
+    expect(summons.query).toBe('')
+    expect(offers.del.dataset.conveySummons).toBeUndefined()
+    expect(offers.del.style.transform).toBe('')
+    expect(offers.del.style.outline).toBe('')
+    expect(offers.inv.style.opacity).toBe('0.9')
+    expect(offers.inv.style.transform).toBe('')
+  })
+
+  it('matches by purpose, verb and consequence words', () => {
+    const { summons, offers } = mount()
+    type(summons, 'send')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.inv])
+    type(summons, 'thread')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.arc])
+    type(summons, 'a')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.del, offers.arc])
+  })
+
+  it('announces the count and names, the active match, and no match, in words', () => {
+    const { summons } = mount()
+    type(summons, 'a')
+    expect(statusOf(summons)).toBe('2 acts: Delete account, Archive thread')
+    key(summons, 'ArrowDown')
+    expect(statusOf(summons)).toBe('2 of 2: Archive thread')
+    key(summons, 'ArrowDown')
+    expect(statusOf(summons)).toBe('1 of 2: Delete account')
+    key(summons, 'ArrowUp')
+    expect(summons.active?.act.id).toBe('thread.archive')
+    type(summons, 'zzz')
+    expect(statusOf(summons)).toBe('No act matches “zzz”')
+  })
+
+  it('no match changes nothing on the page; the field resists once', () => {
+    const { summons, offers } = mount()
+    const field = summons.shadowRoot!.querySelector('.field') as HTMLElement
+    const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {} }))
+    ;(field as unknown as { animate: unknown }).animate = animate
+    type(summons, 'zz')
+    expect(offers.del.dataset.conveySummons).toBeUndefined()
+    expect(offers.inv.style.opacity).toBe('')
+    expect(animate).toHaveBeenCalledTimes(1)
+    type(summons, 'zzz')
+    expect(animate).toHaveBeenCalledTimes(1)
+    type(summons, 'del')
+    type(summons, 'dez')
+    expect(animate).toHaveBeenCalledTimes(2)
+  })
+
+  it('arrow keys move the active match, which carries the outline', () => {
+    const { summons, offers } = mount()
+    type(summons, 'a')
+    expect(summons.active?.element).toBe(offers.del)
+    expect(key(summons, 'ArrowDown').defaultPrevented).toBe(true)
+    expect(summons.active?.element).toBe(offers.arc)
+    expect(offers.arc.style.outline).toMatch(/^2px solid currentcolor$/i)
+    expect(offers.del.style.outline).toBe('')
+  })
+
+  it('choosing an unpractised act escorts: it focuses the control and does not invoke it', () => {
+    const { summons, offers } = mount()
+    const invoked = vi.fn()
+    offers.arc.addEventListener('convey-invoke', invoked)
+    const chosen: ConveySummonEventDetail[] = []
+    summons.addEventListener('convey-summon', (e) => chosen.push((e as CustomEvent<ConveySummonEventDetail>).detail))
+    type(summons, 'arch')
+    key(summons, 'Enter')
+    expect(invoked).not.toHaveBeenCalled()
+    expect(chosen).toEqual([{ act: acts.archive, element: offers.arc, mode: 'escort', query: 'arch' }])
+    expect(offers.arc.shadowRoot!.activeElement).toBe(offers.arc.shadowRoot!.querySelector('.box'))
+    expect(summons.query).toBe('')
+    expect(offers.arc.dataset.conveySummons).toBeUndefined()
+  })
+
+  it('counts real invocations; once fluent, choosing presses the real control', () => {
+    const { summons, offers } = mount()
+    summons.setAttribute('fluent-after', '2')
+    const invoked = vi.fn()
+    offers.arc.addEventListener('convey-invoke', invoked)
+    offers.arc.click()
+    expect(summons.practice.operationCount('thread.archive')).toBe(1)
+    expect(summons.isFluent(acts.archive)).toBe(false)
+    offers.arc.click()
+    expect(summons.isFluent(acts.archive)).toBe(true)
+
+    const modes: string[] = []
+    summons.addEventListener('convey-summon', (e) => modes.push((e as CustomEvent<ConveySummonEventDetail>).detail.mode))
+    type(summons, 'archive')
+    key(summons, 'Enter')
+    expect(modes).toEqual(['invoke'])
+    expect(invoked).toHaveBeenCalledTimes(3)
+    expect(summons.query).toBe('')
+  })
+
+  it('a fluent choice still goes through the gate: a blocked act refuses instead', () => {
+    const { summons, offers } = mount()
+    const blocked = ConveyAct.send({
+      id: 'invoice.send',
+      subject: 'invoice',
+      to: 'client',
+      requires: [new ConveyActGate('client.email', 'email', () => false)],
+    })
+    offers.inv.act = blocked
+    summons.practice.seed('invoice.send', 10)
+    const invoked = vi.fn()
+    offers.inv.addEventListener('convey-invoke', invoked)
+    type(summons, 'invoice')
+    key(summons, 'Enter')
+    expect(invoked).not.toHaveBeenCalled()
+  })
+
+  it('a cancelled convey-summon leaves the choice to the caller', () => {
+    const { summons, offers } = mount()
+    summons.addEventListener('convey-summon', (e) => e.preventDefault())
+    type(summons, 'arch')
+    summons.choose()
+    expect(summons.query).toBe('arch')
+    expect(offers.arc.dataset.conveySummons).toBe('lifted')
+  })
+
+  it('pressing a lifted control directly also restores the page', () => {
+    const { summons, offers } = mount()
+    type(summons, 'a')
+    offers.arc.click()
+    expect(summons.query).toBe('')
+    expect(offers.del.dataset.conveySummons).toBeUndefined()
+  })
+
+  it('resolves an unknown word through the injected resolver, asynchronously', async () => {
+    const { summons, offers } = mount()
+    const resolver = vi.fn(async (word: string, known: readonly string[]) => (word === 'erase' && known.includes('delete') ? 'delete' : null))
+    summons.resolver = resolver
+    const changes: ConveySummonsChangeDetail[] = []
+    summons.addEventListener('convey-summons-change', (e) => changes.push((e as CustomEvent<ConveySummonsChangeDetail>).detail))
+    type(summons, 'erase')
+    expect(summons.results).toEqual([])
+    // While a word is still being resolved, nothing is announced yet.
+    expect(statusOf(summons)).toBe('')
+    await vi.waitFor(() => expect(summons.results.map((m) => m.element)).toEqual([offers.del]))
+    expect(statusOf(summons)).toBe('“erase” as delete. 1 act: Delete account')
+    expect(changes.at(-1)?.resolved).toEqual({ erase: 'delete' })
+    expect(resolver).toHaveBeenCalledTimes(1)
+    // Resolved once: typing it again does not ask again.
+    type(summons, '')
+    type(summons, 'erase')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.del])
+    expect(resolver).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a resolver answer that is not one of the known terms, and a throwing resolver', async () => {
+    const { summons } = mount()
+    summons.resolver = () => 'obliterate'
+    type(summons, 'nuke')
+    expect(summons.results).toEqual([])
+    expect(statusOf(summons)).toBe('No act matches “nuke”')
+    summons.resolver = () => {
+      throw new Error('no data')
+    }
+    type(summons, 'wipe')
+    expect(statusOf(summons)).toBe('No act matches “wipe”')
+  })
+
+  it('labels the field, and takes a shared practice registry', () => {
+    const { summons } = mount()
+    expect(inputOf(summons).getAttribute('aria-label')).toBe('Find an act')
+    summons.removeAttribute('label')
+    expect(inputOf(summons).getAttribute('aria-label')).toBe('Find an act')
+    summons.setAttribute('label', 'Do')
+    expect(inputOf(summons).getAttribute('aria-label')).toBe('Do')
+    const shared = new ConveyPracticeRegistry()
+    summons.practice = shared
+    expect(summons.practice).toBe(shared)
+    expect(() => (summons.practice = {} as ConveyPracticeRegistry)).toThrow(TypeError)
+  })
+
+  it('an offer registered while a query stands joins the result', () => {
+    const { summons } = mount()
+    type(summons, 'restore')
+    expect(summons.results).toEqual([])
+    const late = document.createElement('convey-offer') as ConveyOfferElement
+    late.setAttribute('purpose', 'Restore account')
+    document.querySelector('section')!.append(late)
+    late.act = restore
+    expect(summons.results.map((m) => m.element)).toEqual([late])
+  })
+
+  it('a removed summons gives every offer back as it was', () => {
+    const { summons, offers } = mount()
+    type(summons, 'del')
+    summons.remove()
+    expect(offers.del.style.transform).toBe('')
+    expect(offers.inv.style.opacity).toBe('')
+  })
+
+  it('registers its five jobs into the surface employment registry', () => {
+    const { system, summons } = mount()
+    expect(ConveySummonsJobs).toEqual(['locate', 'identify', 'separate', 'navigate', 'report'])
+    expect(system.employmentRegistry.underEmployedCount).toBe(0)
+    summons.remove()
+    expect(system.employmentRegistry.underEmployedCount).toBe(0)
+  })
+
+  it('properties set before upgrade reach their accessors', () => {
+    const el = document.createElement('x-summons-before-upgrade') as unknown as ConveySummonsElement
+    const resolver = () => null
+    ;(el as unknown as { resolver: unknown }).resolver = resolver
+    document.body.append(el as unknown as Node)
+    customElements.define('x-summons-before-upgrade', class extends ConveySummonsElement {})
+    expect(Object.prototype.hasOwnProperty.call(el, 'resolver')).toBe(false)
+    expect(el.resolver).toBe(resolver)
+  })
+})

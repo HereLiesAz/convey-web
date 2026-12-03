@@ -20,6 +20,10 @@ import { ConveyViolationError, demoteConveyWeight, isConveyWeight, type ConveyWe
  * - `reversalWindowMillis(act)` — how long a destruction stays recoverable
  *   (`behavior.ghost-window`).
  *
+ * One fact is this port's own, not core's: `crossesNetwork`, whether the act is only complete once
+ * a remote party has it (default `true` for `send`, `false` otherwise; every factory takes it as
+ * an option). `<convey-tether>` reads it.
+ *
  * There is no public constructor. Acts are made through the factories, each taking what its
  * verb needs and nothing else: `reveal`, `enter`, `create`, `destroy`, `destroyIrreversibly`,
  * `alter`, `send` — the same names and the same invariants as core's:
@@ -309,6 +313,12 @@ interface ActOptions {
   readonly id: string
   readonly requires?: readonly ConveyActGate[]
   readonly emphasis?: ConveyActEmphasis
+  /**
+   * Whether completing the act crosses the network: its consequence is only true once a remote
+   * party has it. Default: `true` for `send`, `false` for every other verb. This port's own
+   * addition, not one of core's facts; `<convey-tether>` is what reads it.
+   */
+  readonly crossesNetwork?: boolean
 }
 
 export class ConveyAct<out K extends ConveyConsequenceKind = ConveyConsequenceKind> {
@@ -322,6 +332,13 @@ export class ConveyAct<out K extends ConveyConsequenceKind = ConveyConsequenceKi
   readonly inverse: ConveyAct | null
   /** Semantic expressive importance. Default `'supporting'`, as in core. */
   readonly emphasis: ConveyActEmphasis
+  /**
+   * True when completing the act needs the network (a remote party must receive it): declared
+   * with the factories' `crossesNetwork` option, defaulting to `true` for a `send` and `false`
+   * otherwise. Not one of core's facts: added in this port for `<convey-tether>`, which holds a
+   * network act that is accepted while offline.
+   */
+  readonly crossesNetwork: boolean
 
   private constructor(
     id: string,
@@ -350,6 +367,11 @@ export class ConveyAct<out K extends ConveyConsequenceKind = ConveyConsequenceKi
     this.requires = Object.freeze(requires)
     this.inverse = inverse
     this.emphasis = emphasis
+    const crosses = options.crossesNetwork
+    if (crosses !== undefined && typeof crosses !== 'boolean') {
+      throw new ConveyViolationError(`Act "${id}": crossesNetwork must be a boolean.`)
+    }
+    this.crossesNetwork = crosses ?? consequence.kind === 'send'
   }
 
   /** True when `value` is an act made by one of the factories. */

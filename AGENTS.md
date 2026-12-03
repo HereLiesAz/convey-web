@@ -178,7 +178,10 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   it (`ConveyActMeanings`): `reveal`→`reveal`, `enter`/`return`→`navigate`, `refuse`→`refuse`,
   `yield`→`yield`; `create`, `destroy`, `alter` and `send` have none here and are `undefined`,
   not approximated. Not ported: `perform`/`engage()`/`ActState`, `Route`,
-  `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`.
+  `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`. One fact
+  is this port's own, not core's: `crossesNetwork` (a factory option, default `true` for `send`
+  and `false` otherwise; a non-boolean throws), which says the act is only complete once a remote
+  party has it. `<convey-tether>` reads it.
 - `grammar.ts` — `ConveyGrammar`: the meaning→spec vocabulary contract, `ConveyGrammar.Default`
   with eleven meanings, the same as `convey`'s `ConveyGrammar.kt` (`navigate`/`reveal`/`confirm`/
   `dismiss`/`morph`/`load`/`error`/`delight`, plus `refuse` 260 ms emphasized, `yield` 1100 ms and
@@ -246,6 +249,10 @@ same enforcement rules, ported vocabulary rather than a fresh design:
 - `system.ts` — `ConveySystemElement` (`<convey-system>`): the root that activates enforcement —
   the web port of `ConveyProvider`/`ConveySystem`. A descendant looks up its nearest
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
+  Besides the weight, escort, origin and employment registries it provides a `ConveyActRegistry`
+  (`act-registry.ts`, `system.actRegistry`): every connected `<convey-offer>` with an `act`
+  registers itself and its act there, and entries come back in document order. `<convey-summons>`
+  is what reads it.
 
 `components/` holds the concrete visual components — every one of `convey`'s first batch, ported
 from the same Kotlin source (the vocabulary and most behaviour carry over, but it is not a
@@ -379,6 +386,10 @@ sources:
   `declared` option for this. `convey-invoke`'s detail also carries `fuse`, the enclosing
   `<convey-fuse>` or `null` (the listener calls `detail.fuse.start(detail.act)`), and an offer in a
   `<convey-shoal>`'s `acts` slot finds the shoal as its `reversal` (internal `reversalHostOf`).
+  An offer with an `act` registers into its system's `ConveyActRegistry`. `focus()` focuses the
+  offer's box and `click()` presses it through the same path as a pointer (gate, escort and
+  phase rules included); `HTMLElement`'s own versions did nothing useful on the host. The
+  escort's scroll is `escort.ts`'s internal `bringIntoView`, shared with `<convey-summons>`.
 - `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: `continuity.antecedent` for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
   translate transform), instead of appearing from nowhere. The mechanics are tested in headless
@@ -387,7 +398,7 @@ sources:
   a real display has not been judged. Both hosts are `display: contents`, so they measure and move
   their first element child.
 
-Two mechanisms invented here (no Kotlin counterpart yet; `convey` would need the same):
+Four mechanisms invented here (no Kotlin counterpart yet; `convey` would need the same):
 
 - `fuse.ts` — `<convey-fuse>`/`fuseLengthMillis`/`nearestFuse`/`ConveyFuseJobs`: replaces
   confirm-before-send dialogs and undo snackbars for an irreversible act whose commit can wait
@@ -441,9 +452,71 @@ Two mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   `test-browser/shoal.test.ts` (rows really move toward each other, acts on the mass edge, Ghost
   height and place per count, real focus), `test-browser/shoal.reduced.test.ts`.
 
-Neither is in the demo page. Both were looked at in headless Chromium screenshots (dsf 2): the
+- `summons.ts` — `<convey-summons>`/`summonsMatch`/`summonsTermsOf`/`ConveySummonsJobs`: replaces
+  the command palette, the help centre and "No results". A labelled `type="search"` field (`label`,
+  default "Find an act"; `placeholder`). The acts searched are derived, never listed again: the
+  nearest `<convey-system>`'s `ConveyActRegistry` (every `<convey-offer act>`). An act's terms are
+  its verb, the words of its id and consequence (subject, `to`, `into`, property, target) and the
+  offer's `purpose` and invite text; every query word must begin a term. Typing lifts each match
+  where it lives (`translateY(-4px) scale(1.04)` on `reveal`) and recedes the other registered
+  acts (`scale(0.97)`, opacity 0.35, on `dismiss`); clearing returns them on `morph`. Under `rest`
+  there is no transform: a match gets a 1px `currentColor` outline and the rest fade, at once. The
+  active match carries a 2px outline under every policy (focus stays in the field). ArrowDown/Up
+  move between matches in page order (scrolled into view), Enter chooses, Escape clears. A polite
+  live region gives the count and the first three names, the active match ("2 of 3: ..."), and "No
+  act matches “...”"; with no match nothing on the page changes and the field plays one Refuse
+  shake. Choosing (`choose(entry?)`) fires a cancelable `convey-summon` (`{ act, element, mode,
+  query }`), clears, then either escorts (`mode: 'escort'`: scroll, focus the offer's box, one
+  `tell` scale pulse on it) or, once `practice.operationCount(act.id) >= fluent-after` (default
+  3), presses the real control (`mode: 'invoke'`, `offer.click()`, so a gated act still refuses).
+  Practice is counted from every `convey-invoke` of a registered offer into `practice` (a
+  `ConveyPracticeRegistry`, its own by default); pressing a lifted control directly also clears
+  the summons. Unknown words (3+ letters) go to an optional `resolver(word, knownTerms)` (sync or
+  async; answers outside the known terms, throws and rejections count as none; cached until the
+  registry changes); while one is pending nothing is announced. `convey-summons-change` carries
+  `{ query, matches, resolved }`. Writes inline `transform`/`opacity`/`outline`/`outline-offset`
+  and `data-convey-summons` on the offers it touches and restores them (also on disconnect).
+  `matches` is `Element.matches`, so the results property is `results`. Jobs: locate, identify,
+  separate, navigate, report. Tests: `test/summons.test.ts`, `test-browser/summons.test.ts` (the
+  match really rises, the rest shrink and fade, escort scrolls/focuses/tells),
+  `test-browser/summons.reduced.test.ts`; the WordNet resolver in
+  `test/kinetic-summons-resolver.test.ts`. Not done: no global shortcut opens the field (the page
+  places it), the summons does not restore on blur, and only light-DOM `invite` text and `purpose`
+  are searched.
+- `tether.ts` — `<convey-tether>`/`tetherGeometry`/`PULL_BACK_PX`/`ConveyTetherJobs`: replaces
+  offline banners and retry toasts. Items are descendants with `data-id`, destinations
+  descendants with `data-destination` (an item goes to the one equal to its act's consequence
+  target, else the first). `send(id, act?)` accepts a network act (`act.crossesNetwork`, else
+  `ConveyViolationError`) online or not: online it flies at once on a taut line
+  (`convey-tether-send`, the caller's signal to do the real send); offline it hangs — the item
+  moves toward the destination by 15 % of the gap (at most 16 px) and stops short, on a slack SVG
+  line between their facing edges that bows by 30 % of its length (at most 48 px) on its lower
+  side, both on `reveal` (`convey-tether-hang`). Back online every hanging line tightens (a CSS `d`
+  animation on `morph`) and each flies from where it hangs, in order. The caller reports:
+  `land(id)` draws the line into the destination and settles the item (`confirm`);
+  `refuse(id, reason)` runs the line back into the item, returns it (`refuse`) with one Refuse
+  shake, and leaves the reason in words under it (`part="reason"`) until `send` again or
+  `clear(id)`. A hanging item is a control (`tabindex="0"`, `role="button"` unless the caller set
+  them, an `aria-label` saying pressing takes it back): click, Enter, Space, `cancel(id)`, or a
+  drag back away from the destination past `PULL_BACK_PX` (40) takes it back on `navigate` and
+  fires `convey-tether-cancel`; a shorter drag swings back. Connection: `network="auto"` (default:
+  `navigator.onLine` plus `online`/`offline` events), `"online"` or `"offline"`, reflected as
+  `connection`; `online` property. Live region: "Message waiting for a connection", "Back online,
+  sending 2", "Sending message", "Message sent", "Message not sent: <reason>", "Message taken back"
+  (`label` names the item; the verb words follow the act: send, create, alter as saving,
+  destroy). Under `rest` the hang and the slack are drawn where they are and every change lands at
+  once. An item the caller removes leaves its flight silently. Jobs: progress, warn, interrupt,
+  report, receive. Tests: `test/tether.test.ts`, `test-browser/tether.test.ts` (real geometry,
+  tightening, land, the reason's place, drag back), `test-browser/tether.reduced.test.ts`. Not
+  done: focus is not moved anywhere after a focused item is taken back (the caller decides where
+  the draft goes), a flight the network drops mid-way is the caller's to `refuse` or `send` again,
+  and the reason overlays whatever is under the item.
+
+None is in the demo page. All four were looked at in headless Chromium screenshots (dsf 2): the
 burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
-Ghosts of 3 and 6.
+Ghosts of 3 and 6; "delete" lifting two Delete offers among eight, "erase" finding the same two
+through WordNet, the escort's focus ring, the reduced-motion outlines; two messages hanging on slack
+lines, the lines tightening on reconnect, and a refusal's reason under its message.
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
@@ -560,7 +633,14 @@ data — same discipline `convey`'s own Kotlin data follows).
   (a verb class's idle-motion profile). Data loads asynchronously (`await
   loadConveyVerbData()`) — the Kotlin original's data is compiled into the binary and can
   afford a synchronous `by lazy`; this port's data is a separate fetched/bundled asset, so
-  every classification function throws until loading resolves.
+  every classification function throws until loading resolves. `verbSenses(word)` (also
+  `ConveyVerbLexicon.senses`) lists a verb's senses as `{ offset, gloss }`, most frequent first:
+  two verbs sharing an offset are synonyms.
+- `summons-resolver.ts` — `conveyVerbResolver`/`nearestKnownVerb`: `<convey-summons>`'s WordNet
+  resolver, here so the main bundle never loads the data. Nearest known term to an unknown word:
+  the same lemma, else a shared synset ("erase" → delete, "mail" → send, "modify" → alter), else
+  one named in the other's gloss; never the lexicographer domain alone (no guessing).
+  `conveyVerbResolver` loads the verb data on first use and answers `null` if that fails.
 - `lexicons.ts`/`lexicon-state.ts` — `loadConveyLexicons()` loads both blobs; a rejected load is
   never cached, so the next call retries, and an explicitly supplied blob replaces earlier data.
   `lexiconsLoaded()`/`subscribeLexicons()` let components re-render when data arrives.
@@ -663,9 +743,9 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the two
-invented mechanisms `<convey-fuse>` and `<convey-shoal>` —
-`npm test` passes: 781 unit tests (the kinetic ones included) and 77 real-Chromium tests across
+`components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
+invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
+`npm test` passes: 831 unit tests (the kinetic ones included) and 87 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

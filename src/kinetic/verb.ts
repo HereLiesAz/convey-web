@@ -317,9 +317,27 @@ export function isDescent(word: string, context = ''): boolean {
   return topographicalCategory(word, context) === 'Descent'
 }
 
+/** One WordNet sense of a verb: its synset offset (shared by synonyms) and its gloss. */
+export interface ConveyVerbSense {
+  readonly offset: string
+  readonly gloss: string
+}
+
+/**
+ * Every WordNet sense of `word` as a verb, most frequent first; empty when it is not a verb.
+ * Two verbs that share an `offset` are synonyms in that sense.
+ */
+export function verbSenses(word: string): ConveyVerbSense[] {
+  const data = requireData()
+  const lemma = lemmatize(word)
+  if (lemma === null) return []
+  return (data.lemmaOffsets.get(lemma) ?? []).map((offset) => ({ offset, gloss: data.synsets.get(offset)?.gloss ?? '' }))
+}
+
 export const ConveyVerbLexicon = {
   loadData: loadConveyVerbData,
   lemmatize,
+  senses: verbSenses,
   classify,
   topographicalCategory,
   isDescent,

@@ -341,3 +341,22 @@ describe('<convey-offer> built from an act', () => {
     expect(document.querySelector('convey-reversal')!.getAttribute('window-ms')).toBe('2500')
   })
 })
+
+describe('ConveyAct.crossesNetwork (this port\'s fact, read by <convey-tether>)', () => {
+  it('is true for a send and false for other verbs by default', () => {
+    expect(ConveyAct.send({ id: 's', subject: 'm', to: 'thread' }).crossesNetwork).toBe(true)
+    expect(ConveyAct.alter({ id: 'a', subject: 'm', property: 'pinned', target: 'm' }).crossesNetwork).toBe(false)
+    expect(ConveyAct.destroyIrreversibly({ id: 'd', subject: 'm', target: 'inbox' }).crossesNetwork).toBe(false)
+  })
+
+  it('is declared by any factory, either way', () => {
+    expect(ConveyAct.alter({ id: 'a', subject: 'm', property: 'pinned', target: 'm', crossesNetwork: true }).crossesNetwork).toBe(true)
+    expect(ConveyAct.send({ id: 's', subject: 'm', to: 'outbox', crossesNetwork: false }).crossesNetwork).toBe(false)
+  })
+
+  it('must be a boolean', () => {
+    expect(() =>
+      ConveyAct.send({ id: 's', subject: 'm', to: 'thread', crossesNetwork: 'yes' as unknown as boolean }),
+    ).toThrow(ConveyViolationError)
+  })
+})
