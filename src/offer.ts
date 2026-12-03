@@ -6,7 +6,7 @@ import { grammarOf } from './system.js'
 import { nearestEscortRegistry, playRefuseShake } from './escort.js'
 import type { ConveyGate } from './escort.js'
 import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
-import { composedClosest } from './context.js'
+import { composedClosest, composedParent } from './context.js'
 import { ConveyAct, reversalWindowMillis, type ConveyActVerb } from './act.js'
 
 /**
@@ -27,6 +27,11 @@ export interface ConveyOfferInvokeDetail {
   readonly meaning: string | undefined
   /** The `<convey-reversal>` this offer sits in, or `null`. Always set for a reversible destruction. */
   readonly reversal: Element | null
+  /**
+   * The `<convey-fuse>` this offer sits in, or `null`. The listener lights it with
+   * `detail.fuse.start(detail.act)`; the offer never does (the caller owns the work).
+   */
+  readonly fuse: Element | null
 }
 
 /**
@@ -74,7 +79,17 @@ export interface ConveyOfferInvokeDetail {
  *   the caller owns the work, as with `phase`. A destruction declared with
  *   `destroyIrreversibly` has nothing to restore and is not required to sit in a reversal.
  *   Only "inside" is checked: an offer's slots are its phase content, so a reversal inside an
- *   offer would vanish with the phase and is not a place for a residue.
+ *   offer would vanish with the phase and is not a place for a residue. An offer in a
+ *   `<convey-shoal>`'s `acts` slot is a shared act on the selection, and the shoal is its
+ *   reversal: `detail.reversal.state.destroy(detail.reversal.item)` collapses the selection into
+ *   one Ghost (`shoal.ts`).
+ * - **fuse**: an act the world cannot take back, but whose commit can wait (a send, a
+ *   `destroyIrreversibly`), can be offered from inside a `<convey-fuse>` wrapping the element that
+ *   shows its consequence. The fuse is `detail.fuse`, and the listener settles the consequence
+ *   and lights it with `detail.fuse.start(detail.act)`, then does the real work on the fuse's
+ *   `convey-commit`. The offer does not start the fuse, as it does not call `destroy` on a
+ *   reversal. A reversible destruction inside a fuse still needs its `<convey-reversal>`, and the
+ *   fuse refuses it.
  *
  * ```html
  * <convey-offer purpose="Send the invoice" weight="primary" phase="invite">
@@ -357,7 +372,8 @@ export class ConveyOfferElement extends ConveyElementBase {
         act,
         verb: act.verb,
         meaning: act.meaning,
-        reversal: composedClosest(this, 'convey-reversal'),
+        reversal: reversalHostOf(this),
+        fuse: composedClosest(this, 'convey-fuse'),
       }
       this.dispatchEvent(new CustomEvent('convey-invoke', { detail }))
       return
@@ -378,11 +394,12 @@ export class ConveyOfferElement extends ConveyElementBase {
   #bindReversal(): void {
     const act = this.#act
     if (act === null || act.consequence.kind !== 'destroy' || act.inverse === null) return
-    const reversal = composedClosest(this, 'convey-reversal')
+    const reversal = reversalHostOf(this)
     if (reversal === null) {
       throw new ConveyViolationError(
         `<convey-offer> offers "${act.id}", a reversible destruction, outside any <convey-reversal>. ` +
-          'Offer it from inside the <convey-reversal> of the item it destroys, so its residue can be ' +
+          'Offer it from inside the <convey-reversal> of the item it destroys (or from the acts slot of a ' +
+          '<convey-shoal>, for its selection), so its residue can be ' +
           'pulled back (behavior.ghost), or declare it with ConveyAct.destroyIrreversibly if nothing can bring it back.',
       )
     }
@@ -397,6 +414,21 @@ export class ConveyOfferElement extends ConveyElementBase {
     await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
+}
+
+/**
+ * Where a destruction this offer makes leaves its residue: the nearest enclosing
+ * `<convey-reversal>`, or the `<convey-shoal>` whose `acts` slot the offer sits in (a shared act
+ * on the selection, whose Ghost is the shoal's), whichever comes first going up.
+ */
+function reversalHostOf(el: Element): Element | null {
+  let node: Element | null = el
+  while (node !== null) {
+    if (node.localName === 'convey-reversal') return node
+    if (node.getAttribute('slot') === 'acts' && node.parentElement?.localName === 'convey-shoal') return node.parentElement
+    node = composedParent(node)
+  }
+  return null
 }
 
 if (typeof customElements !== 'undefined' && !customElements.get('convey-offer')) {
