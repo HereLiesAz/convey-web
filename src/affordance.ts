@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
 import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
-import { ConveyGrammar } from './grammar.js'
+import { ConveyGrammar, librarySpec } from './grammar.js'
+import { grammarOf } from './context.js'
 
 /**
  * Self-revealing interactivity — the web port of convey's `ConveyAffordance`.
@@ -71,6 +72,12 @@ export interface ConveyAffordanceHandle {
  * lesson is simply not taught this way), and `drag-hint`, the only looping hint, stops after
  * the cycle in flight once the level leaves `full`. A `meaning` the grammar lacks throws here,
  * at the call site, not later from inside a timer.
+ *
+ * Timing comes from `grammar`, never from the call site: `press-hint` from its `meaning`
+ * (default `confirm`), `drag-hint`'s cycle is one `tell`, and `swipe-hint`/`expand-hint` each
+ * take a fixed share of `tell` (500 ms at the default 1400 ms). A grammar that omits `tell` uses
+ * the default grammar's; a snap `tell` teaches nothing through these three hints.
+ * `<convey-affordance>` passes its nearest `<convey-system>`'s grammar.
  */
 export function applyConveyAffordance(
   el: HTMLElement,
@@ -125,9 +132,11 @@ export function applyConveyAffordance(
     case 'expand-hint': {
       const scaleTarget = affordance.scale ?? 1.06
       const delay = affordance.delay ?? 500
+      const duration = shortTellMs(grammar)
+      if (duration === 0) break
       later(delay, () => {
         running = safeAnimate(el, [{ transform: 'scale(1)' }, { transform: `scale(${scaleTarget})` }, { transform: 'scale(1)' }], {
-          duration: 500,
+          duration,
           easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
         })
       })
@@ -139,6 +148,8 @@ export function applyConveyAffordance(
       const horizontal = affordance.horizontal ?? true
       const delay = affordance.delay ?? 600
       const axis = horizontal ? 'X' : 'Y'
+      const duration = shortTellMs(grammar)
+      if (duration === 0) break
       later(delay, () => {
         running = safeAnimate(
           el,
@@ -147,7 +158,7 @@ export function applyConveyAffordance(
             { transform: `translate${axis}(${distance}px)` },
             { transform: `translate${axis}(0px)` },
           ],
-          { duration: 500, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
+          { duration, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
         )
       })
       break
@@ -155,6 +166,9 @@ export function applyConveyAffordance(
 
     case 'drag-hint': {
       const amplitude = affordance.amplitudePx ?? 4
+      const tell = toCss(librarySpec(grammar, 'tell'))
+      // A snap Tell (a reduced grammar) has no cycle to loop; looping zero-length cycles would spin.
+      if (tell.durationMs <= 0) break
       let touched = false
       const onInteract = () => {
         touched = true
@@ -174,7 +188,7 @@ export function applyConveyAffordance(
             { transform: `translateY(${-amplitude}px)` },
             { transform: 'translateY(0px)' },
           ],
-          { duration: 1400, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+          { duration: tell.durationMs, easing: tell.easing },
         )
         // Nothing playing (no WAAPI, or the policy rested) means nothing to wait on: stop.
         running?.addEventListener('finish', loop)
@@ -185,6 +199,19 @@ export function applyConveyAffordance(
   }
 
   return handle
+}
+
+/**
+ * The swipe and expand hints are quick nudges, shorter than a full Tell: each cycle is this share
+ * of the grammar's `tell` duration (500 ms of the default 1400 ms), so the grammar times them
+ * while their own curves (the expand overshoot, the swipe's settle) stay theirs.
+ */
+const SHORT_TELL_SHARE = 500 / 1400
+
+/** The swipe/expand cycle length from `grammar`'s `tell`, or 0 when `tell` is a snap. */
+function shortTellMs(grammar: ConveyGrammar): number {
+  const { durationMs } = toCss(librarySpec(grammar, 'tell'))
+  return durationMs <= 0 ? 0 : Math.max(1, Math.round(durationMs * SHORT_TELL_SHARE))
 }
 
 /**
@@ -233,7 +260,7 @@ export class ConveyAffordanceElement extends ConveyElementBase {
 
   #reapply(): void {
     this.#handle?.stop()
-    this.#handle = applyConveyAffordance((this.firstElementChild as HTMLElement | null) ?? this, this.#affordance())
+    this.#handle = applyConveyAffordance((this.firstElementChild as HTMLElement | null) ?? this, this.#affordance(), grammarOf(this))
   }
 
   #floatAttr(name: string): number | undefined {

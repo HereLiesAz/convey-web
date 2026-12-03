@@ -151,8 +151,8 @@ export const ConveyActSignatures: Readonly<Record<ConveyActVerb, ConveyActSignat
  * - `create`, `destroy`, `alter`, `send`: no meaning in the default grammar describes them
  *   (`'dismiss'` is an exit that earned itself, not a destruction leaving a residue; `'morph'` is
  *   one identity becoming another, which `alter`'s signature says does not happen).
- * - `refuse`, `yield`: `convey` (Kotlin) declares both meanings; this port's grammar does not
- *   yet, and `'load'` is a different meaning there, so they are left unmapped.
+ * - `refuse` → `'refuse'`, `yield` → `'yield'`: the default grammar declares both, as `convey`'s
+ *   (Kotlin) does (`'load'` is a different meaning and is not used for `yield`).
  */
 export const ConveyActMeanings: Readonly<Record<ConveyActVerb, string | undefined>> = Object.freeze({
   reveal: 'reveal',
@@ -162,8 +162,8 @@ export const ConveyActMeanings: Readonly<Record<ConveyActVerb, string | undefine
   destroy: undefined,
   alter: undefined,
   send: undefined,
-  refuse: undefined,
-  yield: undefined,
+  refuse: 'refuse',
+  yield: 'yield',
 })
 
 /** The verb a consequence speaks. Every consequence class has exactly one. */

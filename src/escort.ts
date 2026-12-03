@@ -1,7 +1,8 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperty } from './upgrade.js'
-import { lookupProvided, whenContextReady } from './context.js'
-import { ConveyMotionPolicy, safeAnimate } from './tokens/motion.js'
+import { grammarOf, lookupProvided, whenContextReady } from './context.js'
+import { librarySpec, type ConveyGrammar } from './grammar.js'
+import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
 
 /**
  * The framework's replacement for disabled controls, validation error summaries, and
@@ -206,19 +207,31 @@ export class ConveyEscortedElement extends ConveyElementBase {
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
-    const shake = safeAnimate(
-      this.#box,
-      [
-        { transform: 'translateX(0px)' },
-        { transform: 'translateX(-6px)' },
-        { transform: 'translateX(6px)' },
-        { transform: 'translateX(0px)' },
-      ],
-      { duration: 160, easing: 'ease-out' },
-    )
-    await shake?.finished.catch(() => undefined)
+    await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
+}
+
+/**
+ * @internal The Refuse signature's resistance at the point of contact: one short shake of `box`,
+ * timed by `grammar`'s `refuse` meaning (the default grammar's when `grammar` omits it), not by
+ * the call site (`grammar.no-local-timing`). Resolves when the shake ends or is cancelled, or at
+ * once when nothing plays (`rest` motion, no WAAPI); a snap `refuse` plays a zero-length shake.
+ */
+export async function playRefuseShake(box: Element, grammar: ConveyGrammar): Promise<void> {
+  const { durationMs, easing } = toCss(librarySpec(grammar, 'refuse'))
+  const shake = safeAnimate(
+    box,
+    [
+      { transform: 'translateX(0px)' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(6px)' },
+      { transform: 'translateX(0px)' },
+    ],
+    { duration: durationMs, easing },
+  )
+  // A cancelled shake (the element left the page) rejects `finished`; the escort still goes.
+  await shake?.finished.catch(() => undefined)
 }
 
 if (typeof customElements !== 'undefined') {

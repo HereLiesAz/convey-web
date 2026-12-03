@@ -50,6 +50,15 @@ export class ConveyGrammarBuilder {
     return this
   }
 
+  /**
+   * @internal Takes an entry an existing grammar already holds, without the checks `meaning`
+   * makes. `ConveyGrammar.extend` uses it, as Kotlin's `Builder.adopt` does.
+   */
+  adopt(entry: GrammarEntry): this {
+    this.entries.set(entry.meaning, entry)
+    return this
+  }
+
   build(): ConveyGrammar {
     return new ConveyGrammar(this.entries)
   }
@@ -89,6 +98,23 @@ export class ConveyGrammar {
     return entry
   }
 
+  /** Whether this grammar declares `meaning`. */
+  has(meaning: string): boolean {
+    return this.entries.has(meaning)
+  }
+
+  /**
+   * This grammar with the meanings `block` declares added — the port of Kotlin's
+   * `ConveyGrammar.extend`. The existing entries are adopted as they are; `block` throws (through
+   * `ConveyGrammarBuilder.meaning`) if it redeclares one of them.
+   */
+  extend(block: (builder: ConveyGrammarBuilder) => void): ConveyGrammar {
+    const builder = new ConveyGrammarBuilder()
+    for (const entry of this.entries.values()) builder.adopt(entry)
+    block(builder)
+    return builder.build()
+  }
+
   /** All declared meanings. Useful for tooling and audits. */
   get vocabulary(): ReadonlySet<string> {
     return new Set(this.entries.keys())
@@ -108,13 +134,19 @@ export class ConveyGrammar {
       lines.push(`║  ${entry.meaning.padEnd(16)} → ${entry.description}`)
     }
     lines.push('╚══════════════════════════════════')
-    if (this.entries.size > 8) {
+    if (this.entries.size > ConveyGrammar.MAX_RECOMMENDED_MEANINGS) {
       lines.push(
         `⚠ ${this.entries.size} motion meanings is a lot. Conveyance favors fewer, more deliberate ones.`,
       )
     }
     return lines.join('\n')
   }
+
+  /**
+   * Past this many meanings `audit()` warns. It was 8 when the Default had 8; the Default now
+   * carries 11 (the original 8 plus `refuse`, `yield`, `tell`), as Kotlin's does.
+   */
+  static readonly MAX_RECOMMENDED_MEANINGS = 11
 
   static builder(): ConveyGrammarBuilder {
     return new ConveyGrammarBuilder()
@@ -173,4 +205,35 @@ ConveyGrammar.Default = new ConveyGrammarBuilder()
     'Hero moment. Peak expressiveness. Use once per key user achievement.',
     { kind: 'spring', stiffness: 260, dampingRatio: 0.38 },
   )
+  .meaning(
+    'refuse',
+    'Not now, and here is where to fix it. A short shake in place, then the escort.',
+    { kind: 'tween', durationMillis: 260, easing: ConveyMotion.Easing.Emphasized },
+  )
+  .meaning(
+    'yield',
+    'Busy, in place, for as long as it takes. One rhythmic period of the engaged element.',
+    { kind: 'tween', durationMillis: 1100, easing: ConveyMotion.Easing.Standard },
+  )
+  .meaning(
+    'tell',
+    'You can do this. A single pulse that teaches a gesture, then decays with practice.',
+    { kind: 'tween', durationMillis: 1400, easing: ConveyMotion.Easing.Standard },
+  )
   .build()
+
+/**
+ * The meanings this library itself requests that were added after the first eight. A grammar
+ * built before they existed (a product's own `buildConveyGrammar` with the original eight)
+ * would otherwise start throwing from a Refuse shake, a Yield loop or a Tell. Kotlin's grammar
+ * fails fast there instead and offers `extend`; this port keeps existing pages working:
+ * `librarySpec` reads the meaning from `grammar` when it declares it and from
+ * `ConveyGrammar.Default` when it does not. Declare them (or start from
+ * `ConveyGrammar.Default.extend(...)`) to change them.
+ */
+export type ConveyLibraryMeaning = 'refuse' | 'yield' | 'tell'
+
+/** @internal `grammar`'s spec for `meaning`, or the default grammar's when `grammar` omits it. */
+export function librarySpec(grammar: ConveyGrammar, meaning: ConveyLibraryMeaning): AnimationSpec {
+  return grammar.has(meaning) ? grammar.get(meaning) : ConveyGrammar.Default.get(meaning)
+}

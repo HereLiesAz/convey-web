@@ -117,7 +117,9 @@ describe('derivations (core Grammar.kt, Weight.kt, Reversal.kt, ActEmphasis.kt)'
     expect(meaningOf('reveal')).toBe('reveal')
     expect(meaningOf('enter')).toBe('navigate')
     expect(meaningOf('return')).toBe('navigate')
-    const unmapped: ConveyActVerb[] = ['create', 'destroy', 'alter', 'send', 'refuse', 'yield']
+    expect(meaningOf('refuse')).toBe('refuse')
+    expect(meaningOf('yield')).toBe('yield')
+    const unmapped: ConveyActVerb[] = ['create', 'destroy', 'alter', 'send']
     for (const verb of unmapped) expect(meaningOf(verb), verb).toBeUndefined()
     for (const meaning of Object.values(ConveyActMeanings)) {
       if (meaning !== undefined) expect(ConveyGrammar.Default.vocabulary.has(meaning)).toBe(true)

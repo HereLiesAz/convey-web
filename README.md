@@ -33,7 +33,11 @@ None of that reaches a web app. `convey-web` is the same argument, ported: not a
 first, enforcement first.
 
 - **Motion means something, or it doesn't exist.** `ConveyGrammar` maps a `meaning` string to
-  an `AnimationSpec` — `get()` throws on an undeclared meaning, at the call site.
+  an `AnimationSpec` — `get()` throws on an undeclared meaning, at the call site. The default
+  grammar has the same eleven meanings as `convey`'s, `refuse`, `yield` and `tell` included, and
+  the library's own Refuse shake, Yield loop and Tell hints read them from the nearest
+  `<convey-system>`. To change a few, start from `ConveyGrammar.Default.extend(...)` or build your
+  own; a grammar that omits `refuse`, `yield` or `tell` falls back to the default's for those.
 - **Hierarchy is enforced, not suggested.** `ConveyWeightRegistry` throws if a second visible
   `heroic` registers, and the whole visible outline is demoted one rung down the ladder either
   way. The declared `weight` is never rewritten: every element that registers a weight reflects
@@ -77,7 +81,7 @@ offer.addEventListener('convey-invoke', (e) => {
 
 A destruction with nothing to bring it back is declared with `ConveyAct.destroyIrreversibly`.
 The reversal's window comes from the act's scope (10 s for an item) unless the page sets
-`window-ms`. Verbs whose meaning this library's grammar does not have yet (create, destroy,
+`window-ms`. Verbs whose meaning this library's grammar does not have (create, destroy,
 alter, send) carry no meaning rather than a borrowed one; see [AGENTS.md](AGENTS.md).
 
 ## Getting started
@@ -161,7 +165,7 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
 `scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
-that `<convey-offer act>` builds from. `npm test` runs 705 unit tests, 63 tests in headless Chromium
+that `<convey-offer act>` builds from. `npm test` runs 723 unit tests, 63 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

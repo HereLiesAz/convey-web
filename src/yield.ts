@@ -1,5 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { ConveyMotionPolicy, animateChange, safeAnimate } from './tokens/motion.js'
+import { grammarOf } from './context.js'
+import { librarySpec } from './grammar.js'
+import { ConveyMotion, ConveyMotionPolicy, animateChange, safeAnimate, toCss } from './tokens/motion.js'
 
 /**
  * The framework's replacement for spinners, progress bars, loading skeletons, and "please
@@ -31,7 +33,10 @@ import { ConveyMotionPolicy, animateChange, safeAnimate } from './tokens/motion.
  * Attributes:
  * - `state` — `idle` (default) / `determinate` / `indeterminate`.
  * - `progress` — `0`–`1`, used when `state="determinate"`. Coerced into range.
- * - `period` — loop period in ms when `state="indeterminate"` (default `1100`).
+ * - `period` — loop period in ms when `state="indeterminate"`. Absent, the period and its easing
+ *   are the nearest `<convey-system>` grammar's `yield` meaning (1100 ms in the default grammar;
+ *   a grammar that omits `yield` uses the default's, and a snap `yield` keeps the 1100 ms loop,
+ *   as Kotlin's `yieldPeriodMillis` does, since reduced motion stops the loop anyway).
  * - `fill-color` — the deformation's fill color, any CSS color. Defaults to a low-alpha
  *   overlay so it reads against any content color without callers needing to match their
  *   own palette.
@@ -111,10 +116,14 @@ export class ConveyYieldElement extends ConveyElementBase {
     return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0
   }
 
-  #period(): number {
+  /** The loop period and easing: the `period` attribute when valid, else the grammar's `yield`. */
+  #period(): { durationMs: number; easing: string } {
+    const spec = librarySpec(grammarOf(this), 'yield')
+    const fromGrammar =
+      spec.kind === 'snap' ? { durationMs: YIELD_SNAP_PERIOD_MS, easing: ConveyMotion.Easing.Standard } : toCss(spec)
     const raw = this.getAttribute('period')
     const n = raw === null ? NaN : Number.parseInt(raw, 10)
-    return Number.isFinite(n) && n > 0 ? n : 1100
+    return Number.isFinite(n) && n > 0 ? { durationMs: n, easing: fromGrammar.easing } : fromGrammar
   }
 
   #stopLoop(): void {
@@ -173,10 +182,11 @@ export class ConveyYieldElement extends ConveyElementBase {
     }
     this.#fill.style.opacity = ''
     this.#fill.style.width = '0px'
-    const halfPeriod = Math.max(1, Math.floor(this.#period() / 2))
+    const period = this.#period()
+    const halfPeriod = Math.max(1, Math.floor(period.durationMs / 2))
     const loop = safeAnimate(this.#fill, [{ width: '0%' }, { width: '100%' }], {
       duration: halfPeriod,
-      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+      easing: period.easing,
       iterations: Infinity,
       direction: 'alternate',
     })
@@ -190,6 +200,9 @@ export class ConveyYieldElement extends ConveyElementBase {
     })
   }
 }
+
+/** The loop period when the grammar's `yield` is a snap: Kotlin's `yieldPeriodMillis` fallback. */
+const YIELD_SNAP_PERIOD_MS = 1100
 
 if (typeof customElements !== 'undefined' && !customElements.get('convey-yield')) {
   customElements.define('convey-yield', ConveyYieldElement)

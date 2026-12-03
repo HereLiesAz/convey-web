@@ -145,15 +145,25 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   emphasis outline this library calls weight is `emphasis`), `blockingGate()`/`escortTarget()`,
   `resolveActEmphasis`, `reversalWindowMillis(act)` (4/10/30/60 s by scope, 0 with no inverse).
   `meaning` maps a verb onto this library's grammar vocabulary only where a meaning already says
-  it (`ConveyActMeanings`): `reveal`→`reveal`, `enter`/`return`→`navigate`; `create`, `destroy`,
-  `alter`, `send`, `refuse` and `yield` have none here and are `undefined`, not approximated (see
-  the grammar's parity gap below). Not ported: `perform`/`engage()`/`ActState`, `Route`,
+  it (`ConveyActMeanings`): `reveal`→`reveal`, `enter`/`return`→`navigate`, `refuse`→`refuse`,
+  `yield`→`yield`; `create`, `destroy`, `alter` and `send` have none here and are `undefined`,
+  not approximated. Not ported: `perform`/`engage()`/`ActState`, `Route`,
   `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`.
 - `grammar.ts` — `ConveyGrammar`: the meaning→spec vocabulary contract, `ConveyGrammar.Default`
-  with eight meanings (`navigate`/`reveal`/`confirm`/`dismiss`/`morph`/`load`/`error`/`delight`),
-  fail-fast `get()` on an undeclared meaning, `audit()`. **Parity gap:** `convey`'s
-  `ConveyGrammar.kt` declares eleven, adding `refuse`, `yield` and `tell`; this port does not have
-  them yet, so its Refuse shake and Yield timings are hard-coded rather than read from the grammar.
+  with eleven meanings, the same as `convey`'s `ConveyGrammar.kt` (`navigate`/`reveal`/`confirm`/
+  `dismiss`/`morph`/`load`/`error`/`delight`, plus `refuse` 260 ms emphasized, `yield` 1100 ms and
+  `tell` 1400 ms on the standard curve), fail-fast `get()` on an undeclared meaning, `has()`,
+  `extend()` (Kotlin's: adopts every existing entry, throws on a redeclared one) and `audit()`,
+  which warns past `MAX_RECOMMENDED_MEANINGS` (11). The Refuse shake (`<convey-escorted>`,
+  `<convey-offer>`, through `escort.ts`'s internal `playRefuseShake`), the `<convey-yield>` loop
+  and the Tell-timed affordance hints read the nearest `<convey-system>`'s grammar
+  (`grammar.no-local-timing`). One deliberate difference from Kotlin, whose grammar fails fast on
+  a missing meaning: a custom grammar that omits `refuse`, `yield` or `tell` (one written before
+  they existed) gets the default grammar's spec for that meaning (internal `librarySpec`), so
+  existing pages do not start throwing. Moving onto the grammar changed one default: the Refuse
+  shake is 260 ms on `cubic-bezier(0.2, 0, 0, 1)` (Kotlin's `refuse`), where it was a hand-timed
+  160 ms `ease-out`. Still hand-timed, as in Kotlin's `ConveyYield`: `<convey-yield>`'s 150 ms
+  compression and 200 ms fill transitions.
 - `weight.ts` — `ConveyWeight` (`'heroic' | 'primary' | 'secondary' | 'tertiary' |
   'supporting'`) and `ConveyWeightRegistry`. This is the canonical framework's **five-level
   Act-emphasis outline** (`CONVEYANCE-FRAMEWORK.md` §11 and Appendix B), not the older
@@ -297,8 +307,8 @@ The six framework-named "Replaces X" mechanisms, all ported from `convey`'s own 
 sources:
 
 - `escort.ts` — `ConveyGate`/`ConveyEscortRegistry`/`<convey-gate-location>`/`<convey-escorted>`:
-  a blocked control performs a Refuse shake, then scrolls/focuses to its gate's registered
-  location, instead of doing nothing or looking disabled.
+  a blocked control performs a Refuse shake (timed by the grammar's `refuse`), then
+  scrolls/focuses to its gate's registered location, instead of doing nothing or looking disabled.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
   dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
@@ -310,6 +320,8 @@ sources:
   deforms under load (a proportional or rhythmic fill overlay, plus compression) instead of a
   separate spinner/progress-bar object appearing beside it. The indeterminate loop is a plain
   WAAPI keyframe animation (`iterations: Infinity`, `direction: 'alternate'`) — no manual loop.
+  Its period and easing are the grammar's `yield` unless a `period` attribute is set (a snap
+  `yield` keeps the 1100 ms loop, as Kotlin's `yieldPeriodMillis` does).
 - `migration.ts` — `<convey-migration empty corner="bottom-end">`: an empty collection's creation
   control sits full-size and centered, then relocates to its permanent corner and shrinks on
   first use, instead of an empty-state illustration and paragraph. Ports `BiasAlignment`'s own
@@ -364,7 +376,11 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
 
 - `affordance.ts` — `ConveyAffordance`/`applyConveyAffordance`/`<convey-affordance>`:
   self-revealing interactivity — an element teaches its own interactivity once through movement
-  (press-hint, swipe-hint, drag-hint, expand-hint), then stops. `conveyPracticedAffordance`
+  (press-hint, swipe-hint, drag-hint, expand-hint), then stops. Timing comes from the grammar:
+  press-hint from its `meaning` (default `confirm`), a drag-hint cycle is one `tell`, swipe- and
+  expand-hints take 500/1400 of `tell` (500 ms by default) and keep their own curves; a snap
+  `tell` plays none of those three. `<convey-affordance>` uses its `<convey-system>`'s grammar
+  (it used the default before). `conveyPracticedAffordance`
   (Kotlin's practice-gated affordance) lives in `practice.ts` since it also needs
   `ConveyPracticeRegistry`: once `key` has recorded an operation, the Tell has already taught its
   lesson and is silently replaced with `ConveyAffordance.None`.
@@ -558,7 +574,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), and the Act model (`act.ts`) with `<convey-offer act>` —
-`npm test` passes: 705 unit tests (the kinetic ones included) and 63 real-Chromium tests across
+`npm test` passes: 723 unit tests (the kinetic ones included) and 63 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
