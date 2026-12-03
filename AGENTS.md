@@ -32,7 +32,11 @@ import `dist/convey-web.js` and `dist/kinetic.js` (importing on a server must no
 that a scratch TypeScript consumer compiles against the packed types with `skipLibCheck: false`.
 
 CI: `.github/workflows/ci.yml` runs `npm ci`, installs Chromium, then `npm run build` and
-`npm test`. `.github/workflows/build.yml` is a centrally managed hand-off stub: it runs
+`npm test`, and last calls `HereLiesAz/workflows`' `ci-report` action. That call is what declares
+it as this repository's own CI to the central workflow sync: under `HereLiesAz/workflows`'
+`docs/WORKFLOW_POLICY.md` any other workflow file the central registry does not know is refused,
+and one refused file fails the sync of the whole repository. Its `cancel-in-progress` stays
+`false`, since the central Worker cancels superseded runs. `.github/workflows/build.yml` is a centrally managed hand-off stub: it runs
 nothing itself and only points at a result that `HereLiesAz/workflows` reports as a commit
 status, so it is not evidence that this repository's tests ran. `pages.yml` builds and
 deploys the demo. `jules-review.yml`/`jules-triage.yml` are `workflow_call`-only (no caller in
