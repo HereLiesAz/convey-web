@@ -1,12 +1,11 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperties } from './upgrade.js'
-import { whenContextReady } from './context.js'
 import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import { nearestEscortRegistry } from './escort.js'
 import type { ConveyGate } from './escort.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from './weight.js'
+import { ConveyWeightBinding, type ConveyWeight } from './weight.js'
 
 /**
  * The states an offered act moves through — the web port of convey's `ConveyOfferPhase`.
@@ -53,7 +52,8 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  * Attributes: `purpose` (what the act does, in words: the box's accessible name and what the
  * phase announcements are about — mirrors `ConveyConstruct`'s `purpose`), `phase`, `weight`
  * (default `secondary`; a value that is not a level throws `ConveyViolationError`, like
- * `<convey-weight>`), `interruptible`, `target-color`/
+ * `<convey-weight>`; the level the offer presents, demoted while two visible Heroics contest the
+ * slot, is reflected as `resolved-weight`), `interruptible`, `target-color`/
  * `target-content-color` (CSS colors), `target-width`/`target-height` (CSS lengths, unset =
  * wrap content). Does not self-mutate `phase` — the caller owns it, since only the caller's
  * own work knows when it settles, same contract as the Kotlin original.
@@ -79,8 +79,13 @@ export class ConveyOfferElement extends ConveyElementBase {
   #box!: HTMLElement
   #status!: HTMLElement
   #gate: ConveyGate | null = null
-  #weightRegistry: ConveyWeightRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  readonly #weight = new ConveyWeightBinding(this, {
+    fallback: 'secondary',
+    onPresent: () => {
+      if (this.#styled) this.#applyStyle(true)
+    },
+  })
+  #styled = false
   #shape: ConveyShapeToken = ConveyShape.Medium
   #announcedPhase: ConveyOfferPhase | undefined
 
@@ -90,6 +95,7 @@ export class ConveyOfferElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
         .box { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
         .box[data-enabled="true"] { cursor: pointer; }
         .box[data-enabled="false"] { cursor: default; }
@@ -121,25 +127,21 @@ export class ConveyOfferElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['gate', 'shape'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#weightRegistry = nearestWeightRegistry(this)
-      this.#registerWeight()
-    })
+    this.#weight.connect()
     this.#applyStyle(false)
+    this.#styled = true
     this.#applyPhaseVisibility()
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#weightRegistry?.unregister(this)
-    this.#weightRegistry = undefined
+    this.#weight.disconnect()
+    this.#styled = false
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
     if (name === 'weight') {
-      this.#applyStyle(true)
-      if (this.#weightRegistry !== undefined) this.#registerWeight()
+      this.#weight.sync()
       return
     }
     if (name === 'purpose' || name === 'interruptible') {
@@ -188,8 +190,14 @@ export class ConveyOfferElement extends ConveyElementBase {
     return {}
   }
 
-  #registerWeight(): void {
-    syncWeightRegistration(this.#weightRegistry, this, this.getAttribute('weight'), 'secondary')
+  /**
+   * The level this offer presents: its resolved weight while registered (one rung lower while
+   * two visible Heroics contest the slot), else its declaration, defaulting to `secondary`. Also
+   * reflected as the `resolved-weight` attribute. A subclass that paints by weight reads this,
+   * never the declared `weight` attribute.
+   */
+  protected presentedWeight(): ConveyWeight {
+    return this.#weight.presented ?? 'secondary'
   }
 
   #phase(): ConveyOfferPhase {

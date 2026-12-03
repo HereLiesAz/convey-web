@@ -11,6 +11,10 @@ import { ConveyElementBase } from '../base.js'
  * instead of that library's `rank`/`ExpressiveRole` string vocabulary, plain HTML
  * attributes/properties instead of its `ComposableRequest` object.
  *
+ * The badges paint from their declared `weight` and do not register into a
+ * `ConveyWeightRegistry` (Kotlin's badges do not either), so a `heroic` badge never enters the
+ * hero-of-the-hill contest and is not demoted by one.
+ *
  * Rendering is asynchronous (the shape is resolved on demand), so an invalid `weight` is
  * reported as an unhandled promise rejection (`window` `unhandledrejection`), not as a thrown
  * error from the attribute write. A badge must render with a valid weight or say so.
@@ -35,6 +39,7 @@ export class ConveyExpressiveBadgeElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
         .box {
           box-sizing: border-box;
           display: flex;
@@ -125,6 +130,7 @@ export class ConveyExpressiveCompoundBadgeElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; position: relative; width: ${COMPOUND_SIZE_PX}px; height: ${COMPOUND_SIZE_PX}px; }
+        :host([hidden]) { display: none; }
         .accent {
           position: absolute;
           top: ${ACCENT_OFFSET_PX}px;
@@ -200,6 +206,7 @@ export class ConveyExpressiveTileElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
         .box {
           box-sizing: border-box;
           display: flex;

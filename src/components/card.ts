@@ -1,9 +1,8 @@
 import { ConveyElementBase } from '../base.js'
-import { whenContextReady } from '../context.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape, applyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from '../weight.js'
+import { ConveyWeightBinding } from '../weight.js'
 
 /**
  * A weight-aware container surface — the web port of convey's `ConveyCard`.
@@ -26,6 +25,8 @@ import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } f
  * - `weight` — this card's position in the visual hierarchy, same as `<convey-list-item>`
  *   (default `secondary`; removing it returns to the default, and a value that is not a level
  *   throws `ConveyViolationError`).
+ * - `resolved-weight` (reflected, read-only) — the level this card presents: its declaration, or
+ *   one rung lower while two visible Heroics contest the slot. Style from this, not `weight`.
  * - `elevation` — a CSS length for the shadow's blur radius. Use `ConveySize.Elevation`'s
  *   tokens, not an arbitrary value — see the doc above for what it actually communicates.
  * - `min-height` — defaults to `ConveySize.Component.CardMinHeight`.
@@ -40,8 +41,7 @@ export class ConveyCardElement extends ConveyElementBase {
   }
 
   #surface!: HTMLElement
-  #registry: ConveyWeightRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  readonly #weight = new ConveyWeightBinding(this, { fallback: 'secondary' })
 
   constructor() {
     super()
@@ -49,6 +49,7 @@ export class ConveyCardElement extends ConveyElementBase {
     shadow.innerHTML = `
       <style>
         :host { display: block; }
+        :host([hidden]) { display: none; }
         .surface {
           box-sizing: border-box;
           padding: ${ConveySize.Medium};
@@ -74,28 +75,18 @@ export class ConveyCardElement extends ConveyElementBase {
   connectedCallback(): void {
     this.#applyStyle()
     this.#syncClickable()
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#registry = nearestWeightRegistry(this)
-      this.#registerWeight()
-    })
+    this.#weight.connect()
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#registry?.unregister(this)
-    this.#registry = undefined
+    this.#weight.disconnect()
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'weight') {
-      if (this.#registry !== undefined) this.#registerWeight()
-    } else if (name === 'clickable') this.#syncClickable()
+    if (name === 'weight') this.#weight.sync()
+    else if (name === 'clickable') this.#syncClickable()
     else this.#applyStyle()
-  }
-
-  #registerWeight(): void {
-    syncWeightRegistration(this.#registry, this, this.getAttribute('weight'), 'secondary')
   }
 
   #applyStyle(): void {

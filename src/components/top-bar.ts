@@ -1,8 +1,7 @@
 import { ConveyElementBase } from '../base.js'
-import { whenContextReady } from '../context.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from '../weight.js'
+import { ConveyWeightBinding } from '../weight.js'
 
 /**
  * Structural chrome for a screen's top edge — the web port of convey's `ConveyTopBar`: a
@@ -24,7 +23,9 @@ import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } f
  *   screen's title is rarely its Hero. The title region registers itself into the nearest
  *   ancestor `ConveyWeightRegistry`, the same as `<convey-list-item>`/`<convey-card>`; removing
  *   the attribute returns to the default, and a value that is not a level throws
- *   `ConveyViolationError`.
+ *   `ConveyViolationError`. The level the title presents (its resolved weight: one rung lower
+ *   while two visible Heroics contest the slot) is reflected as `resolved-title-weight` on the
+ *   host; the declared `title-weight` is never rewritten.
  * - `height` / `color` / `content-color` — CSS length/color overrides.
  *
  * Slots: `leading`, `title`, `actions` (any number of trailing action elements).
@@ -36,8 +37,7 @@ export class ConveyTopBarElement extends ConveyElementBase {
 
   #bar!: HTMLElement
   #titleRegion!: HTMLElement
-  #registry: ConveyWeightRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #weight!: ConveyWeightBinding
 
   constructor() {
     super()
@@ -45,6 +45,7 @@ export class ConveyTopBarElement extends ConveyElementBase {
     shadow.innerHTML = `
       <style>
         :host { display: block; }
+        :host([hidden]) { display: none; }
         .bar {
           display: flex;
           align-items: center;
@@ -71,31 +72,27 @@ export class ConveyTopBarElement extends ConveyElementBase {
     `
     this.#bar = shadow.querySelector('.bar')!
     this.#titleRegion = shadow.querySelector('.title')!
+    this.#weight = new ConveyWeightBinding(this, {
+      id: this.#titleRegion,
+      attribute: 'title-weight',
+      reflect: 'resolved-title-weight',
+      fallback: 'primary',
+    })
   }
 
   connectedCallback(): void {
     this.#applyStyle()
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#registry = nearestWeightRegistry(this)
-      this.#registerTitle()
-    })
+    this.#weight.connect()
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#registry?.unregister(this.#titleRegion)
-    this.#registry = undefined
+    this.#weight.disconnect()
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'title-weight') {
-      if (this.#registry !== undefined) this.#registerTitle()
-    } else this.#applyStyle()
-  }
-
-  #registerTitle(): void {
-    syncWeightRegistration(this.#registry, this.#titleRegion, this.getAttribute('title-weight'), 'primary')
+    if (name === 'title-weight') this.#weight.sync()
+    else this.#applyStyle()
   }
 
   #applyStyle(): void {

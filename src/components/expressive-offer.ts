@@ -2,7 +2,6 @@ import { ConveyOfferElement, type ConveyOfferPhase } from '../offer.js'
 import { ConveyExpressiveShape } from '../tokens/expressive-shape.js'
 import { ConveyShape } from '../tokens/shape.js'
 import { containerFor, contentFor } from '../tokens/color.js'
-import { isConveyWeight } from '../weight.js'
 
 /**
  * `<convey-expressive-offer>` — the web port of convey's own `ConveyExpressiveOffer`, itself
@@ -29,7 +28,8 @@ import { isConveyWeight } from '../weight.js'
  *
  * Attributes (beyond `ConveyOfferElement`'s own `phase`/`weight`/...): `rest-shape`,
  * `busy-shape`, `resolved-shape`. `target-color`/`target-content-color` are not required —
- * unset, this element defaults to `weight`'s own container/content color (a shape with no
+ * unset, this element defaults to the container/content color of the level it presents
+ * (`resolved-weight`: its `weight`, demoted while the heroic slot is contested) (a shape with no
  * fill has nothing for the swap to visibly read against), same reasoning as the Kotlin side.
  */
 export class ConveyExpressiveOfferElement extends ConveyOfferElement {
@@ -51,8 +51,7 @@ export class ConveyExpressiveOfferElement extends ConveyOfferElement {
   }
 
   protected override defaultColors(): { color: string; contentColor: string } {
-    const raw = this.getAttribute('weight')
-    const weight = isConveyWeight(raw) ? raw : 'secondary'
+    const weight = this.presentedWeight()
     return { color: containerFor(weight), contentColor: contentFor(weight) }
   }
 
