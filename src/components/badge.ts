@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from '../tokens/motion.js'
+import { ConveyElementBase } from '../base.js'
+import { animateChange, safeAnimate, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { grammarOf } from '../system.js'
 
@@ -16,26 +17,34 @@ import { grammarOf } from '../system.js'
  * ```
  *
  * Attributes:
- * - `count` — omit for a bare dot. `0` or absent-and-empty hides the badge entirely.
- *   A positive count renders as text, capped at `max-count` (shown as `"${maxCount}+"`).
+ * - `count` — omit for a bare dot. `0` hides the badge entirely. A positive count renders as
+ *   text, capped at `max-count` (shown as `"${maxCount}+"`).
  * - `color` / `content-color` — CSS color values. Default to `ConveyColor.Error`/`OnError`.
  * - `max-count` — defaults to `99`.
+ * - `label` — what is being counted, for assistive technology (default `notifications`; a dot
+ *   reads as `New`).
+ *
+ * The drawn badge is hidden from assistive technology; a visually hidden polite live region
+ * says the same thing in words ("3 notifications") and speaks again when the count genuinely
+ * changes. The bounce plays only for a real change of a visible count, never for re-setting the
+ * same value, and is cancelled if the badge hides meanwhile.
  */
-export class ConveyBadgeElement extends HTMLElement {
+export class ConveyBadgeElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['count', 'color', 'content-color', 'max-count']
+    return ['count', 'color', 'content-color', 'max-count', 'label']
   }
 
-  #shadow: ShadowRoot
-  #badge: HTMLElement
-  #label: HTMLElement
-  #currentScale = 0
-  #initialized = false
+  #badge!: HTMLElement
+  #label!: HTMLElement
+  #status!: HTMLElement
+  #visible = false
+  #lastCount: number | null | undefined = undefined
+  #bounce: Animation | undefined
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { position: relative; display: inline-block; }
         ::slotted(*) { display: block; }
@@ -58,21 +67,28 @@ export class ConveyBadgeElement extends HTMLElement {
           box-sizing: border-box;
         }
         .badge.dot { min-width: 8px; min-height: 8px; padding: 0; }
+        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
       <slot></slot>
-      <div class="badge" part="badge"><span class="label"></span></div>
+      <div class="badge" part="badge" aria-hidden="true"><span class="label"></span></div>
+      <span class="status" role="status" aria-live="polite"></span>
     `
-    this.#badge = this.#shadow.querySelector('.badge')!
-    this.#label = this.#shadow.querySelector('.label')!
+    this.#badge = shadow.querySelector('.badge')!
+    this.#label = shadow.querySelector('.label')!
+    this.#status = shadow.querySelector('.status')!
   }
 
   connectedCallback(): void {
-    this.#render(true)
+    this.#render()
   }
 
-  attributeChangedCallback(name: string): void {
-    if (!this.isConnected) return
-    this.#render(name === 'color' || name === 'content-color' || name === 'max-count')
+  disconnectedCallback(): void {
+    this.#bounce?.cancel()
+    this.#bounce = undefined
+  }
+
+  attributeChangedCallback(): void {
+    if (this.isConnected) this.#render()
   }
 
   #count(): number | null {
@@ -88,73 +104,51 @@ export class ConveyBadgeElement extends HTMLElement {
     return Number.isFinite(n) ? n : 99
   }
 
-  #render(stylesOnly: boolean): void {
-    const color = this.getAttribute('color') ?? ConveyColor.Error
-    const contentColor = this.getAttribute('content-color') ?? ConveyColor.OnError
-    this.#badge.style.backgroundColor = color
-    this.#label.style.color = contentColor
+  #render(): void {
+    this.#badge.style.backgroundColor = this.getAttribute('color') ?? ConveyColor.Error
+    this.#label.style.color = this.getAttribute('content-color') ?? ConveyColor.OnError
 
     const count = this.#count()
     const visible = count === null || count > 0
     this.#badge.classList.toggle('dot', count === null)
 
-    if (count !== null) {
-      const maxCount = this.#maxCount()
-      this.#label.textContent = count > maxCount ? `${maxCount}+` : String(count)
-    } else {
-      this.#label.textContent = ''
+    const shown = count === null ? '' : count > this.#maxCount() ? `${this.#maxCount()}+` : String(count)
+    this.#label.textContent = shown
+    const noun = this.getAttribute('label')
+    const spoken = !visible ? '' : count === null ? (noun ?? 'New') : `${shown} ${noun ?? 'notifications'}`
+    if (this.#status.textContent !== spoken) this.#status.textContent = spoken
+
+    const first = this.#lastCount === undefined
+    const countChanged = !first && count !== this.#lastCount
+    this.#lastCount = count
+
+    if (visible !== this.#visible) {
+      this.#bounce?.cancel()
+      this.#bounce = undefined
+      this.#visible = visible
+      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+      animateChange(
+        this.#badge,
+        ['transform'],
+        () => {
+          this.#badge.style.transform = `translate(50%, -50%) scale(${visible ? 1 : 0})`
+        },
+        { duration: durationMs, easing },
+      )
+    } else if (visible && countChanged && count !== null) {
+      // A genuine count change while already visible: one confirm bounce, out and back.
+      const { durationMs, easing } = toCss(grammarOf(this).get('confirm'))
+      this.#bounce?.cancel()
+      this.#bounce = safeAnimate(
+        this.#badge,
+        [
+          { transform: 'translate(50%, -50%) scale(1)' },
+          { transform: 'translate(50%, -50%) scale(1.25)' },
+          { transform: 'translate(50%, -50%) scale(1)' },
+        ],
+        { duration: Math.max(1, durationMs) * 2, easing },
+      )
     }
-
-    if (stylesOnly && this.#initialized) return
-
-    const wasVisible = this.#currentScale > 0.01
-    this.#initialized = true
-
-    if (visible !== wasVisible) {
-      this.#animateTo(visible ? 1 : 0, 'morph')
-    } else if (visible && count !== null) {
-      // A genuine count change while already visible: brief confirm bounce.
-      void this.#bounce()
-    } else if (visible) {
-      this.#setScale(1)
-    } else {
-      this.#setScale(0)
-    }
-  }
-
-  #setScale(scale: number): void {
-    this.#currentScale = scale
-    this.#badge.style.transform = `translate(50%, -50%) scale(${scale})`
-  }
-
-  #animateTo(target: number, meaning: string): void {
-    const grammar = grammarOf(this)
-    const { durationMs, easing } = toCss(grammar.get(meaning))
-    const from = this.#currentScale
-    this.#currentScale = target
-    safeAnimate(
-      this.#badge,
-      [{ transform: `translate(50%, -50%) scale(${from})` }, { transform: `translate(50%, -50%) scale(${target})` }],
-      { duration: durationMs, easing, fill: 'forwards' },
-    )
-  }
-
-  async #bounce(): Promise<void> {
-    const grammar = grammarOf(this)
-    const { durationMs, easing } = toCss(grammar.get('confirm'))
-    const up = safeAnimate(
-      this.#badge,
-      [{ transform: 'translate(50%, -50%) scale(1)' }, { transform: 'translate(50%, -50%) scale(1.25)' }],
-      { duration: durationMs, easing, fill: 'forwards' },
-    )
-    await up?.finished
-    const down = safeAnimate(
-      this.#badge,
-      [{ transform: 'translate(50%, -50%) scale(1.25)' }, { transform: 'translate(50%, -50%) scale(1)' }],
-      { duration: durationMs, easing, fill: 'forwards' },
-    )
-    await down?.finished
-    this.#currentScale = 1
   }
 }
 

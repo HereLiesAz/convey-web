@@ -32,8 +32,10 @@ describe('convey-migration', () => {
     const controlBox = el.shadowRoot!.querySelector('.control-box') as HTMLElement
 
     expect(contentWrap.style.display).toBe('')
-    expect(controlBox.style.left).toBe('calc(100% - 16px)')
-    expect(controlBox.style.top).toBe('calc(100% - 16px)')
+    // The box's own edge sits `padding` from the corner: its centre is padding + half its size in
+    // (16px + 56px / 2 = 44px). The old maths put the centre at 100% - padding, overflowing the host.
+    expect(controlBox.style.left).toBe('calc(100% - 44px)')
+    expect(controlBox.style.top).toBe('calc(100% - 44px)')
     expect(controlBox.style.width).toBe('56px')
   })
 
@@ -46,8 +48,8 @@ describe('convey-migration', () => {
     `
     const el = document.querySelector('convey-migration') as ConveyMigrationElement
     const controlBox = el.shadowRoot!.querySelector('.control-box') as HTMLElement
-    expect(controlBox.style.left).toBe('calc(0% + 16px)')
-    expect(controlBox.style.top).toBe('calc(0% + 16px)')
+    expect(controlBox.style.left).toBe('calc(0% + 44px)')
+    expect(controlBox.style.top).toBe('calc(0% + 44px)')
   })
 
   it('honors custom full-size/compact-size/content-padding', () => {
@@ -64,7 +66,7 @@ describe('convey-migration', () => {
     el.removeAttribute('empty')
     el.setAttribute('compact-size', '64px')
     expect(controlBox.style.width).toBe('64px')
-    expect(controlBox.style.left).toBe('calc(100% - 24px)')
+    expect(controlBox.style.left).toBe('calc(100% - 56px)')
   })
 
   it('center corner has no padding offset', () => {

@@ -1,4 +1,6 @@
 import { ConveyLife, type ConveyLifeProfile } from '../life.js'
+import { announceLexiconLoaded } from './lexicon-state.js'
+import { lookupForm, wordsOf } from './text.js'
 
 /**
  * Deterministic verb classification over real Princeton WordNet 3.0 + VerbNet 3.3 data
@@ -119,16 +121,14 @@ const STOPWORDS = new Set([
   'then', 'so', 'not', 'no', 'do', 'does', 'did', 'has', 'have', 'had',
 ])
 
-const WORD_PATTERN = /[A-Za-z]+(?:'[A-Za-z]+)*/g
-
 function tokenize(text: string, exclude: ReadonlySet<string>): string[] {
-  const matches = text.toLowerCase().match(WORD_PATTERN) ?? []
-  return matches.filter((w) => w.length > 2 && !STOPWORDS.has(w) && !exclude.has(w))
+  return wordsOf(text).filter((w) => w.length > 2 && !STOPWORDS.has(w) && !exclude.has(w))
 }
 
-// Detachment rules mirroring WordNet's own verb morphology (morph.c), applied in this exact order.
+// WordNet's verb detachment rules (morph.c `verbsuffix`), tried in WordNet's order: the first
+// candidate that is a lemma wins.
 const DETACHMENT_RULES: ReadonlyArray<readonly [string, string]> = [
-  ['ies', 'y'], ['es', 'e'], ['es', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''], ['s', ''],
+  ['s', ''], ['ies', 'y'], ['es', 'e'], ['es', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''],
 ]
 
 let dataPromise: Promise<ParsedData> | undefined
@@ -179,7 +179,11 @@ function parse(blob: string): ParsedData {
 /**
  * Loads and parses the verb data blob. Call this once (e.g. at app startup) before using
  * `classify`/`lemmatize`/`topographicalCategory` -- they throw if called before the data has
- * loaded. Idempotent: subsequent calls return the same in-flight/resolved promise.
+ * loaded. Idempotent while it succeeds: later calls share the in-flight or finished load.
+ *
+ * A failed load is not remembered, so calling again fetches again. Passing `blob` installs
+ * that text instead of the bundled data and replaces whatever was loaded before (used for
+ * tests and for hosting the data yourself).
  *
  * Not eagerly loaded at module-evaluation time, unlike the Kotlin original's lazy-but-
  * synchronous `by lazy` (which can afford to block since the data is compiled into the
@@ -187,13 +191,29 @@ function parse(blob: string): ParsedData {
  * is asynchronous by construction.
  */
 export function loadConveyVerbData(blob?: string): Promise<void> {
+  if (blob !== undefined) {
+    try {
+      const parsed = parse(blob)
+      resolvedData = parsed
+      dataPromise = Promise.resolve(parsed)
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    announceLexiconLoaded('verb')
+    return Promise.resolve()
+  }
   if (dataPromise === undefined) {
-    dataPromise = (async () => {
-      const text = blob ?? (await import('./data/verb-data.txt?raw')).default
+    const attempt = (async () => {
+      const text = (await import('./data/verb-data.txt?raw')).default
       const parsed = parse(text)
       resolvedData = parsed
+      announceLexiconLoaded('verb')
       return parsed
     })()
+    dataPromise = attempt
+    attempt.catch(() => {
+      if (dataPromise === attempt) dataPromise = undefined
+    })
   }
   return dataPromise.then(() => undefined)
 }
@@ -207,7 +227,7 @@ function requireData(): ParsedData {
 
 export function lemmatize(word: string): string | null {
   const data = requireData()
-  const lower = word.toLowerCase()
+  const lower = lookupForm(word).toLowerCase()
   if (data.lemmaOffsets.has(lower)) return lower
 
   const exception = data.exceptions.get(lower)

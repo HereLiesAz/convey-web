@@ -1,7 +1,9 @@
+import { ConveyElementBase } from './base.js'
 import { ConveyGrammar } from './grammar.js'
 import { ConveyWeightRegistry, provideWeightRegistry } from './weight.js'
 import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
 import { ConveyOriginRegistry, provideOriginRegistry } from './enter.js'
+import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employment.js'
 
 /**
  * The convey-web system root — the web port of convey's `ConveyProvider`/`ConveySystem`.
@@ -10,8 +12,18 @@ import { ConveyOriginRegistry, provideOriginRegistry } from './enter.js'
  * descendant `<convey-weight>` element (or a framework adapter reading `.weightRegistry`)
  * registers into, a `ConveyEscortRegistry` any descendant `<convey-gate-location>`/
  * `<convey-escorted>` pair uses, a `ConveyOriginRegistry` any descendant `<convey-origin>`/
- * `<convey-enter>` pair uses, and a `ConveyGrammar` descendant components resolve motion
- * meanings against.
+ * `<convey-enter>` pair uses, a `ConveyEmploymentRegistry` every descendant
+ * `<convey-employment>` shares (so the ambient budget — a rule canon has since retired as
+ * `employment.ambient-budget`, still enforced here — is counted per surface; an unprovided
+ * element otherwise gets a registry of its own and can never reach it), and
+ * a `ConveyGrammar` descendant components resolve motion meanings against.
+ *
+ * Works whether the elements are created after the module loads or parsed before it: a
+ * descendant that connects before `<convey-system>` has upgraded waits for it (see
+ * `whenContextReady`).
+ *
+ * Attributes: `enforce` — `"false"` turns the weight and employment registries' throwing off
+ * (they keep counting). Reactive: changing it takes effect immediately.
  *
  * ```html
  * <convey-system>
@@ -29,26 +41,33 @@ import { ConveyOriginRegistry, provideOriginRegistry } from './enter.js'
  * DOM tree — a descendant looks up its nearest `<convey-system>` ancestor exactly the way
  * it looks up any other inherited context on the web (compare `closest()`).
  */
-export class ConveySystemElement extends HTMLElement {
-  #weightRegistry: ConveyWeightRegistry
-  #escortRegistry: ConveyEscortRegistry
-  #originRegistry: ConveyOriginRegistry
-  #grammar: ConveyGrammar
-
-  constructor() {
-    super()
-    this.#weightRegistry = new ConveyWeightRegistry({
-      enforce: this.getAttribute('enforce') !== 'false',
-    })
-    this.#escortRegistry = new ConveyEscortRegistry()
-    this.#originRegistry = new ConveyOriginRegistry()
-    this.#grammar = ConveyGrammar.Default
+export class ConveySystemElement extends ConveyElementBase {
+  static get observedAttributes(): string[] {
+    return ['enforce']
   }
+
+  #weightRegistry = new ConveyWeightRegistry()
+  #escortRegistry = new ConveyEscortRegistry()
+  #originRegistry = new ConveyOriginRegistry()
+  #employmentRegistry = new ConveyEmploymentRegistry()
+  #grammar: ConveyGrammar = ConveyGrammar.Default
 
   connectedCallback(): void {
     provideWeightRegistry(this, this.#weightRegistry)
     provideEscortRegistry(this, this.#escortRegistry)
     provideOriginRegistry(this, this.#originRegistry)
+    provideEmploymentRegistry(this, this.#employmentRegistry)
+    this.#syncEnforce()
+  }
+
+  attributeChangedCallback(): void {
+    this.#syncEnforce()
+  }
+
+  #syncEnforce(): void {
+    const enforce = this.getAttribute('enforce') !== 'false'
+    this.#weightRegistry.enforce = enforce
+    this.#employmentRegistry.enforce = enforce
   }
 
   get weightRegistry(): ConveyWeightRegistry {
@@ -61,6 +80,10 @@ export class ConveySystemElement extends HTMLElement {
 
   get originRegistry(): ConveyOriginRegistry {
     return this.#originRegistry
+  }
+
+  get employmentRegistry(): ConveyEmploymentRegistry {
+    return this.#employmentRegistry
   }
 
   get grammar(): ConveyGrammar {
@@ -76,8 +99,4 @@ if (typeof customElements !== 'undefined' && !customElements.get('convey-system'
   customElements.define('convey-system', ConveySystemElement)
 }
 
-/** Finds the nearest ancestor `<convey-system>`'s grammar, or `ConveyGrammar.Default` if none. */
-export function grammarOf(el: Element): ConveyGrammar {
-  const system = el.closest('convey-system') as ConveySystemElement | null
-  return system?.grammar ?? ConveyGrammar.Default
-}
+export { grammarOf } from './context.js'

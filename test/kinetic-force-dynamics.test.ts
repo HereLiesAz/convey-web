@@ -104,3 +104,55 @@ describe('ConveyGaitOscillator', () => {
     expect(gait.bobPx(200)).toBeGreaterThanOrEqual(0)
   })
 })
+
+describe('frame-rate independence', () => {
+  function travelled(hz: number): number {
+    const body = new ConveyRigidBody(Vec2.Zero, 1, 0.92)
+    const dt = 1 / hz
+    for (let i = 0; i < hz; i++) body.applyForce({ x: 600, y: 0 }, dt)
+    return body.position.x
+  }
+
+  it('covers about the same distance in one second at 30, 60 and 144 Hz', () => {
+    const at60 = travelled(60)
+    expect(at60).toBeGreaterThan(50)
+    expect(Math.abs(travelled(30) - at60) / at60).toBeLessThan(0.05)
+    expect(Math.abs(travelled(144) - at60) / at60).toBeLessThan(0.05)
+  })
+
+  it('a coasting body slows by the same factor per second at any frame rate', () => {
+    function speedAfterOneSecond(hz: number): number {
+      const body = new ConveyRigidBody(Vec2.Zero, 1, 0.9)
+      body.applyForce({ x: 6000, y: 0 }, 0.1)
+      const start = body.velocity.x
+      for (let i = 0; i < hz; i++) body.applyForce(Vec2.Zero, 1 / hz)
+      return body.velocity.x / start
+    }
+    expect(speedAfterOneSecond(30)).toBeCloseTo(speedAfterOneSecond(144), 3)
+  })
+})
+
+describe('ConveyRigidBody input validation', () => {
+  it('replaces a zero mass and an out-of-range damping instead of producing NaN', () => {
+    const body = new ConveyRigidBody(Vec2.Zero, 0, 2)
+    body.applyForce({ x: 10, y: 0 }, 0.016)
+    expect(Number.isFinite(body.position.x)).toBe(true)
+    expect(body.mass).toBe(1)
+    expect(body.damping).toBe(0.9)
+  })
+})
+
+describe('ConveySpringMassBody.isAtRest', () => {
+  it('is false right after an impulse and true once it has settled', () => {
+    const spring = new ConveySpringMassBody(220, 0.9)
+    expect(spring.isAtRest()).toBe(true)
+    spring.impulse(5)
+    expect(spring.isAtRest()).toBe(false)
+    let steps = 0
+    while (!spring.isAtRest() && steps < 2000) {
+      spring.step(1 / 60)
+      steps++
+    }
+    expect(steps).toBeLessThan(2000)
+  })
+})

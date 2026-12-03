@@ -99,3 +99,16 @@ describe('convey-expressive-tile', () => {
     expect(subtitle.style.display).toBe('none')
   })
 })
+
+describe('expressive weight attributes', () => {
+  it('removing the weight returns to the secondary default colours', async () => {
+    document.body.innerHTML = '<convey-expressive-badge weight="heroic" label="1"></convey-expressive-badge>'
+    const el = document.querySelector('convey-expressive-badge') as ConveyExpressiveBadgeElement
+    await flush()
+    const box = el.shadowRoot!.querySelector('.box') as HTMLElement
+    const heroic = box.style.backgroundColor
+    el.removeAttribute('weight')
+    await flush()
+    expect(box.style.backgroundColor).not.toBe(heroic)
+  })
+})

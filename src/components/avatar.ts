@@ -1,3 +1,4 @@
+import { ConveyElementBase } from '../base.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
 
@@ -21,20 +22,19 @@ import { ConveySize } from '../tokens/size.js'
  * - `size` — diameter, a CSS length. Defaults to `ConveySize.Component.IconXLarge` (2.5rem).
  * - `background-color` / `content-color` — CSS color values.
  */
-export class ConveyAvatarElement extends HTMLElement {
+export class ConveyAvatarElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['name', 'size', 'background-color', 'content-color']
   }
 
-  #shadow: ShadowRoot
-  #circle: HTMLElement
-  #initials: HTMLElement
-  #slot: HTMLSlotElement
+  #circle!: HTMLElement
+  #initials!: HTMLElement
+  #slot!: HTMLSlotElement
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
         .circle {
@@ -50,12 +50,12 @@ export class ConveyAvatarElement extends HTMLElement {
       </style>
       <div class="circle" part="circle">
         <slot></slot>
-        <span class="initials" part="initials"></span>
+        <span class="initials" part="initials" aria-hidden="true"></span>
       </div>
     `
-    this.#circle = this.#shadow.querySelector('.circle')!
-    this.#initials = this.#shadow.querySelector('.initials')!
-    this.#slot = this.#shadow.querySelector('slot')!
+    this.#circle = shadow.querySelector('.circle')!
+    this.#initials = shadow.querySelector('.initials')!
+    this.#slot = shadow.querySelector('slot')!
     this.#slot.addEventListener('slotchange', () => this.#syncFallback())
   }
 
@@ -76,10 +76,13 @@ export class ConveyAvatarElement extends HTMLElement {
     this.#circle.style.height = size
     this.#circle.style.backgroundColor = background
     this.#initials.style.color = content
-    // Compose scales font size to 40% of the diameter (in its own unit); px is the only
-    // unit CSS `font-size` can reliably compute a fraction of an arbitrary length string in.
-    const px = Number.parseFloat(getComputedStyle(this.#circle).width || size)
-    if (Number.isFinite(px)) this.#initials.style.fontSize = `${px * 0.4}px`
+    // Compose scales font size to 40% of the diameter; calc() does that in any unit, laid out or not.
+    this.#initials.style.fontSize = `calc(${size} * 0.4)`
+    const name = this.getAttribute('name')
+    if (name) {
+      this.setAttribute('role', 'img')
+      this.setAttribute('aria-label', name)
+    }
 
     this.#initials.textContent = this.#initialsOf(this.getAttribute('name'))
     this.#syncFallback()

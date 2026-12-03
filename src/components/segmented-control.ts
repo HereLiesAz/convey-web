@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from '../tokens/motion.js'
+import { ConveyElementBase } from '../base.js'
+import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
@@ -27,28 +28,33 @@ import { grammarOf } from '../system.js'
  * string) is what `selected` compares against and what a `convey-select` event's
  * `detail.value` carries. Does not self-mutate `selected` — the caller owns the source of
  * truth, listening for `convey-select` the same way `<convey-switch>`'s `convey-change` works.
+ *
+ * Semantics: the host is a `radiogroup` (name it with `aria-label`) and each segment is given
+ * `role="radio"` with `aria-checked`, in a roving tab stop: Tab reaches the selected segment,
+ * Arrow keys (and Home/End) move focus to a neighbour and fire `convey-select` for it. Roles
+ * and `tabindex` are written onto your segment elements; the indicator slides from wherever it
+ * is drawn when `selected` changes, so a change mid-slide retargets instead of jumping.
  */
-export class ConveySegmentedControlElement extends HTMLElement {
+export class ConveySegmentedControlElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['selected']
   }
 
-  #shadow: ShadowRoot
-  #track: HTMLElement
-  #indicator: HTMLElement
-  #slot: HTMLSlotElement
+  #track!: HTMLElement
+  #indicator!: HTMLElement
+  #slot!: HTMLSlotElement
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .track {
           position: relative;
           display: flex;
           background: ${ConveyColor.SurfaceContainerHigh};
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           padding: ${ConveySize.XSmall};
           box-sizing: border-box;
         }
@@ -58,7 +64,7 @@ export class ConveySegmentedControlElement extends HTMLElement {
           bottom: ${ConveySize.XSmall};
           left: ${ConveySize.XSmall};
           background: ${ConveyColor.Primary};
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           z-index: 0;
         }
         ::slotted(*) {
@@ -78,14 +84,16 @@ export class ConveySegmentedControlElement extends HTMLElement {
         <slot></slot>
       </div>
     `
-    this.#track = this.#shadow.querySelector('.track')!
-    this.#indicator = this.#shadow.querySelector('.indicator')!
-    this.#slot = this.#shadow.querySelector('slot')!
+    this.#track = shadow.querySelector('.track')!
+    this.#indicator = shadow.querySelector('.indicator')!
+    this.#slot = shadow.querySelector('slot')!
     this.#slot.addEventListener('slotchange', () => this.#syncSegments())
     this.#track.addEventListener('click', (e) => this.#handleClick(e))
+    this.addEventListener('keydown', (e) => this.#handleKey(e))
   }
 
   connectedCallback(): void {
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'radiogroup')
     this.#syncSegments()
     this.#positionIndicator(false)
   }
@@ -122,19 +130,43 @@ export class ConveySegmentedControlElement extends HTMLElement {
     const segments = this.#segments()
     if (segments.length === 0) return
     const index = this.#selectedIndex()
-    const target = `translateX(${index * 100}%)`
+    segments.forEach((el, i) => {
+      el.setAttribute('role', 'radio')
+      el.setAttribute('aria-checked', String(i === index))
+      el.setAttribute('tabindex', i === index ? '0' : '-1')
+    })
 
-    if (animate) {
-      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-      const from = this.#indicator.style.transform || 'translateX(0%)'
-      safeAnimate(this.#indicator, [{ transform: from }, { transform: target }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-    } else {
-      this.#indicator.style.transform = target
-    }
+    const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+    animateChange(
+      this.#indicator,
+      ['transform'],
+      () => {
+        this.#indicator.style.transform = `translateX(${index * 100}%)`
+      },
+      { duration: durationMs, easing, animate },
+    )
+  }
+
+  #handleKey(e: KeyboardEvent): void {
+    const segments = this.#segments()
+    const current = segments.findIndex((el) => el === e.target)
+    if (current < 0) return
+    const last = segments.length - 1
+    const next =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? current === last ? 0 : current + 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? current === 0 ? last : current - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? last
+              : -1
+    if (next < 0) return
+    e.preventDefault()
+    const target = segments[next] as HTMLElement
+    target.focus()
+    this.dispatchEvent(new CustomEvent('convey-select', { detail: { value: this.#valueOf(target, next) } }))
   }
 
   #handleClick(e: MouseEvent): void {

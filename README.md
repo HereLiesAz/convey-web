@@ -55,6 +55,15 @@ import { ConveyMotion, springToLinearEasing } from '@hereliesaz/convey-web'
 el.style.transitionTimingFunction = springToLinearEasing(ConveyMotion.Snappy)
 ```
 
+Motion respects the person's `prefers-reduced-motion` setting. `ConveyMotionPolicy` maps it to
+a `rest` level at which nothing animates and every change still lands; your own code can ask for
+less motion with `ConveyMotionPolicy.set('source', 'economy' | 'rest')`.
+
+Custom elements register as the package is imported, so markup that was parsed first works, and
+importing the package on a server does not throw.
+
+To work on the library: `npm ci`, `npx playwright install chromium`, then `npm test`.
+
 See [AGENTS.md](AGENTS.md) for the full module shape and build instructions.
 
 ## Typeface
@@ -81,7 +90,8 @@ A separate entry point — deterministic verb/noun classification (Simplified Le
 disambiguation) over real Princeton WordNet 3.0 + VerbNet 3.3 data drives per-word kinetic
 typography and a from-scratch 2D force-physics simulation, the same subsystem as `convey`'s own
 `ConveyVerb`/`ConveyNoun`/`ConveyKineticText`/`ConveySvoScene`. Opt-in: its data (~1.5MB verb,
-~10MB noun) is never part of the default bundle.
+~10MB noun) is never part of the default bundle. Both licences travel with it in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ```ts
 import { loadConveyVerbData, loadConveyNounData } from '@hereliesaz/convey-web/kinetic'
@@ -93,9 +103,10 @@ await Promise.all([loadConveyVerbData(), loadConveyNounData()])
 <convey-svo-scene sentence="The cheetah chased the gazelle"></convey-svo-scene>
 ```
 
-Try it live in the [demo](https://hereliesaz.github.io/convey-web/#kinetic) — an editable
-sentence input drives a real `<convey-svo-scene>`, with example sentences covering different
-verb-timeline shapes.
+Try it live in the [demo](https://hereliesaz.github.io/convey-web/) — the Words tab loads the
+data as you arrive and runs a real `<convey-svo-scene>` over four verbs with different
+timeline shapes. Motion follows `ConveyMotionPolicy` (and `prefers-reduced-motion`), and a
+failed data load leaves the text readable and retryable.
 
 ## What's actually here today
 
@@ -105,18 +116,20 @@ component batch — `<convey-avatar>`, `<convey-badge>`, `<convey-card>`, `<conv
 `<convey-list-item>`, `<convey-navigation-bar>`, `<convey-segmented-control>`,
 `<convey-switch>`, `<convey-top-bar>`; all six framework-named "Replaces X" mechanisms —
 `<convey-escorted>`, `<convey-reversal>`, `<convey-yield>`, `<convey-migration>`,
-`<convey-offer>`, `<convey-enter>`; Employment (Law 4)/Practice-decay (§6.3) enforcement; the
+`<convey-offer>`, `<convey-enter>`; Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
 remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`,
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
-above; and `ConveyType`, this library's official typeface. All ported bit-for-bit from
-`convey`'s own Kotlin source where that source exists to compare against. 253 tests, 0
-`npm audit` vulnerabilities.
+above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
+and checked against it where that is practical (the lexicon blobs are diffed by
+`scripts/lexicon-parity.mjs`). `npm test` runs 641 unit tests, 57 tests in headless Chromium
+(upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
+package check (export map, tarball contents, Node import, published types).
 
 Two honest, documented gaps within what's built: `ConveyMorph` uses CSS's native shape
 interpolation rather than a from-scratch path-sampling engine (fewer shape-pair transitions
-than the Kotlin original), and the kinetic layer's data-generation pipeline is a from-scratch
-reconstruction of `convey`'s own undocumented generator script rather than a port of it (that
-script was never checked into the Kotlin repo). See [AGENTS.md](AGENTS.md) and
+than the Kotlin original), and the kinetic layer's data-generation pipeline is a reconstruction
+of `convey`'s own undocumented generator script rather than a port of it (that script was never
+checked into the Kotlin repo); it matches the sibling's data on all but 10 refined verb senses. See [AGENTS.md](AGENTS.md) and
 [`src/kinetic/data/README.md`](src/kinetic/data/README.md) for the honest current-state
 accounting.
 

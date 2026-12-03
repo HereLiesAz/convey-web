@@ -1,9 +1,27 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 import { resolve } from 'node:path'
 
+// The lexicon data chunks are ~12MB of generated tables; their source maps map generated code to
+// itself and would add 14MB to the tarball for nothing. The main and kinetic entry points keep
+// theirs. Dropping the map also drops the `sourceMappingURL` comment that would point at it.
+function omitDataChunkSourcemaps(): Plugin {
+  return {
+    name: 'convey-omit-data-chunk-sourcemaps',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const [fileName, item] of Object.entries(bundle)) {
+        if (item.type !== 'chunk' || !/(^|\/)(noun|verb)-data-[^/]*\.js$/.test(fileName)) continue
+        item.code = item.code.replace(/\n?\/\/# sourceMappingURL=.*$/m, '')
+        item.map = null
+        delete bundle[`${fileName}.map`]
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [dts({ rollupTypes: true })],
+  plugins: [dts(), omitDataChunkSourcemaps()],
   build: {
     lib: {
       // Two entry points, not one: the kinetic-typography subsystem carries ~11.5MB of
@@ -19,8 +37,5 @@ export default defineConfig({
       formats: ['es'],
     },
     sourcemap: true,
-  },
-  test: {
-    environment: 'jsdom',
   },
 })

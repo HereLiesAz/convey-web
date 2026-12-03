@@ -1,6 +1,8 @@
+import { ConveyElementBase } from '../base.js'
+import { whenContextReady } from '../context.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, type ConveyWeight } from '../weight.js'
+import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from '../weight.js'
 
 /**
  * Structural chrome for a screen's top edge — the web port of convey's `ConveyTopBar`: a
@@ -20,25 +22,27 @@ import { ConveyWeightRegistry, nearestWeightRegistry, type ConveyWeight } from '
  * Attributes:
  * - `title-weight` — the title's position in the visual hierarchy. Defaults to `primary` — a
  *   screen's title is rarely its Hero. The title region registers itself into the nearest
- *   ancestor `ConveyWeightRegistry`, the same as `<convey-list-item>`/`<convey-card>`.
+ *   ancestor `ConveyWeightRegistry`, the same as `<convey-list-item>`/`<convey-card>`; removing
+ *   the attribute returns to the default, and a value that is not a level throws
+ *   `ConveyViolationError`.
  * - `height` / `color` / `content-color` — CSS length/color overrides.
  *
  * Slots: `leading`, `title`, `actions` (any number of trailing action elements).
  */
-export class ConveyTopBarElement extends HTMLElement {
+export class ConveyTopBarElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['title-weight', 'height', 'color', 'content-color']
   }
 
-  #shadow: ShadowRoot
-  #bar: HTMLElement
-  #titleRegion: HTMLElement
+  #bar!: HTMLElement
+  #titleRegion!: HTMLElement
   #registry: ConveyWeightRegistry | undefined
+  #cancelPending: (() => void) | undefined
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .bar {
@@ -65,29 +69,33 @@ export class ConveyTopBarElement extends HTMLElement {
         <div class="actions" part="actions"><slot name="actions"></slot></div>
       </div>
     `
-    this.#bar = this.#shadow.querySelector('.bar')!
-    this.#titleRegion = this.#shadow.querySelector('.title')!
+    this.#bar = shadow.querySelector('.bar')!
+    this.#titleRegion = shadow.querySelector('.title')!
   }
 
   connectedCallback(): void {
     this.#applyStyle()
-    this.#registry = nearestWeightRegistry(this)
-    this.#registry?.register(this.#titleRegion, this.#titleWeight())
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#registry = nearestWeightRegistry(this)
+      this.#registerTitle()
+    })
   }
 
   disconnectedCallback(): void {
+    this.#cancelPending?.()
     this.#registry?.unregister(this.#titleRegion)
     this.#registry = undefined
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'title-weight') this.#registry?.register(this.#titleRegion, this.#titleWeight())
-    else this.#applyStyle()
+    if (name === 'title-weight') {
+      if (this.#registry !== undefined) this.#registerTitle()
+    } else this.#applyStyle()
   }
 
-  #titleWeight(): ConveyWeight {
-    return (this.getAttribute('title-weight') as ConveyWeight | null) ?? 'primary'
+  #registerTitle(): void {
+    syncWeightRegistration(this.#registry, this.#titleRegion, this.getAttribute('title-weight'), 'primary')
   }
 
   #applyStyle(): void {

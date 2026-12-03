@@ -1,4 +1,4 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { animateChange, toCss } from './tokens/motion.js'
 import type { ConveyShapeToken } from './tokens/shape.js'
 import { applyShape } from './tokens/shape.js'
 import { ConveyGrammar } from './grammar.js'
@@ -31,6 +31,11 @@ import { ConveyGrammar } from './grammar.js'
  * - A `borderRadius` shape morphing to/from a `clipPath` one — no native CSS property covers
  *   both. Falls back to an immediate cut to the target rather than attempting a from-scratch
  *   path-sampling engine (that's a real geometry undertaking on its own, out of scope here).
+ *   The cut also ends any radius or clip animation still in flight, so no stale shape is left
+ *   drawing over the new one.
+ *
+ * Each morph animates from where the element is drawn right now, so a morph interrupted by
+ * another one retargets instead of jumping.
  */
 export class ConveyMorphController {
   #el: HTMLElement
@@ -49,60 +54,45 @@ export class ConveyMorphController {
    */
   morphTo(options: { shape?: ConveyShapeToken; color?: string; contentColor?: string; meaning?: string }): void {
     const { durationMs, easing } = toCss(this.#grammar.get(options.meaning ?? 'morph'))
+    const animation = { duration: durationMs, easing }
 
-    if (options.color !== undefined) {
-      const from = getComputedStyle(this.#el).backgroundColor
-      safeAnimate(this.#el, [{ backgroundColor: from }, { backgroundColor: options.color }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-    }
-    if (options.contentColor !== undefined) {
-      const from = getComputedStyle(this.#el).color
-      safeAnimate(this.#el, [{ color: from }, { color: options.contentColor }], { duration: durationMs, easing, fill: 'forwards' })
+    const colors = [
+      ...(options.color !== undefined ? (['backgroundColor'] as const) : []),
+      ...(options.contentColor !== undefined ? (['color'] as const) : []),
+    ]
+    if (colors.length > 0) {
+      animateChange(
+        this.#el,
+        colors,
+        () => {
+          if (options.color !== undefined) this.#el.style.backgroundColor = options.color
+          if (options.contentColor !== undefined) this.#el.style.color = options.contentColor
+        },
+        animation,
+      )
     }
     if (options.shape !== undefined) {
-      this.#morphShape(options.shape, durationMs, easing)
+      this.#morphShape(options.shape, animation)
     }
   }
 
-  #morphShape(target: ConveyShapeToken, durationMs: number, easing: string): void {
+  #morphShape(target: ConveyShapeToken, animation: KeyframeAnimationOptions): void {
     const from = this.#currentShape
     this.#currentShape = target
 
-    if (from === undefined) {
-      applyShape(this.#el, target)
-      return
-    }
-
-    const fromUsesRadius = from.borderRadius !== undefined
+    const fromUsesRadius = from?.borderRadius !== undefined
     const toUsesRadius = target.borderRadius !== undefined
+    const sameKind =
+      from !== undefined &&
+      ((fromUsesRadius && toUsesRadius) ||
+        (!fromUsesRadius && !toUsesRadius && this.#samePolygonPointCount(from.clipPath, target.clipPath)))
 
-    if (fromUsesRadius && toUsesRadius) {
-      safeAnimate(this.#el, [{ borderRadius: from.borderRadius }, { borderRadius: target.borderRadius }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-      this.#el.style.clipPath = ''
-      return
-    }
-
-    if (!fromUsesRadius && !toUsesRadius && this.#samePolygonPointCount(from.clipPath, target.clipPath)) {
-      this.#el.style.borderRadius = ''
-      safeAnimate(this.#el, [{ clipPath: from.clipPath }, { clipPath: target.clipPath }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-      return
-    }
-
-    // Mixed borderRadius <-> clipPath, or mismatched polygon point counts: no single CSS
-    // property covers both shapes, so cut directly to the target (see the class doc's scope
-    // note) rather than leaving the element in a stale intermediate shape.
-    applyShape(this.#el, target)
+    // The first morph, a mixed radius/clip pair, or mismatched polygons: no single CSS property
+    // covers both outlines, so cut to the target (and end any animation of the old one).
+    animateChange(this.#el, ['borderRadius', 'clipPath'], () => applyShape(this.#el, target), {
+      ...animation,
+      animate: sameKind,
+    })
   }
 
   #samePolygonPointCount(a: string | undefined, b: string | undefined): boolean {

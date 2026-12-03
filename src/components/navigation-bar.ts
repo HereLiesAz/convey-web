@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from '../tokens/motion.js'
+import { ConveyElementBase } from '../base.js'
+import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
@@ -23,22 +24,25 @@ import { grammarOf } from '../system.js'
  * string) is what `selected` compares against and what a `convey-select` event's
  * `detail.value` carries — same contract as `<convey-segmented-control>`. Does not
  * self-mutate `selected`; the caller owns the source of truth.
+ *
+ * Semantics: the host is a `navigation` landmark (name it with `aria-label`), and the selected
+ * destination carries `aria-current="page"` (written onto your elements), so the current place
+ * is stated as well as coloured. The pill slides from wherever it is drawn when `selected`
+ * changes, so a change mid-slide retargets instead of jumping.
  */
-export class ConveyNavigationBarElement extends HTMLElement {
+export class ConveyNavigationBarElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['selected', 'height', 'color']
   }
 
-  #shadow: ShadowRoot
-  #bar: HTMLElement
-  #indicatorTrack: HTMLElement
-  #pill: HTMLElement
-  #slot: HTMLSlotElement
+  #bar!: HTMLElement
+  #indicatorTrack!: HTMLElement
+  #slot!: HTMLSlotElement
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .bar {
@@ -62,7 +66,7 @@ export class ConveyNavigationBarElement extends HTMLElement {
         .pill {
           width: 60%;
           height: 32px;
-          border-radius: ${ConveyShape.Circle.borderRadius};
+          border-radius: ${ConveyShape.Pill.borderRadius};
           background: ${ConveyColor.SecondaryContainer};
         }
         ::slotted(*) {
@@ -84,15 +88,15 @@ export class ConveyNavigationBarElement extends HTMLElement {
         <slot></slot>
       </div>
     `
-    this.#bar = this.#shadow.querySelector('.bar')!
-    this.#indicatorTrack = this.#shadow.querySelector('.indicator-track')!
-    this.#pill = this.#shadow.querySelector('.pill')!
-    this.#slot = this.#shadow.querySelector('slot')!
+    this.#bar = shadow.querySelector('.bar')!
+    this.#indicatorTrack = shadow.querySelector('.indicator-track')!
+    this.#slot = shadow.querySelector('slot')!
     this.#slot.addEventListener('slotchange', () => this.#syncDestinations())
     this.#bar.addEventListener('click', (e) => this.#handleClick(e))
   }
 
   connectedCallback(): void {
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'navigation')
     this.#applyStyle()
     this.#syncDestinations()
   }
@@ -131,21 +135,23 @@ export class ConveyNavigationBarElement extends HTMLElement {
   }
 
   #positionIndicator(animate: boolean): void {
-    if (this.#destinations().length === 0) return
+    const destinations = this.#destinations()
+    if (destinations.length === 0) return
     const index = this.#selectedIndex()
-    const target = `translateX(${index * 100}%)`
+    destinations.forEach((el, i) => {
+      if (i === index) el.setAttribute('aria-current', 'page')
+      else el.removeAttribute('aria-current')
+    })
 
-    if (animate) {
-      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-      const from = this.#indicatorTrack.style.transform || 'translateX(0%)'
-      safeAnimate(this.#indicatorTrack, [{ transform: from }, { transform: target }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-    } else {
-      this.#indicatorTrack.style.transform = target
-    }
+    const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+    animateChange(
+      this.#indicatorTrack,
+      ['transform'],
+      () => {
+        this.#indicatorTrack.style.transform = `translateX(${index * 100}%)`
+      },
+      { duration: durationMs, easing, animate },
+    )
   }
 
   #handleClick(e: MouseEvent): void {

@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from '../tokens/motion.js'
+import { ConveyElementBase } from '../base.js'
+import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { grammarOf } from '../system.js'
 
@@ -9,53 +10,80 @@ import { grammarOf } from '../system.js'
  * principle used throughout convey.
  *
  * ```html
- * <convey-switch checked></convey-switch>
+ * <convey-switch checked aria-label="Notifications"></convey-switch>
+ * <label>Dark mode <convey-switch auto name="dark"></convey-switch></label>
  * ```
  *
- * Attributes: `checked`, `disabled`, `track-width`/`track-height`/`thumb-size` (CSS length
- * strings, default `52px`/`32px`/`24px`).
+ * Attributes: `checked`, `disabled`, `auto`, `name`, `value` (default `on`), `track-width`/
+ * `track-height`/`thumb-size` (CSS lengths in any unit, default `52px`/`32px`/`24px`).
  *
- * Fires a `convey-change` event with `detail: { checked: boolean }` on toggle — does not
- * mutate its own `checked` attribute for you, the same way a controlled input works: listen
- * for `convey-change` and set `checked` yourself, keeping one source of truth for the state.
+ * Semantics: the host is the control — `role="switch"`, focusable, Space and Enter toggle, and
+ * `aria-checked`/`aria-disabled` follow its state. It is named by `aria-label`, by an
+ * associated `<label>`, or by text slotted into it. It is form-associated: with a `name`, a
+ * checked switch submits `value` and an unchecked one submits nothing, like a checkbox, and a
+ * form reset restores the `checked` it started with.
+ *
+ * `checked` is both an attribute and a settable property (setting it writes the attribute, the
+ * single source of truth).
+ *
+ * Fires a `convey-change` event with `detail: { checked: boolean }` when the person toggles.
+ * By default it does not change its own `checked` — the same contract as a controlled input:
+ * listen for `convey-change` and set `checked` yourself, keeping one source of truth for the
+ * state. `auto` is the named opt-out for plain markup: the switch toggles itself first (and
+ * also fires native `input` and `change`), which is what an ordinary `<form>` needs.
  */
-export class ConveySwitchElement extends HTMLElement {
+export class ConveySwitchElement extends ConveyElementBase {
+  static formAssociated = true
+
   static get observedAttributes(): string[] {
-    return ['checked', 'disabled', 'track-width', 'track-height', 'thumb-size']
+    return ['checked', 'disabled', 'value', 'track-width', 'track-height', 'thumb-size']
   }
 
-  #shadow: ShadowRoot
-  #track: HTMLElement
-  #thumb: HTMLElement
+  #track!: HTMLElement
+  #thumb!: HTMLElement
+  #internals: ElementInternals | undefined
+  #defaultChecked = false
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
-        :host { display: inline-block; }
+        :host { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
         :host([disabled]) { opacity: 0.5; pointer-events: none; }
+        :host(:focus-visible) { outline: none; }
+        :host(:focus-visible) .track { outline: 2px solid ${ConveyColor.Primary}; outline-offset: 2px; }
         .track {
           box-sizing: border-box;
           border-radius: 999px;
           display: flex;
           align-items: center;
-          cursor: pointer;
-          border: none;
-          padding: 0;
+          flex: none;
         }
         .thumb { border-radius: 50%; }
       </style>
-      <button class="track" part="track" type="button" role="switch">
-        <span class="thumb" part="thumb"></span>
-      </button>
+      <span class="track" part="track" aria-hidden="true"><span class="thumb" part="thumb"></span></span>
+      <slot></slot>
     `
-    this.#track = this.#shadow.querySelector('.track')!
-    this.#thumb = this.#shadow.querySelector('.thumb')!
-    this.#track.addEventListener('click', () => this.#toggle())
+    this.#track = shadow.querySelector('.track')!
+    this.#thumb = shadow.querySelector('.thumb')!
+    try {
+      this.#internals = this.attachInternals?.()
+    } catch {
+      this.#internals = undefined
+    }
+    this.addEventListener('click', () => this.#toggle())
+    this.addEventListener('keydown', (e) => {
+      if (e.target !== this || (e.key !== ' ' && e.key !== 'Enter')) return
+      e.preventDefault()
+      this.#toggle()
+    })
   }
 
   connectedCallback(): void {
+    this.#defaultChecked = this.checked
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'switch')
+    this.#syncDisabled()
     this.#applyGeometry()
     this.#applyState(false)
   }
@@ -63,11 +91,33 @@ export class ConveySwitchElement extends HTMLElement {
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
     if (name === 'checked') this.#applyState(true)
+    else if (name === 'disabled') this.#syncDisabled()
+    else if (name === 'value') this.#syncForm()
     else this.#applyGeometry()
   }
 
   get checked(): boolean {
     return this.hasAttribute('checked')
+  }
+
+  set checked(value: boolean) {
+    this.toggleAttribute('checked', Boolean(value))
+  }
+
+  get value(): string {
+    return this.getAttribute('value') ?? 'on'
+  }
+
+  set value(value: string) {
+    this.setAttribute('value', value)
+  }
+
+  formResetCallback(): void {
+    this.checked = this.#defaultChecked
+  }
+
+  formStateRestoreCallback(state: unknown): void {
+    this.checked = state === 'checked'
   }
 
   #dims() {
@@ -83,57 +133,55 @@ export class ConveySwitchElement extends HTMLElement {
     this.#track.style.height = trackHeight
     this.#thumb.style.width = thumbSize
     this.#thumb.style.height = thumbSize
-    this.#track.setAttribute('aria-checked', String(this.checked))
+    this.#thumb.style.marginLeft = `calc((${trackHeight} - ${thumbSize}) / 2)`
     this.#applyState(false)
   }
 
-  #travel(): number {
-    const { trackWidth, trackHeight, thumbSize } = this.#dims()
-    const px = (v: string) => Number.parseFloat(v)
-    const padding = (px(trackHeight) - px(thumbSize)) / 2
-    return px(trackWidth) - px(thumbSize) - padding * 2
+  #syncDisabled(): void {
+    const disabled = this.hasAttribute('disabled')
+    this.setAttribute('aria-disabled', String(disabled))
+    if (disabled) this.removeAttribute('tabindex')
+    else if (!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0')
+  }
+
+  #syncForm(): void {
+    this.#internals?.setFormValue?.(this.checked ? this.value : null, this.checked ? 'checked' : 'unchecked')
   }
 
   #applyState(animate: boolean): void {
     const checked = this.checked
-    this.#track.setAttribute('aria-checked', String(checked))
+    this.setAttribute('aria-checked', String(checked))
+    this.#syncForm()
     const trackColor = checked ? ConveyColor.Primary : ConveyColor.SurfaceContainerHighest
     const thumbColor = checked ? ConveyColor.OnPrimary : ConveyColor.OnSurfaceVariant
-    const { trackHeight, thumbSize } = this.#dims()
-    const pad = `calc((${trackHeight} - ${thumbSize}) / 2)`
-    const targetX = checked ? `${this.#travel()}px` : '0px'
+    const { trackWidth, trackHeight } = this.#dims()
+    // The thumb has padding on both sides, so it travels the track's width less its height
+    // (track - thumb - 2 * ((track height - thumb) / 2)); calc() keeps any unit exact.
+    const travel = checked ? `calc(${trackWidth} - ${trackHeight})` : '0px'
 
-    if (animate) {
-      const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-      const fromColor = getComputedStyle(this.#track).backgroundColor
-      const fromThumbColor = getComputedStyle(this.#thumb).backgroundColor
-      const fromTransform = this.#thumb.style.transform || `translateX(0px)`
-      safeAnimate(this.#track, [{ backgroundColor: fromColor }, { backgroundColor: trackColor }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-      safeAnimate(this.#thumb, [{ backgroundColor: fromThumbColor }, { backgroundColor: thumbColor }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-      safeAnimate(this.#thumb, [{ transform: fromTransform }, { transform: `translateX(${targetX})` }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-    } else {
-      this.#track.style.backgroundColor = trackColor
-      this.#thumb.style.backgroundColor = thumbColor
-      this.#thumb.style.transform = `translateX(${targetX})`
-    }
-    this.#thumb.style.marginLeft = pad
+    const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
+    const options = { duration: durationMs, easing, animate }
+    animateChange(this.#track, ['backgroundColor'], () => (this.#track.style.backgroundColor = trackColor), options)
+    animateChange(
+      this.#thumb,
+      ['backgroundColor', 'transform'],
+      () => {
+        this.#thumb.style.backgroundColor = thumbColor
+        this.#thumb.style.transform = `translateX(${travel})`
+      },
+      options,
+    )
   }
 
   #toggle(): void {
     if (this.hasAttribute('disabled')) return
-    this.dispatchEvent(new CustomEvent('convey-change', { detail: { checked: !this.checked } }))
+    const next = !this.checked
+    if (this.hasAttribute('auto')) this.checked = next
+    this.dispatchEvent(new CustomEvent('convey-change', { detail: { checked: next } }))
+    if (this.hasAttribute('auto')) {
+      this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      this.dispatchEvent(new Event('change', { bubbles: true }))
+    }
   }
 }
 

@@ -1,3 +1,6 @@
+import { announceLexiconLoaded } from './lexicon-state.js'
+import { lookupForm, wordsOf } from './text.js'
+
 /**
  * Deterministic noun classification -- animacy and count/mass -- over the same WordNet data
  * and disambiguation shape as `verb.ts`. The web port of convey's `ConveyNoun.kt`.
@@ -29,17 +32,15 @@ const STOPWORDS = new Set([
   'then', 'so', 'not', 'no', 'do', 'does', 'did', 'has', 'have', 'had',
 ])
 
-const WORD_PATTERN = /[A-Za-z]+(?:'[A-Za-z]+)*/g
-
 function tokenize(text: string, exclude: ReadonlySet<string>): string[] {
-  const matches = text.toLowerCase().match(WORD_PATTERN) ?? []
-  return matches.filter((w) => w.length > 2 && !STOPWORDS.has(w) && !exclude.has(w))
+  return wordsOf(text).filter((w) => w.length > 2 && !STOPWORDS.has(w) && !exclude.has(w))
 }
 
-// Noun-specific detachment rules mirroring WordNet's morph.c, applied in this exact order.
+// WordNet's noun detachment rules (morph.c `nounsuffix`) except `ves -> f`, tried in
+// WordNet's order: the first candidate that is a lemma wins. `ves` plurals come from noun.exc.
 const DETACHMENT_RULES: ReadonlyArray<readonly [string, string]> = [
-  ['ies', 'y'], ['ches', 'ch'], ['shes', 'sh'], ['xes', 'x'], ['zes', 'z'], ['ses', 's'],
-  ['men', 'man'], ['s', ''],
+  ['s', ''], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'],
+  ['men', 'man'], ['ies', 'y'],
 ]
 
 let dataPromise: Promise<ParsedData> | undefined
@@ -84,16 +85,34 @@ function parse(blob: string): ParsedData {
 
 /**
  * Loads and parses the noun data blob. Call this once (e.g. at app startup) before using
- * `classify`/`lemmatize` -- they throw if called before the data has loaded. Idempotent.
+ * `classify`/`lemmatize` -- they throw if called before the data has loaded. Idempotent while
+ * it succeeds; a failed load is not remembered, so calling again fetches again. Passing `blob`
+ * installs that text instead of the bundled data and replaces whatever was loaded before.
  */
 export function loadConveyNounData(blob?: string): Promise<void> {
+  if (blob !== undefined) {
+    try {
+      const parsed = parse(blob)
+      resolvedData = parsed
+      dataPromise = Promise.resolve(parsed)
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    announceLexiconLoaded('noun')
+    return Promise.resolve()
+  }
   if (dataPromise === undefined) {
-    dataPromise = (async () => {
-      const text = blob ?? (await import('./data/noun-data.txt?raw')).default
+    const attempt = (async () => {
+      const text = (await import('./data/noun-data.txt?raw')).default
       const parsed = parse(text)
       resolvedData = parsed
+      announceLexiconLoaded('noun')
       return parsed
     })()
+    dataPromise = attempt
+    attempt.catch(() => {
+      if (dataPromise === attempt) dataPromise = undefined
+    })
   }
   return dataPromise.then(() => undefined)
 }
@@ -107,7 +126,7 @@ function requireData(): ParsedData {
 
 export function lemmatize(word: string): string | null {
   const data = requireData()
-  const lower = word.toLowerCase()
+  const lower = lookupForm(word).toLowerCase()
   if (data.lemmaOffsets.has(lower)) return lower
 
   const exception = data.exceptions.get(lower)

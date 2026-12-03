@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ConveyDesignSolver,
   columnWidth,
@@ -7,6 +7,7 @@ import {
   type ConveyDesignLine,
   type ConveyDesignMeasure,
 } from '../src/components/design.js'
+import type { ConveyDesignElement, ConveyDesignPageElement } from '../src/components/design.js'
 
 function assertClose(actual: number, expected: number, tolerance = 0.01): void {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance)
@@ -281,5 +282,189 @@ describe('createDomMeasurer', () => {
     measure('third', 16)
 
     expect(countHiddenSpans() - before).toBe(1)
+  })
+})
+
+describe('solvePage with empty blocks', () => {
+  it('an empty first block does not throw and stays empty; the next block solves as the first', () => {
+    const lines: ConveyDesignLine[] = [{ text: 'Hello', level: 'header1', alignment: 'left' }]
+    const solved = ConveyDesignSolver.solvePage([[], lines], 300)
+    expect(solved[0]).toEqual([])
+    expect(solved[1]).toHaveLength(1)
+    expect(solved[1]).toEqual(ConveyDesignSolver.solveBlock(lines, 300))
+  })
+
+  it('an empty block in the middle is skipped as a reference rather than breaking the relation', () => {
+    const a: ConveyDesignLine[] = [{ text: 'Short', level: 'header1', alignment: 'left' }]
+    const b: ConveyDesignLine[] = [{ text: 'Related line', level: 'body', alignment: 'left' }]
+    const withGap = ConveyDesignSolver.solvePage([a, [], b], 400)
+    const without = ConveyDesignSolver.solvePage([a, b], 400)
+    expect(withGap[1]).toEqual([])
+    expect(withGap[2]).toEqual(without[1])
+  })
+
+  it('all blocks empty yields all empty', () => {
+    expect(ConveyDesignSolver.solvePage([[], []], 300)).toEqual([[], []])
+  })
+})
+
+describe('the measure receives the weight the line will render at', () => {
+  it('solveToWidth passes the nominal weight to the measure on every call', () => {
+    const weights: Array<number | undefined> = []
+    const measure: ConveyDesignMeasure = (_t, size, _c, _tr, weight) => {
+      weights.push(weight)
+      return size * 3
+    }
+    ConveyDesignSolver.solveToWidth('abc', { fontSizeSp: 16, weight: 650, condensation: 100, trackingSp: 0 }, 60, { measure })
+    expect(weights.length).toBeGreaterThan(0)
+    expect(weights.every((w) => w === 650)).toBe(true)
+  })
+
+  it('solveBlock measures each line at its own level weight', () => {
+    const seen = new Map<string, Set<number | undefined>>()
+    const measure: ConveyDesignMeasure = (text, size, _c, _tr, weight) => {
+      if (!seen.has(text)) seen.set(text, new Set())
+      seen.get(text)!.add(weight)
+      return size * text.length * 0.5
+    }
+    ConveyDesignSolver.solveBlock(
+      [
+        { text: 'Title', level: 'title', alignment: 'left' },
+        { text: 'body text here', level: 'body', alignment: 'left' },
+      ],
+      400,
+      undefined,
+      undefined,
+      measure,
+    )
+    expect([...seen.get('Title')!]).toEqual([ConveyDesignSolver.nominalWeight('title')])
+    expect([...seen.get('body text here')!]).toEqual([ConveyDesignSolver.nominalWeight('body')])
+  })
+
+  it('naturalWidth ignores weight (the approximation has no weight model)', () => {
+    expect(ConveyDesignSolver.naturalWidth('hello', 16, 100, 0, 900)).toBe(ConveyDesignSolver.naturalWidth('hello', 16, 100, 0, 100))
+  })
+
+  it('the DOM measurer sets the wght axis it was given, so a bolder line is measured bold', () => {
+    const measure = createDomMeasurer()
+    measure('probe text', 16, 100, 0, 700)
+    const span = Array.from(document.body.querySelectorAll('span')).filter((el) => el.style.visibility === 'hidden').at(-1)!
+    const settings = (span.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings
+    expect(settings).toContain('700')
+    measure('probe text', 16, 100, 0, 300)
+    expect((span.style as CSSStyleDeclaration & { fontVariationSettings: string }).fontVariationSettings).toContain('300')
+  })
+
+  it('the DOM measurer works before <body> exists', () => {
+    const body = document.body
+    body.remove()
+    try {
+      const measure = createDomMeasurer()
+      expect(() => measure('early', 16)).not.toThrow()
+      expect(document.documentElement.querySelector('span')).not.toBeNull()
+    } finally {
+      document.documentElement.appendChild(body)
+    }
+  })
+})
+
+describe('<convey-design> places rows in their solved columns', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  async function mountDesign(lines: ConveyDesignLine[], fullWidthSp = 400): Promise<HTMLElement[]> {
+    await import('../src/components/design.js')
+    const el = document.createElement('convey-design') as ConveyDesignElement
+    el.measure = ConveyDesignSolver.naturalWidth
+    document.body.appendChild(el)
+    el.fullWidthSp = fullWidthSp
+    el.lines = lines
+    return [...el.shadowRoot!.querySelectorAll('.row')] as HTMLElement[]
+  }
+
+  it('a right-aligned defining line carves the left slot for the next line: the row margin and width follow the column', async () => {
+    const lines: ConveyDesignLine[] = [
+      { text: 'Right', level: 'header1', alignment: 'right' },
+      { text: 'a', level: 'body', alignment: 'left' },
+    ]
+    const solved = ConveyDesignSolver.solveBlock(lines, 400)
+    const rows = await mountDesign(lines)
+    expect(rows).toHaveLength(2)
+    solved.forEach((s, i) => {
+      expect(rows[i]!.style.marginLeft).toBe(`${s.column.start}px`)
+      expect(rows[i]!.style.width).toBe(`${columnWidth(s.column)}px`)
+    })
+    // The defining line is pushed right: it really sits somewhere other than the origin.
+    expect(parseFloat(rows[0]!.style.marginLeft)).toBeGreaterThan(0)
+  })
+
+  it('justifies/aligns text inside its column per alignment', async () => {
+    const rows = await mountDesign([
+      { text: 'a', level: 'body', alignment: 'center' },
+      { text: 'b', level: 'body', alignment: 'right', explicitColumn: { start: 0, end: 300 } },
+    ])
+    expect(rows[0]!.style.justifyContent).toBe('center')
+    expect(rows[1]!.style.justifyContent).toBe('flex-end')
+  })
+
+  it('a mirrored line is marked data-mirrored', async () => {
+    const lines: ConveyDesignLine[] = [
+      { text: 'A very long defining line of text', level: 'header1', alignment: 'left' },
+      { text: 'x', level: 'body', alignment: 'left' },
+    ]
+    const solved = ConveyDesignSolver.solveBlock(lines, 300)
+    const rows = await mountDesign(lines, 300)
+    solved.forEach((s, i) => expect(rows[i]!.hasAttribute('data-mirrored')).toBe(s.mirrored))
+  })
+
+  it('re-solves when a web font finishes loading', async () => {
+    await import('../src/components/design.js')
+    const fonts = new EventTarget() as EventTarget & { ready?: unknown }
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    try {
+      const calls: number[] = []
+      const measure: ConveyDesignMeasure = (t, size) => {
+        calls.push(1)
+        return t.length * size * 0.5
+      }
+      const el = document.createElement('convey-design') as ConveyDesignElement
+      el.measure = measure
+      el.lines = [{ text: 'hello', level: 'body' }]
+      document.body.appendChild(el)
+      const before = calls.length
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(calls.length).toBeGreaterThan(before)
+
+      el.remove()
+      const afterRemoval = calls.length
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(calls.length).toBe(afterRemoval) // listener removed on disconnect
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
+  })
+
+  it('<convey-design-page> also re-solves on font load and places rows', async () => {
+    await import('../src/components/design.js')
+    const fonts = new EventTarget()
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    try {
+      let calls = 0
+      const el = document.createElement('convey-design-page') as ConveyDesignPageElement
+      el.measure = (t, size) => {
+        calls++
+        return t.length * size * 0.5
+      }
+      el.blocks = [[{ text: 'hello', level: 'body' }], []]
+      document.body.appendChild(el)
+      const before = calls
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(calls).toBeGreaterThan(before)
+      expect(el.shadowRoot!.querySelectorAll('.block')).toHaveLength(2)
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
   })
 })

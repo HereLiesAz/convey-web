@@ -6,9 +6,11 @@
  * acknowledged immediately. "Deliberate" because slow motion signals weight and
  * consequence. "Elastic" because the overshoot communicates playfulness and life.
  *
- * The parameters are deliberate and are ported bit-for-bit from `convey`'s
- * `tokens/ConveyMotion.kt` (stiffness/dampingRatio pairs). Do not adjust them for
- * aesthetic reasons — if you need different motion, add a new named entry to your
+ * The spring stiffness/dampingRatio pairs, tween durations and easing curves carry the same
+ * values as `convey`'s `tokens/ConveyMotion.kt` (compared by reading both files). The
+ * realization is this port's own: `estimatedDurationMs` solves critically- and over-damped
+ * springs numerically where the Kotlin helper uses `3000 / stiffness`. The parameters are
+ * deliberate. Do not adjust them for aesthetic reasons — if you need different motion, add a new named entry to your
  * `ConveyGrammar` instead of hand-tuning one of these.
  *
  * CSS has no native spring easing, so every `SpringSpec` here is realized as a CSS
@@ -166,9 +168,49 @@ export function isCriticallyDamped(s: SpringSpec): boolean {
   return s.dampingRatio >= 1
 }
 
-/** Estimated time to settle within `tolerance` of the target, in milliseconds. */
+/**
+ * Position of a unit-mass damped harmonic oscillator released from rest at 0 and settling on
+ * 1 — the same model Compose's `spring()` animates. `tSeconds` is time since release.
+ */
+function springPosition(s: SpringSpec, tSeconds: number): number {
+  const omega0 = Math.sqrt(s.stiffness)
+  const zeta = s.dampingRatio
+  const t = tSeconds
+  if (zeta >= 1) {
+    // Critically/over-damped: no oscillation.
+    const root = Math.sqrt(zeta * zeta - 1)
+    if (zeta === 1 || root === 0) {
+      return 1 - Math.exp(-omega0 * t) * (1 + omega0 * t)
+    }
+    const r1 = -omega0 * (zeta - root)
+    const r2 = -omega0 * (zeta + root)
+    const c2 = -r1 / (r2 - r1)
+    const c1 = 1 - c2
+    return 1 - (c1 * Math.exp(r1 * t) + c2 * Math.exp(r2 * t))
+  }
+  // Underdamped: decaying oscillation toward 1.
+  const omegaD = omega0 * Math.sqrt(1 - zeta * zeta)
+  const envelope = Math.exp(-zeta * omega0 * t)
+  const phase = Math.cos(omegaD * t) + ((zeta * omega0) / omegaD) * Math.sin(omegaD * t)
+  return 1 - envelope * phase
+}
+
+/**
+ * Estimated time to settle within `tolerance` of the target, in milliseconds. Underdamped
+ * springs use the decay envelope (the oscillation can only be inside it); critically and
+ * over-damped springs approach monotonically, so the settle time is found directly.
+ */
 export function estimatedDurationMs(s: SpringSpec, tolerance = 0.01): number {
-  if (s.dampingRatio >= 1) return Math.round(3000 / s.stiffness)
+  if (s.dampingRatio >= 1) {
+    let lo = 0
+    let hi = 60
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2
+      if (Math.abs(1 - springPosition(s, mid)) > tolerance) lo = mid
+      else hi = mid
+    }
+    return Math.round(hi * 1000)
+  }
   const omega = Math.sqrt(s.stiffness)
   const decay = s.dampingRatio * omega
   if (decay === 0) return Number.MAX_SAFE_INTEGER
@@ -179,6 +221,10 @@ export function estimatedDurationMs(s: SpringSpec, tolerance = 0.01): number {
  * Samples a unit-mass damped harmonic oscillator (the same model Compose's `spring()`
  * animates) and returns a CSS `linear()` easing function string reproducing that curve
  * over `durationMs` (default: this spring's own settle time, see `estimatedDurationMs`).
+ *
+ * The final stop is exactly `1`. The curve is sampled where the spring is within 1% of its
+ * target, so the raw last sample would leave a component at rest 0.3-1.5% off its declared
+ * value; the last step absorbs that remainder instead.
  *
  * Usage:
  * ```ts
@@ -194,35 +240,10 @@ export function estimatedDurationMs(s: SpringSpec, tolerance = 0.01): number {
  */
 export function springToLinearEasing(s: SpringSpec, durationMs?: number, steps = 24): string {
   const duration = durationMs ?? estimatedDurationMs(s)
-  const omega0 = Math.sqrt(s.stiffness)
-  const zeta = s.dampingRatio
-
-  const positionAt = (tMs: number): number => {
-    const t = tMs / 1000
-    if (zeta >= 1) {
-      // Critically/over-damped: no oscillation.
-      const omegaD = omega0 * Math.sqrt(zeta * zeta - 1)
-      if (zeta === 1 || omegaD === 0) {
-        return 1 - Math.exp(-omega0 * t) * (1 + omega0 * t)
-      }
-      const r1 = -omega0 * (zeta - Math.sqrt(zeta * zeta - 1))
-      const r2 = -omega0 * (zeta + Math.sqrt(zeta * zeta - 1))
-      const c2 = -r1 / (r2 - r1)
-      const c1 = 1 - c2
-      return 1 - (c1 * Math.exp(r1 * t) + c2 * Math.exp(r2 * t))
-    }
-    // Underdamped: decaying oscillation toward 1.
-    const omegaD = omega0 * Math.sqrt(1 - zeta * zeta)
-    const envelope = Math.exp(-zeta * omega0 * t)
-    const phase = Math.cos(omegaD * t) + (zeta * omega0) / omegaD * Math.sin(omegaD * t)
-    return 1 - envelope * phase
-  }
-
   const stops: string[] = []
   for (let i = 0; i <= steps; i++) {
-    const tMs = (i / steps) * duration
-    const value = positionAt(tMs)
-    stops.push(value.toFixed(4))
+    const value = i === steps ? 1 : springPosition(s, ((i / steps) * duration) / 1000)
+    stops.push(String(Number(value.toFixed(4))))
   }
   return `linear(${stops.join(', ')})`
 }
@@ -243,24 +264,267 @@ export function toCss(specValue: AnimationSpec): { durationMs: number; easing: s
   }
 }
 
+
+// ── Motion policy ───────────────────────────────────────────────────────────
+
 /**
- * `Element.animate()` (Web Animations API) — jsdom (and so any Vitest/Jest test environment
- * using it) doesn't implement it, and it's absent on some older engines still in the wild.
- * Every component in this package animates through this helper rather than calling
- * `el.animate()` directly: when WAAPI is unavailable, it applies the final keyframe's
- * properties as inline styles immediately (a hard cut to the end state, not a crash) instead
- * of throwing `TypeError: el.animate is not a function`. When WAAPI *is* available, this is a
- * plain passthrough — same `Animation` object, same `.finished` promise, no behavior change.
+ * How much motion the surface may spend right now.
+ *
+ * - `full`: every animation plays as authored.
+ * - `economy`: durations halve and endless loops (idle life, drag hints) play once. For
+ *   low-power or data-saving contexts where motion is still welcome but not free.
+ * - `rest`: nothing animates. Every change still happens, and lands on the state the animation
+ *   would have ended in; transient flourishes (a shake, a bounce) are skipped, since their end
+ *   state is the state they began in. Endless loops stop.
+ */
+export type ConveyMotionLevel = 'full' | 'economy' | 'rest'
+
+const LEVEL_ORDER: Record<ConveyMotionLevel, number> = { full: 0, economy: 1, rest: 2 }
+const policySources = new Map<string, ConveyMotionLevel>()
+const policyListeners = new Set<(level: ConveyMotionLevel) => void>()
+let systemQuery: MediaQueryList | undefined
+let systemWatched = false
+let lastAnnounced: ConveyMotionLevel | undefined
+
+function systemLevel(): ConveyMotionLevel {
+  if (!systemWatched) {
+    systemWatched = true
+    if (typeof matchMedia === 'function') {
+      try {
+        systemQuery = matchMedia('(prefers-reduced-motion: reduce)')
+        systemQuery.addEventListener('change', announce)
+      } catch {
+        systemQuery = undefined
+      }
+    }
+  }
+  return systemQuery?.matches ? 'rest' : 'full'
+}
+
+function effectiveLevel(): ConveyMotionLevel {
+  let level = systemLevel()
+  for (const fed of policySources.values()) {
+    if (LEVEL_ORDER[fed] > LEVEL_ORDER[level]) level = fed
+  }
+  return level
+}
+
+function announce(): void {
+  const level = effectiveLevel()
+  if (level === lastAnnounced) return
+  lastAnnounced = level
+  for (const listener of [...policyListeners]) listener(level)
+}
+
+/**
+ * The surface's motion budget. The effective level is the most restrictive of the person's
+ * `prefers-reduced-motion` setting (which always counts, and maps to `rest`) and every level
+ * other code has fed in under a source name — a battery monitor, a low-frame-rate detector, a
+ * user setting in the host app. A source can only ask for less motion than the system does,
+ * never more.
+ *
+ * ```ts
+ * ConveyMotionPolicy.set('battery', 'economy')
+ * ConveyMotionPolicy.subscribe((level) => console.log(level))
+ * ```
+ */
+export const ConveyMotionPolicy = {
+  /** The effective level right now. */
+  get current(): ConveyMotionLevel {
+    return effectiveLevel()
+  },
+
+  /** Feeds `level` under `source`, replacing that source's earlier level. */
+  set(source: string, level: ConveyMotionLevel): void {
+    policySources.set(source, level)
+    announce()
+  },
+
+  /** Withdraws `source`'s level. */
+  clear(source: string): void {
+    policySources.delete(source)
+    announce()
+  },
+
+  /** Calls `listener` whenever the effective level changes. Returns the unsubscribe function. */
+  subscribe(listener: (level: ConveyMotionLevel) => void): () => void {
+    lastAnnounced ??= effectiveLevel()
+    policyListeners.add(listener)
+    return () => {
+      policyListeners.delete(listener)
+    }
+  },
+}
+
+// ── Animating ───────────────────────────────────────────────────────────────
+
+const KEYFRAME_META = new Set(['offset', 'easing', 'composite'])
+
+function animatedProperties(keyframes: readonly Keyframe[]): Set<string> {
+  const props = new Set<string>()
+  for (const frame of keyframes) {
+    for (const key of Object.keys(frame)) if (!KEYFRAME_META.has(key)) props.add(key)
+  }
+  return props
+}
+
+function endStyles(keyframes: readonly Keyframe[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const last = keyframes[keyframes.length - 1]
+  if (last) {
+    for (const [key, value] of Object.entries(last)) {
+      if (!KEYFRAME_META.has(key) && value !== null && value !== undefined) out[key] = String(value)
+    }
+  }
+  return out
+}
+
+function adjustForLevel(options: KeyframeAnimationOptions, level: ConveyMotionLevel): KeyframeAnimationOptions {
+  if (level !== 'economy') return options
+  const adjusted = { ...options }
+  if (typeof adjusted.duration === 'number') adjusted.duration = Math.max(1, adjusted.duration / 2)
+  if (adjusted.iterations === Infinity) adjusted.iterations = 1
+  return adjusted
+}
+
+interface Tracked {
+  readonly anim: Animation
+  readonly props: ReadonlySet<string>
+}
+
+/** Finite animations that own an element's end state, so a newer one can take over from them. */
+const tracked = new WeakMap<Element, Set<Tracked>>()
+
+function track(el: Element, anim: Animation, props: ReadonlySet<string>): void {
+  const entry: Tracked = { anim, props }
+  let set = tracked.get(el)
+  if (!set) tracked.set(el, (set = new Set()))
+  set.add(entry)
+  const release = () => tracked.get(el)?.delete(entry)
+  anim.addEventListener('finish', release)
+  anim.addEventListener('cancel', release)
+}
+
+/** Cancels tracked animations that touch any of `props`; `commit` first freezes what they drew. */
+function cancelOverlapping(el: Element, props: ReadonlySet<string>, commit: boolean): void {
+  const set = tracked.get(el)
+  if (!set) return
+  for (const entry of [...set]) {
+    if (![...entry.props].some((p) => props.has(p))) continue
+    if (commit) {
+      try {
+        entry.anim.commitStyles()
+      } catch {
+        // Not rendered: nothing was drawn to freeze.
+      }
+    }
+    entry.anim.cancel()
+    set.delete(entry)
+  }
+}
+
+function kebab(property: string): string {
+  return property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+}
+
+function readStyles(el: Element, props: readonly string[]): Record<string, string> {
+  const cs = getComputedStyle(el)
+  const out: Record<string, string> = {}
+  for (const p of props) out[p] = cs.getPropertyValue(kebab(p)).trim()
+  return out
+}
+
+/** The element's computed value of `property` now, or `fallback` where there is no layout engine. */
+export function computedOr(el: Element, property: string, fallback: string): string {
+  const value = getComputedStyle(el).getPropertyValue(kebab(property)).trim()
+  return value === '' ? fallback : value
+}
+
+/**
+ * `Element.animate()` (Web Animations API) behind the motion policy. Every component in this
+ * package animates through this helper or `animateChange` rather than calling `el.animate()`.
+ *
+ * - Under `rest` (see `ConveyMotionPolicy`), or when WAAPI is unavailable (jsdom, old engines),
+ *   nothing plays: a `fill: 'forwards'`/`'both'` animation's final keyframe is written as inline
+ *   style, so the element lands where the animation would have left it; any other animation is
+ *   skipped, because it returns to its starting state anyway. Returns `undefined`.
+ * - Under `economy`, durations halve and endless loops play once.
+ * - `fill: 'forwards'`/`'both'` is honoured without leaving a held animation behind. A held
+ *   fill outranks inline style forever, which silently breaks every later write to the same
+ *   property; so on finish the end state is committed to inline style and the animation is
+ *   cancelled. A newer held animation over the same properties replaces an older one.
+ *
+ * Give every animation both its start and end keyframe. A single keyframe is the animation's
+ * END (Web Animations treats it as offset 1 and animates there from the element's own value),
+ * so an entrance pose written as one frame plays backwards.
  */
 export function safeAnimate(
   el: Element,
   keyframes: Keyframe[],
   options: KeyframeAnimationOptions,
 ): Animation | undefined {
-  if (typeof (el as HTMLElement).animate !== 'function') {
-    const last = keyframes[keyframes.length - 1]
-    if (last) Object.assign((el as HTMLElement).style, last)
+  const level = ConveyMotionPolicy.current
+  const holds = options.fill === 'forwards' || options.fill === 'both'
+  const endless = options.iterations === Infinity
+
+  if (level === 'rest' || typeof (el as HTMLElement).animate !== 'function') {
+    if (holds && !endless && keyframes.length > 1) Object.assign((el as HTMLElement).style, endStyles(keyframes))
     return undefined
   }
-  return (el as HTMLElement).animate(keyframes, options)
+
+  const props = animatedProperties(keyframes)
+  if (holds && !endless) cancelOverlapping(el, props, true)
+
+  const anim = (el as HTMLElement).animate(keyframes, adjustForLevel(options, level))
+  if (holds && !endless) {
+    track(el, anim, props)
+    anim.addEventListener('finish', () => {
+      try {
+        anim.commitStyles()
+      } catch {
+        // Not rendered, so commitStyles refuses; fall back to the authored end state.
+        if (keyframes.length > 1) Object.assign((el as HTMLElement).style, endStyles(keyframes))
+      }
+      anim.cancel()
+    })
+  }
+  return anim
+}
+
+/**
+ * Animates whatever `mutate` changes, from where the element is drawn now to where it ends up.
+ *
+ * `mutate` writes the new state to the element (inline style, classes, attributes) exactly as
+ * if no animation existed, so the DOM is always truthful. This reads each of `props` as
+ * computed before and after, cancels this helper's earlier in-flight animations over them, and
+ * plays `from -> to` with no fill. Because `from` is the value on screen at that instant, an
+ * interrupted animation retargets from where it actually was rather than jumping to its start
+ * or its old end; because `to` is computed after `mutate`, lengths, percentages and `auto` need
+ * no hand arithmetic.
+ *
+ * Plays nothing under `rest`, without WAAPI, when `options.animate` is `false`, or when no
+ * property changed. Returns the animation, if one started.
+ */
+export function animateChange(
+  el: HTMLElement,
+  props: readonly string[],
+  mutate: () => void,
+  options: KeyframeAnimationOptions & { animate?: boolean } = {},
+): Animation | undefined {
+  const { animate = true, ...animationOptions } = options
+  const propSet = new Set(props)
+  const from = readStyles(el, props)
+  cancelOverlapping(el, propSet, false)
+  mutate()
+  const level = ConveyMotionPolicy.current
+  if (!animate || level === 'rest' || typeof el.animate !== 'function') return undefined
+
+  const to = readStyles(el, props)
+  const changed = props.filter((p) => from[p] !== '' && to[p] !== '' && from[p] !== to[p])
+  if (changed.length === 0) return undefined
+
+  const frame = (values: Record<string, string>): Keyframe => Object.fromEntries(changed.map((p) => [p, values[p]!]))
+  const anim = el.animate([frame(from), frame(to)], adjustForLevel(animationOptions, level))
+  track(el, anim, new Set(changed))
+  return anim
 }

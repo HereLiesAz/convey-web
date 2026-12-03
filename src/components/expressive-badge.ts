@@ -2,7 +2,8 @@ import { ConveyExpressiveShape } from '../tokens/expressive-shape.js'
 import { applyShape } from '../tokens/shape.js'
 import { step, applyExpressiveType } from '../tokens/expressive-type.js'
 import { containerFor, contentFor } from '../tokens/color.js'
-import type { ConveyWeight } from '../weight.js'
+import { parseConveyWeight, type ConveyWeight } from '../weight.js'
+import { ConveyElementBase } from '../base.js'
 
 /**
  * Web ports of `conveyance-expressive`'s own `Templates.kt` composable gamut, the same
@@ -10,12 +11,16 @@ import type { ConveyWeight } from '../weight.js'
  * instead of that library's `rank`/`ExpressiveRole` string vocabulary, plain HTML
  * attributes/properties instead of its `ComposableRequest` object.
  *
+ * Rendering is asynchronous (the shape is resolved on demand), so an invalid `weight` is
+ * reported as an unhandled promise rejection (`window` `unhandledrejection`), not as a thrown
+ * error from the attribute write. A badge must render with a valid weight or say so.
+ *
  * `<convey-expressive-badge>` — `ShapeBadge` (`expressive.badge.shape`): a static
  * `ConveyExpressiveShape`-clipped badge. Attributes: `label`, `shape` (a name
  * `ConveyExpressiveShape` resolves), `weight` (default `secondary`), `size` (CSS length,
  * default `64px`).
  */
-export class ConveyExpressiveBadgeElement extends HTMLElement {
+export class ConveyExpressiveBadgeElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['label', 'shape', 'weight', 'size']
   }
@@ -53,7 +58,7 @@ export class ConveyExpressiveBadgeElement extends HTMLElement {
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = (this.getAttribute('weight') as ConveyWeight | null) ?? 'secondary'
+    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
     const size = this.getAttribute('size') ?? '64px'
     const shapeName = this.getAttribute('shape') ?? 'circle'
 
@@ -104,7 +109,7 @@ export function accentWeightFor(weight: ConveyWeight): ConveyWeight {
  * `spark` when the primary shape *is* `burst`, so the two are never identical) -- a fixed
  * choice, matching the original. Attributes: `label`, `shape`, `weight` (default `secondary`).
  */
-export class ConveyExpressiveCompoundBadgeElement extends HTMLElement {
+export class ConveyExpressiveCompoundBadgeElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['label', 'shape', 'weight']
   }
@@ -158,7 +163,7 @@ export class ConveyExpressiveCompoundBadgeElement extends HTMLElement {
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = (this.getAttribute('weight') as ConveyWeight | null) ?? 'secondary'
+    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
     const shapeName = this.getAttribute('shape') ?? 'circle'
     const accentName = shapeName === 'burst' ? 'spark' : 'burst'
     const accentWeight = accentWeightFor(weight)
@@ -179,7 +184,7 @@ export class ConveyExpressiveCompoundBadgeElement extends HTMLElement {
  * `ConveyExpressiveShape`-clipped tile with a title and optional subtitle beneath it.
  * Attributes: `label`, `shape`, `subtitle` (optional), `weight` (default `secondary`).
  */
-export class ConveyExpressiveTileElement extends HTMLElement {
+export class ConveyExpressiveTileElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['label', 'shape', 'subtitle', 'weight']
   }
@@ -224,7 +229,7 @@ export class ConveyExpressiveTileElement extends HTMLElement {
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = (this.getAttribute('weight') as ConveyWeight | null) ?? 'secondary'
+    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
     const shapeName = this.getAttribute('shape') ?? 'circle'
     const content = contentFor(weight)
 

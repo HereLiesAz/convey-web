@@ -1,12 +1,15 @@
+import { ConveyElementBase } from '../base.js'
+import { whenContextReady } from '../context.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape, applyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, type ConveyWeight } from '../weight.js'
+import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from '../weight.js'
 
 /**
  * A weight-aware container surface — the web port of convey's `ConveyCard`.
  *
- * Per the channel table (Part IV of the framework spec), elevation is not a taste choice
+ * Per the Conveyance clause `channels.elevation-reversibility` (reference-binding; see
+ * `docs/SPEC-CLAUSES.md` in `HereLiesAz/Conveyance`), elevation is not a taste choice
  * here — it carries a specific meaning: "things that float can be dismissed; things that
  * are flush cannot." `elevation` should say something true about this card, not just look
  * nice: a card the person can swipe away or that sits above a modal-free flow floats; a
@@ -20,25 +23,30 @@ import { ConveyWeightRegistry, nearestWeightRegistry, type ConveyWeight } from '
  * ```
  *
  * Attributes:
- * - `weight` — this card's position in the visual hierarchy, same as `<convey-list-item>`.
+ * - `weight` — this card's position in the visual hierarchy, same as `<convey-list-item>`
+ *   (default `secondary`; removing it returns to the default, and a value that is not a level
+ *   throws `ConveyViolationError`).
  * - `elevation` — a CSS length for the shadow's blur radius. Use `ConveySize.Elevation`'s
  *   tokens, not an arbitrary value — see the doc above for what it actually communicates.
  * - `min-height` — defaults to `ConveySize.Component.CardMinHeight`.
- * - `clickable` — presence makes the card dispatch a `convey-click` event on click/Enter/Space.
+ * - `clickable` — presence makes the card a focusable `role="button"` that dispatches a
+ *   `convey-click` event on click/Enter/Space. Only keys pressed on the card itself activate
+ *   it: typing in a field inside a card, or pressing Enter on a button inside it, is left
+ *   alone, so a card can wrap a form. Added or removed live.
  */
-export class ConveyCardElement extends HTMLElement {
+export class ConveyCardElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['weight', 'elevation', 'min-height', 'color']
+    return ['weight', 'elevation', 'min-height', 'color', 'clickable']
   }
 
-  #shadow: ShadowRoot
-  #surface: HTMLElement
+  #surface!: HTMLElement
   #registry: ConveyWeightRegistry | undefined
+  #cancelPending: (() => void) | undefined
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; }
         .surface {
@@ -51,10 +59,11 @@ export class ConveyCardElement extends HTMLElement {
         <slot></slot>
       </div>
     `
-    this.#surface = this.#shadow.querySelector('.surface')!
+    this.#surface = shadow.querySelector('.surface')!
     applyShape(this.#surface, ConveyShape.Medium)
     this.#surface.addEventListener('click', () => this.#handleActivate())
     this.#surface.addEventListener('keydown', (e) => {
+      if (e.target !== this.#surface || !this.hasAttribute('clickable')) return
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         this.#handleActivate()
@@ -65,23 +74,28 @@ export class ConveyCardElement extends HTMLElement {
   connectedCallback(): void {
     this.#applyStyle()
     this.#syncClickable()
-    this.#registry = nearestWeightRegistry(this)
-    this.#registry?.register(this, this.#weight())
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#registry = nearestWeightRegistry(this)
+      this.#registerWeight()
+    })
   }
 
   disconnectedCallback(): void {
+    this.#cancelPending?.()
     this.#registry?.unregister(this)
     this.#registry = undefined
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'weight') this.#registry?.register(this, this.#weight())
+    if (name === 'weight') {
+      if (this.#registry !== undefined) this.#registerWeight()
+    } else if (name === 'clickable') this.#syncClickable()
     else this.#applyStyle()
   }
 
-  #weight(): ConveyWeight {
-    return (this.getAttribute('weight') as ConveyWeight | null) ?? 'secondary'
+  #registerWeight(): void {
+    syncWeightRegistration(this.#registry, this, this.getAttribute('weight'), 'secondary')
   }
 
   #applyStyle(): void {
@@ -94,7 +108,11 @@ export class ConveyCardElement extends HTMLElement {
   }
 
   #syncClickable(): void {
-    if (!this.hasAttribute('clickable')) return
+    if (!this.hasAttribute('clickable')) {
+      this.#surface.removeAttribute('role')
+      this.#surface.setAttribute('tabindex', '-1')
+      return
+    }
     this.#surface.setAttribute('role', 'button')
     this.#surface.setAttribute('tabindex', '0')
   }

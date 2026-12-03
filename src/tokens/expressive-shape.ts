@@ -50,22 +50,22 @@ function ensureDefsHost(root: Document | ShadowRoot): SVGSVGElement {
   svg.setAttribute('data-convey-expressive-defs', '')
   svg.style.position = 'absolute'
   svg.style.overflow = 'hidden'
-  if (root instanceof Document) {
-    root.body.appendChild(svg)
-  } else {
-    root.appendChild(svg)
-  }
+  // A document that has not parsed <body> yet still takes the defs host on its root element.
+  if (root instanceof Document) (root.body ?? root.documentElement).appendChild(svg)
+  else root.appendChild(svg)
   return svg
 }
 
 function registerClipPath(root: Document | ShadowRoot, idPrefix: string, name: string, pathData: string): string {
-  const id = `${idPrefix}-${name}`
+  // The name ends up in an element id and a `url(#...)` reference, so only id-safe characters
+  // may pass; anything else cannot select, or break out of, a different shape's def.
+  const id = `${idPrefix}-${name.replace(/[^A-Za-z0-9_-]/g, '_')}`
   let seen = registered.get(root)
   if (!seen) {
     seen = new Set()
     registered.set(root, seen)
   }
-  if (!seen.has(id) || !root.querySelector(`[id="${id}"]`)) {
+  if (!seen.has(id) || !root.getElementById(id)) {
     const svg = ensureDefsHost(root)
     const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath')
     clipPath.setAttribute('id', id)

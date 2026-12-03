@@ -1,4 +1,5 @@
-import { safeAnimate } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { ConveyMotionPolicy, animateChange, safeAnimate } from './tokens/motion.js'
 
 /**
  * The framework's replacement for spinners, progress bars, loading skeletons, and "please
@@ -34,21 +35,32 @@ import { safeAnimate } from './tokens/motion.js'
  * - `fill-color` — the deformation's fill color, any CSS color. Defaults to a low-alpha
  *   overlay so it reads against any content color without callers needing to match their
  *   own palette.
+ * - `label` — the accessible name of the progress indication (default `Progress`).
+ *
+ * While not idle the host carries `aria-busy="true"` and the fill is exposed as a
+ * `progressbar` (with `aria-valuenow` as a percentage when determinate, none when
+ * indeterminate), so the deformation is also stated, not only drawn. Each change animates from
+ * where the fill and compression are drawn right now, so a progress tick extends the bar rather
+ * than re-sweeping it from zero.
+ *
+ * The indeterminate loop follows `ConveyMotionPolicy`: where it may not loop (`rest`, or after
+ * the single pass `economy` allows) the fill rests full-width at half opacity, a "working"
+ * tint that claims no fraction done.
  */
-export class ConveyYieldElement extends HTMLElement {
+export class ConveyYieldElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['state', 'progress', 'period', 'fill-color']
+    return ['state', 'progress', 'period', 'fill-color', 'label']
   }
 
-  #shadow: ShadowRoot
-  #wrapper: HTMLElement
-  #fill: HTMLElement
+  #wrapper!: HTMLElement
+  #fill!: HTMLElement
   #loop: Animation | undefined
+  #unsubscribePolicy: (() => void) | undefined
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
         .wrapper { position: relative; overflow: hidden; }
@@ -59,13 +71,20 @@ export class ConveyYieldElement extends HTMLElement {
         <div class="fill" part="fill"></div>
       </div>
     `
-    this.#wrapper = this.#shadow.querySelector('.wrapper')!
-    this.#fill = this.#shadow.querySelector('.fill')!
+    this.#wrapper = shadow.querySelector('.wrapper')!
+    this.#fill = shadow.querySelector('.fill')!
   }
 
   connectedCallback(): void {
     this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? 'rgba(0, 0, 0, 0.12)'
-    this.#apply()
+    this.#unsubscribePolicy = ConveyMotionPolicy.subscribe(() => this.#apply(false))
+    this.#apply(false)
+  }
+
+  disconnectedCallback(): void {
+    this.#unsubscribePolicy?.()
+    this.#unsubscribePolicy = undefined
+    this.#stopLoop()
   }
 
   attributeChangedCallback(name: string): void {
@@ -74,7 +93,11 @@ export class ConveyYieldElement extends HTMLElement {
       this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? 'rgba(0, 0, 0, 0.12)'
       return
     }
-    this.#apply()
+    if (name === 'label') {
+      this.#fill.setAttribute('aria-label', this.getAttribute('label') ?? 'Progress')
+      return
+    }
+    this.#apply(true)
   }
 
   #state(): 'idle' | 'determinate' | 'indeterminate' {
@@ -94,48 +117,76 @@ export class ConveyYieldElement extends HTMLElement {
     return Number.isFinite(n) && n > 0 ? n : 1100
   }
 
-  #apply(): void {
+  #stopLoop(): void {
     this.#loop?.cancel()
     this.#loop = undefined
+  }
 
+  #expose(state: 'idle' | 'determinate' | 'indeterminate'): void {
+    if (state === 'idle') {
+      this.removeAttribute('aria-busy')
+      for (const a of ['role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow']) this.#fill.removeAttribute(a)
+      return
+    }
+    this.setAttribute('aria-busy', 'true')
+    this.#fill.setAttribute('role', 'progressbar')
+    this.#fill.setAttribute('aria-label', this.getAttribute('label') ?? 'Progress')
+    this.#fill.setAttribute('aria-valuemin', '0')
+    this.#fill.setAttribute('aria-valuemax', '100')
+    if (state === 'determinate') this.#fill.setAttribute('aria-valuenow', String(Math.round(this.#progress() * 100)))
+    else this.#fill.removeAttribute('aria-valuenow')
+  }
+
+  /** `animate` is false for a re-apply that is not a change of state (connect, policy change). */
+  #apply(animate: boolean): void {
+    this.#stopLoop()
     const state = this.#state()
+    this.#expose(state)
+
+    const move = { duration: 200, easing: 'ease-out', animate }
+    animateChange(
+      this.#wrapper,
+      ['transform'],
+      () => {
+        this.#wrapper.style.transform = state === 'idle' ? '' : 'scale(0.97)'
+      },
+      { ...move, duration: 150 },
+    )
 
     if (state === 'idle') {
-      safeAnimate(this.#wrapper, [{ transform: this.#wrapper.style.transform || 'scale(1)' }, { transform: 'scale(1)' }], {
-        duration: 150,
-        easing: 'ease-out',
-        fill: 'forwards',
-      })
-      this.#fill.style.width = '0px'
+      this.#fill.style.opacity = ''
+      animateChange(this.#fill, ['width'], () => (this.#fill.style.width = '0px'), move)
       return
     }
-
-    safeAnimate(this.#wrapper, [{ transform: this.#wrapper.style.transform || 'scale(1)' }, { transform: 'scale(0.97)' }], {
-      duration: 150,
-      easing: 'ease-out',
-      fill: 'forwards',
-    })
 
     if (state === 'determinate') {
-      const target = `${this.#progress() * 100}%`
-      safeAnimate(this.#fill, [{ width: this.#fill.style.width || '0%' }, { width: target }], {
-        duration: 200,
-        easing: 'ease-out',
-        fill: 'forwards',
-      })
+      this.#fill.style.opacity = ''
+      animateChange(this.#fill, ['width'], () => (this.#fill.style.width = `${this.#progress() * 100}%`), move)
       return
     }
 
-    // Indeterminate: a WAAPI keyframe loop (0% -> 100% -> 0%, alternating, infinite) does the
-    // rhythmic fill/unfill directly -- no manual while-true animate-then-await loop needed the
-    // way Compose's coroutine-based Animatable required.
+    // Indeterminate: one WAAPI keyframe loop (0% -> 100% -> 0%, alternating) does the rhythmic
+    // fill/unfill. Where the policy lets nothing loop, rest on the "working" tint instead.
+    const rest = () => {
+      this.#fill.style.width = '100%'
+      this.#fill.style.opacity = '0.5'
+    }
+    this.#fill.style.opacity = ''
+    this.#fill.style.width = '0px'
     const halfPeriod = Math.max(1, Math.floor(this.#period() / 2))
-    this.#loop = safeAnimate(this.#fill, [{ width: '0%' }, { width: '100%' }], {
+    const loop = safeAnimate(this.#fill, [{ width: '0%' }, { width: '100%' }], {
       duration: halfPeriod,
       easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
       iterations: Infinity,
       direction: 'alternate',
-      fill: 'forwards',
+    })
+    if (loop === undefined) {
+      rest()
+      return
+    }
+    this.#loop = loop
+    loop.addEventListener('finish', () => {
+      if (this.#loop === loop) rest()
     })
   }
 }

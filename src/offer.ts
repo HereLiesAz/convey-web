@@ -1,9 +1,11 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { whenContextReady } from './context.js'
+import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import { nearestEscortRegistry } from './escort.js'
 import type { ConveyGate } from './escort.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, type ConveyWeight } from './weight.js'
+import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from './weight.js'
 
 /**
  * The states an offered act moves through — the web port of convey's `ConveyOfferPhase`.
@@ -20,8 +22,9 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  *   attribute), if set, means this act is blocked until `gate.isSatisfied()`; clicking while
  *   blocked performs the Refuse-and-escort sequence instead of dispatching `convey-invoke`.
  * - `interruptible`, if set, means clicking during `phase="progress"` dispatches
- *   `convey-interrupt` instead of doing nothing — Law 4's owed fourth job: a way to stop an
- *   act while it's in flight.
+ *   `convey-interrupt` instead of doing nothing — Interrupt, one of the jobs an element can count toward
+ *   `employment.four-jobs` (no particular job is owed): a way to stop an act while it's in
+ *   flight.
  * - `invite`/`progress`/`success`/`failure`/`interrupted` render from the same element via
  *   named slots, morphing shape/color/size between them (the `morph` grammar meaning) rather
  *   than one being swapped for another.
@@ -46,26 +49,39 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  * </script>
  * ```
  *
- * Attributes: `purpose` (audit label, not rendered — mirrors `ConveyConstruct`'s `purpose`),
- * `phase`, `weight` (default `secondary`), `interruptible`, `target-color`/
+ * Attributes: `purpose` (what the act does, in words: the box's accessible name and what the
+ * phase announcements are about — mirrors `ConveyConstruct`'s `purpose`), `phase`, `weight`
+ * (default `secondary`; a value that is not a level throws `ConveyViolationError`, like
+ * `<convey-weight>`), `interruptible`, `target-color`/
  * `target-content-color` (CSS colors), `target-width`/`target-height` (CSS lengths, unset =
  * wrap content). Does not self-mutate `phase` — the caller owns it, since only the caller's
  * own work knows when it settles, same contract as the Kotlin original.
  *
- * Slots: `invite`, `progress`, `success`, `failure` (falls back to `invite`'s content if
+ * Slots: `invite`, `progress`, `success`, `failure` (falls back to `invite`'s content while
  * empty — the common case where Invite and Failure read identically, "Send"/"Send"),
  * `interrupted`.
+ *
+ * Accessibility: the box is a `role="button"` named by `purpose`, focusable while the act can
+ * be taken (Enter and Space act like a click) and `aria-disabled` while it cannot (`success`,
+ * `interrupted`, and `progress` unless `interruptible`). It carries `aria-busy` during
+ * `progress`, and a polite live region announces each phase change after the first ("<purpose>:
+ * in progress / done / failed / interrupted"), so a person who cannot see the morph still
+ * learns how the act went. A gated act stays focusable, because blocked is a state to be
+ * escorted out of, not a reason to hide the control.
  */
-export class ConveyOfferElement extends HTMLElement {
+export class ConveyOfferElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['phase', 'weight', 'target-color', 'target-content-color', 'target-width', 'target-height']
+    return ['phase', 'weight', 'purpose', 'interruptible', 'target-color', 'target-content-color', 'target-width', 'target-height']
   }
 
-  #shadow: ShadowRoot
-  #box: HTMLElement
+  #shadow!: ShadowRoot
+  #box!: HTMLElement
+  #status!: HTMLElement
   #gate: ConveyGate | null = null
   #weightRegistry: ConveyWeightRegistry | undefined
+  #cancelPending: (() => void) | undefined
   #shape: ConveyShapeToken = ConveyShape.Medium
+  #announcedPhase: ConveyOfferPhase | undefined
 
   constructor() {
     super()
@@ -76,29 +92,43 @@ export class ConveyOfferElement extends HTMLElement {
         .box { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
         .box[data-enabled="true"] { cursor: pointer; }
         .box[data-enabled="false"] { cursor: default; }
+        .box:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
         slot { display: none; }
         slot.active { display: contents; }
+        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
-      <div class="box" part="box">
+      <div class="box" part="box" role="button">
         <slot name="invite"></slot>
         <slot name="progress"></slot>
         <slot name="success"></slot>
         <slot name="failure"></slot>
         <slot name="interrupted"></slot>
       </div>
+      <div class="status" role="status" aria-live="polite"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
+    this.#status = this.#shadow.querySelector('.status')!
     this.#box.addEventListener('click', () => this.#handleClick())
+    this.#box.addEventListener('keydown', (e) => {
+      if (e.target !== this.#box || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      this.#handleClick()
+    })
+    // The failure fallback depends on whether anything is slotted there, which can change later.
+    this.#shadow.querySelector('slot[name="failure"]')!.addEventListener('slotchange', () => this.#applyPhaseVisibility())
   }
 
   connectedCallback(): void {
-    this.#weightRegistry = nearestWeightRegistry(this)
-    this.#weightRegistry?.register(this, this.#weight())
+    this.#cancelPending = whenContextReady(this, () => {
+      this.#weightRegistry = nearestWeightRegistry(this)
+      this.#registerWeight()
+    })
     this.#applyStyle(false)
     this.#applyPhaseVisibility()
   }
 
   disconnectedCallback(): void {
+    this.#cancelPending?.()
     this.#weightRegistry?.unregister(this)
     this.#weightRegistry = undefined
   }
@@ -106,7 +136,12 @@ export class ConveyOfferElement extends HTMLElement {
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
     if (name === 'weight') {
-      this.#weightRegistry?.register(this, this.#weight())
+      this.#applyStyle(true)
+      if (this.#weightRegistry !== undefined) this.#registerWeight()
+      return
+    }
+    if (name === 'purpose' || name === 'interruptible') {
+      this.#applyPhaseVisibility()
       return
     }
     if (name === 'phase') {
@@ -142,8 +177,17 @@ export class ConveyOfferElement extends HTMLElement {
     if (this.isConnected) applyShape(this.#box, value)
   }
 
-  #weight(): ConveyWeight {
-    return (this.getAttribute('weight') as ConveyWeight | null) ?? 'secondary'
+  /**
+   * The fill `target-color`/`target-content-color` fall back to when unset. None here, so a plain
+   * offer paints nothing it was not told to; a subclass whose shape swap needs a fill to be
+   * visible overrides this.
+   */
+  protected defaultColors(): { color?: string; contentColor?: string } {
+    return {}
+  }
+
+  #registerWeight(): void {
+    syncWeightRegistration(this.#weightRegistry, this, this.getAttribute('weight'), 'secondary')
   }
 
   #phase(): ConveyOfferPhase {
@@ -173,53 +217,46 @@ export class ConveyOfferElement extends HTMLElement {
       if (failureSlot.assignedNodes({ flatten: true }).length === 0) activeSlotName = 'invite'
     }
     this.#shadow.querySelector(`slot[name="${activeSlotName}"]`)?.classList.add('active')
-    this.#box.dataset.enabled = String(this.#enabled())
+
+    const enabled = this.#enabled()
+    this.#box.dataset.enabled = String(enabled)
+    this.#box.tabIndex = enabled ? 0 : -1
+    this.#box.setAttribute('aria-disabled', String(!enabled))
+    if (phase === 'progress') this.#box.setAttribute('aria-busy', 'true')
+    else this.#box.removeAttribute('aria-busy')
+    const purpose = this.getAttribute('purpose')
+    if (purpose !== null && purpose !== '') this.#box.setAttribute('aria-label', purpose)
+    else this.#box.removeAttribute('aria-label')
+
+    if (phase !== this.#announcedPhase) {
+      const first = this.#announcedPhase === undefined
+      this.#announcedPhase = phase
+      const outcome = { invite: '', progress: 'in progress', success: 'done', failure: 'failed', interrupted: 'interrupted' }[phase]
+      this.#status.textContent = first || outcome === '' ? '' : `${purpose ?? 'Action'}: ${outcome}`
+    }
   }
 
   #applyStyle(animate: boolean): void {
     applyShape(this.#box, this.#shape)
 
-    const targetColor = this.getAttribute('target-color')
-    const targetContentColor = this.getAttribute('target-content-color')
+    const defaults = this.defaultColors()
+    const targetColor = this.getAttribute('target-color') ?? defaults.color ?? null
+    const targetContentColor = this.getAttribute('target-content-color') ?? defaults.contentColor ?? null
     const targetWidth = this.getAttribute('target-width')
     const targetHeight = this.getAttribute('target-height')
 
-    const apply = () => {
-      if (targetColor !== null) this.#box.style.backgroundColor = targetColor
-      if (targetContentColor !== null) this.#box.style.color = targetContentColor
-      this.#box.style.width = targetWidth ?? ''
-      this.#box.style.height = targetHeight ?? ''
-    }
-
-    if (!animate) {
-      apply()
-      return
-    }
     const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
-    if (targetColor !== null) {
-      const from = getComputedStyle(this.#box).backgroundColor
-      safeAnimate(this.#box, [{ backgroundColor: from }, { backgroundColor: targetColor }], {
-        duration: durationMs,
-        easing,
-        fill: 'forwards',
-      })
-    }
-    if (targetContentColor !== null) {
-      const from = getComputedStyle(this.#box).color
-      safeAnimate(this.#box, [{ color: from }, { color: targetContentColor }], { duration: durationMs, easing, fill: 'forwards' })
-    }
-    if (targetWidth !== null || targetHeight !== null) {
-      const fromWidth = this.#box.style.width || 'auto'
-      const fromHeight = this.#box.style.height || 'auto'
-      safeAnimate(
-        this.#box,
-        [
-          { width: fromWidth, height: fromHeight },
-          { width: targetWidth ?? 'auto', height: targetHeight ?? 'auto' },
-        ],
-        { duration: durationMs, easing, fill: 'forwards' },
-      )
-    }
+    animateChange(
+      this.#box,
+      ['backgroundColor', 'color', 'width', 'height'],
+      () => {
+        if (targetColor !== null) this.#box.style.backgroundColor = targetColor
+        if (targetContentColor !== null) this.#box.style.color = targetContentColor
+        this.#box.style.width = targetWidth ?? ''
+        this.#box.style.height = targetHeight ?? ''
+      },
+      { duration: durationMs, easing, animate },
+    )
   }
 
   #handleClick(): void {
@@ -248,9 +285,10 @@ export class ConveyOfferElement extends HTMLElement {
         { transform: 'translateX(6px)' },
         { transform: 'translateX(0px)' },
       ],
-      { duration: 160, easing: 'ease-out', fill: 'forwards' },
+      { duration: 160, easing: 'ease-out' },
     )
-    await shake?.finished
+    // A cancelled shake (the element left the page) rejects `finished`; the escort still goes.
+    await shake?.finished.catch(() => undefined)
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
 }

@@ -1,4 +1,4 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyGrammar } from './grammar.js'
 
 /**
@@ -16,7 +16,10 @@ import { ConveyGrammar } from './grammar.js'
  *
  * Unlike `ConveyAffordance`, `ConveyLife` never stops on its own. Stop it explicitly (call
  * the returned handle's `stop()`) when the thing it represents actually goes quiet — a badge
- * that breathes forever after its subject has gone offline is a lie the UI is telling.
+ * that breathes forever after its subject has gone offline is a lie the UI is telling. The one
+ * exception is the motion policy: `ConveyMotionPolicy` at `rest` (which includes a person's
+ * `prefers-reduced-motion`) stops every loop and holds the element still, and resumes it if
+ * the level rises again; at `economy` it plays a single cycle.
  *
  * ```ts
  * applyConveyLife(badgeElement, ConveyLife.Breathe({ period: 2600 }))
@@ -110,18 +113,34 @@ export function applyConveyLife(
     }
   }
 
-  const anim = safeAnimate(el, keyframes, {
-    duration: period,
-    easing: 'linear',
-    iterations: Infinity,
-    iterationStart,
+  let anim: Animation | undefined
+  const start = () => {
+    anim?.cancel()
+    anim = safeAnimate(el, keyframes, {
+      duration: period,
+      easing: 'linear',
+      iterations: Infinity,
+      iterationStart,
+    })
+  }
+  const stopAnimation = () => {
+    anim?.cancel()
+    anim = undefined
+  }
+
+  // An idle loop is the one motion that outlives its trigger, so it must also yield to the
+  // policy changing after it started: a person turning on reduced motion mid-session expects
+  // the breathing to stop now, not at the next page load.
+  const unsubscribe = ConveyMotionPolicy.subscribe((level) => {
+    if (level === 'full' || level === 'economy') start()
+    else stopAnimation()
   })
+  start()
 
   return {
     stop: () => {
-      anim?.cancel()
-      el.style.transform = ''
-      el.style.opacity = ''
+      unsubscribe()
+      stopAnimation()
     },
   }
 }
@@ -145,6 +164,11 @@ function defaultPeriod(kind: ConveyLifeProfile['kind']): number {
  * struck (tapped, achieved, completed). Call this after setting up `applyConveyLife` so the
  * burst reads as an amplification of the idle motion, not a replacement for it.
  *
+ * The burst is a transient — it ends where it began, so it holds no fill and leaves the
+ * element's style untouched. A held fill would outrank the idle loop's own animation forever
+ * and freeze it at rest; as a transient the loop resumes underneath the moment it ends.
+ * Skipped under `rest`.
+ *
  * Imperative, not trigger-value-watching: the Kotlin original keys off a `trigger` value
  * changing via `LaunchedEffect(trigger)`, special-casing `trigger == 0 || trigger == false`
  * to avoid firing on first composition with a default sentinel value. There's no composition
@@ -160,18 +184,17 @@ export function triggerConveyLifeBurst(
   const peakScale = options.peakScale ?? 1.35
   const grammar = options.grammar ?? ConveyGrammar.Default
   const recovery = toCss(grammar.get(options.meaning ?? 'delight'))
+  const riseMs = 160
+  const total = riseMs + recovery.durationMs
 
-  const up = safeAnimate(el, [{ transform: el.style.transform || 'scale(1)' }, { transform: `scale(${peakScale})` }], {
-    duration: 160,
-    easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-    fill: 'forwards',
-  })
-  if (up === undefined) return // no WAAPI: safeAnimate already applied scale(peakScale); nothing to chain
-  up.addEventListener('finish', () => {
-    safeAnimate(el, [{ transform: `scale(${peakScale})` }, { transform: 'scale(1)' }], {
-      duration: recovery.durationMs,
-      easing: recovery.easing,
-      fill: 'forwards',
-    })
-  })
+  // One animation, three keyframes: rise, then recover with the grammar's own easing.
+  safeAnimate(
+    el,
+    [
+      { transform: 'scale(1)', offset: 0, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+      { transform: `scale(${peakScale})`, offset: riseMs / total, easing: recovery.easing },
+      { transform: 'scale(1)', offset: 1 },
+    ],
+    { duration: total },
+  )
 }

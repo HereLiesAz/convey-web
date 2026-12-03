@@ -51,10 +51,11 @@ export function hasCollided(a: Vec2, b: Vec2, combinedRadius: number): boolean {
 
 /**
  * A single moving body, integrated with semi-implicit (symplectic) Euler: velocity updates
- * from force first, `damping` is applied multiplicatively to velocity every step (not
- * exponential-decay-correct, but simple and stable for small per-frame `dtSeconds`), then
- * position integrates from the newly damped velocity. One integration step per call --
- * the caller drives it once per animation frame with the real measured frame delta.
+ * from force first, then velocity is damped, then position integrates from the damped
+ * velocity. `damping` is the velocity fraction kept per 1/60 s, applied as
+ * `damping ^ (dtSeconds * 60)`, so a body travels the same way on a 30, 60 or 144 Hz display.
+ * One integration step per call -- the caller drives it once per animation frame with the
+ * real measured frame delta.
  */
 export class ConveyRigidBody {
   #position: Vec2
@@ -64,8 +65,9 @@ export class ConveyRigidBody {
 
   constructor(initialPosition: Vec2, mass = 1, damping = 0.9) {
     this.#position = initialPosition
-    this.mass = mass
-    this.damping = damping
+    // A body with no mass or a damping outside (0, 1] would produce NaN or runaway velocity.
+    this.mass = mass > 0 ? mass : 1
+    this.damping = damping > 0 && damping <= 1 ? damping : 0.9
   }
 
   get position(): Vec2 {
@@ -77,7 +79,8 @@ export class ConveyRigidBody {
   }
 
   applyForce(force: Vec2, dtSeconds: number): void {
-    this.#velocity = Vec2.scale(Vec2.add(this.#velocity, Vec2.scale(force, dtSeconds / this.mass)), this.damping)
+    const kept = Math.pow(this.damping, dtSeconds * 60)
+    this.#velocity = Vec2.scale(Vec2.add(this.#velocity, Vec2.scale(force, dtSeconds / this.mass)), kept)
     this.#position = Vec2.add(this.#position, Vec2.scale(this.#velocity, dtSeconds))
   }
 
@@ -109,6 +112,15 @@ export class ConveySpringMassBody {
 
   get displacement(): number {
     return this.#displacement
+  }
+
+  get velocity(): number {
+    return this.#velocity
+  }
+
+  /** True when both displacement and velocity are within `epsilon` of zero: stepping further changes nothing visible. */
+  isAtRest(epsilon = 0.001): boolean {
+    return Math.abs(this.#displacement) < epsilon && Math.abs(this.#velocity) < epsilon
   }
 
   impulse(strength: number): void {

@@ -8,41 +8,61 @@ framework choice.
 
 ## Building
 
-```
+~~~
 npm install
-npm run build      # tsc --noEmit, then vite library build -> dist/
-npm test           # vitest
-npm run typecheck  # tsc --noEmit only
-```
+npm run build        # tsc --noEmit, then vite library build -> dist/
+npm test             # vitest (all three projects), then scripts/verify-package.mjs
+npm run typecheck    # tsc --noEmit only
+npm run test:unit    # the jsdom project only
+npm run test:browser # the real-Chromium project only
+npm run test:package # pack the tarball and check it, against the current dist/
+~~~
 
-CI (`.github/workflows/build.yml`) runs `npm ci && npm run build && npm test` — treat that
-workflow as the source of truth for how this project is built if this document and it ever
-disagree.
+`npm test` needs a Chromium that Playwright can launch; its `pretest` (`scripts/ensure-chromium.mjs`) installs one when none is present, because the central hand-off workflow runs only `npm ci`, `npm run build` and `npm test`.
+It runs three Vitest projects (`vitest.config.ts`): `unit` (jsdom, `test/`), `browser` (headless
+Chromium, `test-browser/`) and `browser-reduced-motion` (the same engine with
+`prefers-reduced-motion: reduce` on, for `test-browser/*.reduced.test.ts`). Then
+`scripts/verify-package.mjs` packs the tarball (the `prepare` script builds first) and checks
+that every `package.json` export target exists, that no data `.map` ships, that Node can
+import `dist/convey-web.js` and `dist/kinetic.js` (importing on a server must not throw), and
+that a scratch TypeScript consumer compiles against the packed types with `skipLibCheck: false`.
+
+CI: `.github/workflows/ci.yml` runs `npm ci`, installs Chromium, then `npm run build` and
+`npm test`. `.github/workflows/build.yml` is a centrally managed hand-off stub: it runs
+nothing itself and only points at a result that `HereLiesAz/workflows` reports as a commit
+status, so it is not evidence that this repository's tests ran. `pages.yml` builds and
+deploys the demo. `jules-review.yml`/`jules-triage.yml` are `workflow_call`-only (no caller in
+this repository); they only run for `OWNER`/`MEMBER`/`COLLABORATOR` authors and hand the
+author's text to the agent as delimited untrusted data.
 
 ## Demo / repo page
 
-[`demo/index.html`](demo/index.html) is a plain, framework-free HTML page exercising every
-component and mechanism in this package — tokens (including a live `ConveyType` specimen with
-`wght`/`wdth`/`SERF`/`GRAD` sliders — the whole page itself renders in Azrienoch, loaded via
-`@font-face` from `./fonts/Azrienoch-VF.woff2`), weight enforcement, all nine visual
-components, Escort/Reversal/Yield/Migration/Offer, affordance/interaction/life, and the
-kinetic-typography layer — its ~4MB-gzipped data starts fetching automatically on page load (no
-button to click), with the demos below activating live once it resolves: a live
-`<convey-kinetic-text>`, a `<convey-kinetic-sentence>` with an editable sentence
-input showing each word's real classification, and a `<convey-svo-scene>` with an editable
-sentence and four example buttons demonstrating different verb-timeline shapes (continuous
-Motion, MannerAgent, Contact, and a no-motion Emotion fallback) — including one documented
-example ("The dog carried the stick") that deliberately demonstrates the heuristic chunker's
-known limitation live (WordNet really does have a verb sense of "dog"). It imports the library
-directly via `<script type="module">` from `./convey-web.js`/`./convey-web.css`/`./kinetic.js`
-(no bundler of its own), so it only works once those sit next to it — which is exactly what
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) does: build the library, copy
-every `dist/*.js`/`dist/*.css` output (including the kinetic entry point and its data chunks)
-and `demo/fonts/` (the vendored `Azrienoch-VF.woff2` + its OFL notice) alongside a copy of
-`demo/index.html` as `index.html`, and deploy that directory to GitHub
-Pages on every push to `main` that touches `demo/`, `src/`, or the build config. Live at
+[`demo/index.html`](demo/index.html) is a plain, framework-free page that is itself one product
+built from the library, not a catalogue of it. The hero is a single Heroic `<convey-offer>`;
+acting on it grows the app out of it (`<convey-origin>`/`<convey-enter>`). The app has three
+destinations behind a `<convey-navigation-bar>`: an Inbox that composes switch, chip, badge,
+list-item, top-bar and avatar with Reversal (delete), Escort (an empty recipient sends you to the
+field), Offer (send) and exactly one Heroic; Words, where the lexicon fetch is the Tell (a
+`<convey-yield>` on the title while it loads, no text spinner), the prose is a `<convey-body>`,
+and a `<convey-svo-scene>` with a `<convey-segmented-control>` of verbs starts when it scrolls
+into view and keeps its object on stage; and Weight, a live hero-of-the-hill ladder driven by a
+`ConveyWeightRegistry({ enforce: false })`. A corner button pauses motion through
+`ConveyMotionPolicy`, and `prefers-reduced-motion` is honoured. The page carries no captions or
+instructions. The whole page renders in Azrienoch from `./fonts/Azrienoch-VF.woff2`. It imports
+the library directly via `<script type="module">` from `./convey-web.js`/`./convey-web.css`/
+`./kinetic.js` (no bundler of its own), so it only works once those sit next to it, which is
+what [`.github/workflows/pages.yml`](.github/workflows/pages.yml) does: build the library, copy
+every `dist/*.js`/`dist/*.css` output (including the kinetic entry point and its data chunks),
+`demo/fonts/` (the vendored `Azrienoch-VF.woff2` and its OFL notice) and
+`THIRD_PARTY_NOTICES.md` (WordNet's licence must accompany the data) alongside a copy of
+`demo/index.html` as `index.html`, and deploy that directory to GitHub Pages on every push to
+`main` that touches `demo/`, `src/`, the notices or the build config. Live at
 <https://hereliesaz.github.io/convey-web/> (requires the repo's Pages source set to "GitHub
 Actions" under Settings → Pages, a one-time manual step this workflow can't perform on its own).
+Checked in headless Chromium at 390px and 1440px (no horizontal overflow, the SVO collision
+on stage), with reduced motion, and with the lexicon chunks blocked then released (the prose
+stays readable, the title offers a retry, and the scene re-renders once data lands). Those
+checks were run by hand against a build of the page, not by a test that ships in this repo.
 
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
@@ -56,7 +76,7 @@ same enforcement rules, ported vocabulary rather than a fresh design:
 
 - `tokens/motion.ts` — `ConveyMotion`: named springs (`Snappy`/`Standard`/`Deliberate`/`Elastic`/
   `Heroic`), tweens (`Exit`/`Enter`), `Interrupt` (a snap), the duration scale, and easing curves —
-  values ported bit-for-bit from `convey`'s `ConveyMotion.kt`. CSS has no native spring easing, so
+  values equal to `convey`'s `ConveyMotion.kt` (compared by reading both files). CSS has no native spring easing, so
   `springToLinearEasing()` samples a damped harmonic oscillator into a CSS `linear()` easing
   function (Baseline 2023+) — the only way to get spring motion out of a declarative
   `transition`/`animation`, with no per-frame JS stepping.
@@ -139,7 +159,9 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
 
 `components/` holds the concrete visual components — every one of `convey`'s first batch, ported
-bit-for-bit from the same Kotlin source:
+from the same Kotlin source (the vocabulary and most behaviour carry over, but it is not a
+line-for-line port; the web-specific parts,
+such as keyboard operation, ARIA and form association, are this port's own):
 
 - `avatar.ts` — `<convey-avatar>`: circular identity, falls back to name initials (capped at two)
   when nothing is slotted.
@@ -149,13 +171,13 @@ bit-for-bit from the same Kotlin source:
   `box-shadow` (`0px` collapses to `none`, not a zero-blur shadow that still paints).
 - `chip.ts` — `<convey-chip>`: selectable tag, morphs background/content color on `selected`;
   `convey-remove` is deliberately not wired to any removal mechanism itself.
-- `design.ts` — `<convey-design>`/`<convey-design-page>`/`ConveyDesignSolver`: Part XI of the
-  Conveyance Manifesto ("The Design Block") — automatic composition for a block of
+- `design.ts` — `<convey-design>`/`<convey-design-page>`/`ConveyDesignSolver`: the Design Block
+  (Conveyance clauses `design.premise` to `design.limits`) — automatic composition for a block of
   semantic-level text lines (`title`/`header1`/`header2`/`header3`/`body`), solving
   size/weight/condensation/tracking so the block's silhouette reads as balanced (hierarchy-balance
   mode for freestanding lines, column-fill mode plus the column-targeting/mirror-fallback rules
   for lines in a column relationship). `<convey-design-page>` promotes the same rules one level
-  (§11.7): multiple blocks (`blocks`, a JS property of line arrays) relate to each other the way
+  (`design.cross-block`): multiple blocks (`blocks`, a JS property of line arrays) relate to each other the way
   lines within one block do, reusing `targetColumnFor`/the mirror-fallback rule unchanged rather
   than a separate mechanism, plus height-balancing when a block has fewer lines than the blocks
   before it. `ConveyDesignSolver` (`solveBlock`/`solvePage`) is pure, dependency-free math and
@@ -172,10 +194,10 @@ bit-for-bit from the same Kotlin source:
   approximation. Each line's `motion` (`'none'`/`'kinetic'`/`'sentence'`, default `'none'`)
   optionally routes it through `<convey-kinetic-text>`/`<convey-kinetic-sentence>` from the
   separate `kinetic/` entry point (created via `document.createElement`, never statically
-  imported, so this stays in the main bundle) — per §4.2 of the manifesto, text animation is
+  imported, so this stays in the main bundle) — per `text.animation-offered`, text animation is
   offered, never assumed. A line with `isAct` set ignores `motion` and always renders through
   `<convey-act-text>` (`decoration.ts`) instead.
-- `decoration.ts` — `<convey-act-text>`: Part IV §4.2, "Text as an Act" — the Decoration channel.
+- `decoration.ts` — `<convey-act-text>`: `text.act-decoration` ("Text as an Act") — the Decoration channel.
   A persistent visual marker (`text-decoration: underline`) on text that is itself an Act, plus a
   one-time Tell burst through `<convey-kinetic-text>` (same opt-in `kinetic/` bundle-boundary
   pattern as `design.ts`'s motion) for an unpracticed instance, gated by a `ConveyPracticeRegistry`
@@ -197,8 +219,8 @@ bit-for-bit from the same Kotlin source:
   library's `weight`/`ConveyColor` vocabulary rather than that library's `rank`/`ExpressiveRole`
   strings or its `ComposableRequest` object — the same re-parametrization convey's own Kotlin
   `ConveyExpressiveBadge.kt` applies. `accentWeightFor()` is the compound badge's 3-cycle
-  (hero→primary→secondary→hero) picking the accent shape's container color, ported unchanged
-  from the Kotlin side's identically-named function.
+  (hero→primary→secondary→hero) picking the accent shape's container color, the same cycle as
+  the Kotlin side's identically-named function.
 - `expressive-offer.ts` — `<convey-expressive-offer>`: a plain subclass of `ConveyOfferElement`
   (a distinct registered tag, not a customized built-in) that sets the inherited `shape`
   property to a different `ConveyExpressiveShape` per `phase` (`rest-shape`/`busy-shape`/
@@ -246,21 +268,26 @@ sources:
   public `shape` JS property (`ConveyShapeToken`, default `ConveyShape.Medium`) — mirroring
   `ConveyOffer`'s own `targetShape` parameter on the Kotlin side, which this element was missing
   entirely until `components/expressive-offer.ts` needed it as a real consumer.
-- `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: Law 2 continuity for
+- `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: `continuity.antecedent` for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
-  translate transform), instead of appearing from nowhere. Same honest caveat as the Kotlin
-  original: not visually verified against a real display in this environment.
+  translate transform), instead of appearing from nowhere. The mechanics are tested in headless
+  Chromium (`test-browser/layout.test.ts`: the origin records its child's box, the transform
+  starts on the origin's rectangle and ends on the destination's own box); how the motion feels on
+  a real display has not been judged. Both hosts are `display: contents`, so they measure and move
+  their first element child.
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
-- `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`: Law 4 — every
-  element does at least `minimumJobs` (default 4) declared jobs, or is honestly `ambient`
-  (budgeted per surface). Faithfully reproduces a real asymmetry from the Kotlin original:
-  unlike `ConveyWeightRegistry`, `<convey-system>` does *not* provide a default
-  `ConveyEmploymentRegistry` — an unprovided `<convey-employment>` gets its own fresh, unshared
-  registry rather than one shared with siblings, matching
-  `staticCompositionLocalOf { ConveyEmploymentRegistry() }`'s own per-reader default.
-- `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: §6.3 practice-decay —
+- `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`:
+  `employment.four-jobs` — every element does at least `minimumJobs` (default 4) declared jobs,
+  or is honestly `ambient` (`employment.ambient`). Two places this port is behind canon: the
+  per-surface ambient budget (`ambientBudget`) is a rule canon has since retired
+  (`employment.ambient-budget`) that this port still enforces, and the job list has the original
+  eleven where `employment.jobs` now has twelve (no `receive`). `<convey-system>` provides one
+  `ConveyEmploymentRegistry` for every descendant, so the budget is counted per surface; a
+  `<convey-employment>` with no `<convey-system>` above it gets its own fresh, unshared registry,
+  as `convey`'s `staticCompositionLocalOf { ConveyEmploymentRegistry() }` default does.
+- `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: `practice.decay` —
   an element's recorded operation count decays a motion's ceremony (a tween shortens, a spring
   stiffens) toward a floor, never fully removing it.
 
@@ -287,8 +314,8 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
 - `life.ts` — `ConveyLife`/`applyConveyLife`/`triggerConveyLifeBurst`: continuous idle motion
   (Breathe/Twinkle/Wobble) for chrome that should never look inert, distinct from
   `ConveyAffordance` (teaches once, then stops) — `ConveyLife` never stops on its own.
-- `scroll-parallax.ts` — `ConveyScrollParallax`/`ConveyScrollParallaxController`: Part XII
-  (§12.5, "The Body Block") of the Conveyance Manifesto's scroll-linked-animation
+- `scroll-parallax.ts` — `ConveyScrollParallax`/`ConveyScrollParallaxController`:
+  `body.scroll-entrance` ("The Body Block") — the scroll-linked-animation
   infrastructure — genuinely new, not a port of anything that already existed on either
   platform. `ConveyScrollParallax` is pure, dependency-free math (`entranceProgress`/
   `translation`) identical in shape to `convey`'s own `ConveyScrollParallax.kt`, so both
@@ -299,6 +326,41 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
   directly, skipping any framework re-render — the same "read position, write a transform"
   discipline `convey`'s `Modifier.conveyScrollParallax` gets from `graphicsLayer`'s draw-phase
   state reads.
+
+### Cross-cutting infrastructure
+
+- `base.ts` — `ConveyElementBase`: every element extends this rather than `HTMLElement`, which
+  does not exist on a server, so importing the package from a server module does not throw. Every
+  `customElements.define` is guarded the same way. `scripts/verify-package.mjs` imports both
+  entry points in Node to keep this true (the kinetic classes too).
+- `context.ts` — `whenContextReady(el, run)`: HTML parsed before any module runs upgrades
+  elements in definition order, so a descendant can connect before `<convey-system>` is defined.
+  A component that needs the nearest registry waits on `customElements.whenDefined('convey-system')`
+  when an undefined `convey-system` ancestor exists, and cancels on disconnect (a throw after the
+  wait is reported with `reportError`, as a `connectedCallback` throw is). `grammarOf` lives here,
+  not in `system.ts`, to keep `enter.ts` and `system.ts` out of an import cycle (the cycle made
+  `<convey-system>` upgrade fail with a temporal-dead-zone error depending on import order).
+- `tokens/motion.ts` — `ConveyMotionPolicy` (`full`/`economy`/`rest`): `prefers-reduced-motion`
+  maps to `rest`, named sources can only ask for less, and endless loops (idle life, the drag
+  hint, the indeterminate yield) stop. `safeAnimate` honours it and is the only place a held
+  `fill` is handled: the end state is committed to inline style on finish and the animation is
+  cancelled, because a held fill outranks inline style forever. `animateChange` is the FLIP-style
+  helper (read computed before and after a mutation, play with no fill) that makes interrupted
+  transitions retarget from where the element is drawn. Give every animation both keyframes: a
+  lone keyframe is the animation's END, so an entrance written as one frame plays backwards.
+- Weight validation: `syncWeightRegistration` throws `ConveyViolationError` for an unknown
+  `weight` after leaving the registry consistent; colour-only components use
+  `parseConveyWeight`. The expressive badges render asynchronously, so an invalid weight there
+  surfaces as an unhandled rejection rather than a thrown error.
+- Form and keyboard semantics are part of each component's contract, not decoration:
+  `<convey-switch>` is a form-associated `role="switch"` (`auto` makes it toggle itself for plain
+  forms); clickable cards, list items and chips activate only on keys pressed on the surface
+  itself; segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
+  and act text are focusable buttons. `<convey-escorted>` blocks in the capture phase, so a
+  blocked act (click, Enter in a field, programmatic `click()`) never reaches its handler or
+  form. `requestSubmit(submitter)` does not click the submitter, so it bypasses an escort.
+- `<convey-design>`: `column` places each row and `mirrored` is marked; the DOM measurer measures
+  at the weight a line will render at and re-solves when `document.fonts` finishes loading.
 
 ### `kinetic/` — the WordNet+VerbNet-backed kinetic-typography layer
 
@@ -319,6 +381,11 @@ data — same discipline `convey`'s own Kotlin data follows).
   loadConveyVerbData()`) — the Kotlin original's data is compiled into the binary and can
   afford a synchronous `by lazy`; this port's data is a separate fetched/bundled asset, so
   every classification function throws until loading resolves.
+- `lexicons.ts`/`lexicon-state.ts` — `loadConveyLexicons()` loads both blobs; a rejected load is
+  never cached, so the next call retries, and an explicitly supplied blob replaces earlier data.
+  `lexiconsLoaded()`/`subscribeLexicons()` let components re-render when data arrives.
+- `motion.ts` — how the kinetic elements consult the shared `ConveyMotionPolicy` (`rest` stills
+  them; `prefers-reduced-motion` sets `rest`) plus a per-element `motion="off"`.
 - `noun.ts` — `ConveyNounLexicon`: the same WordNet-data/Simplified-Lesk shape as `verb.ts`,
   classifying animacy and count/mass instead. Returns `null` (not `Unclassified` — nouns have
   no catch-all case) when a word can't be resolved.
@@ -327,55 +394,58 @@ data — same discipline `convey`'s own Kotlin data follows).
   consumes, symplectic-Euler-integrated, no external physics dependency — same hand-scoped
   primitive set as the Kotlin original's `foundation/ConveyForceDynamics.kt`, ported by direct
   translation (self-contained, no data dependency, no web-platform gap to navigate).
-- `kinetic-text.ts` — `<convey-kinetic-text>` (per-glyph idle motion + `triggerBurst()`, the
+- `kinetic-text.ts` — `<convey-kinetic-text>` (per-grapheme idle motion via `Intl.Segmenter`,
+  so emoji and combining marks stay whole; the glyph spans are `aria-hidden` and one visually
+  hidden node carries the text; `triggerBurst()`, the
   imperative equivalent of the Kotlin original's `triggerKey`-change detection since there's no
   composition lifecycle to hook a key comparison into) and `<convey-kinetic-sentence>` (per-word
   motion from `ConveyVerbLexicon`'s classification of each word, each word its own
   `<convey-kinetic-text>` instance so within-word stagger still applies).
 - `svo-scene.ts` — `<convey-svo-scene>` and `parseSvoHeuristic()`: splits a sentence into
   subject/verb/object via a heuristic chunker (deliberately not a real syntactic parser — see
-  its own doc comment for a live example of the resulting limitation), classifies the nouns
-  and verb, and drives `force-dynamics.ts` via a `requestAnimationFrame` loop to animate the
+  its own doc comment for a live example of the resulting limitation; a comma, semicolon or colon
+  ends a clause), classifies the nouns and verb, and drives `force-dynamics.ts` to animate the
   subject toward the object (translate, collide, squash/stretch, gait bob/tilt for an animate
-  subject). Falls back to `<convey-kinetic-sentence>` when the heuristic can't split the
-  sentence or the verb has no spatial component.
-- `body.ts` — `<convey-body>`/`ConveyBodyClassifier`: Part XII (§12.5) of the Conveyance
-  Manifesto, "The Body Block" — a body-prose sibling to `design.ts`'s heading-hierarchy
-  primitive, for `paragraph`/`quote` roles rather than semantic levels. Additive only (never
-  overrides conventional semantic delegation) and mandatory rather than opt-in: every word
-  inside a `<convey-body>` gets one classification pass (reusing `ConveyVerbLexicon`/
-  `ConveyNounLexicon`, the same WordNet+VerbNet engine `kinetic-text.ts` already uses) that
-  drives both its idle motion (`toConveyLife()`, unchanged from `kinetic-text.ts`'s own
-  mapping — "one motion grammar for text, not two") and its font weight, fluidly per word
-  rather than fixed per level (`ConveyBodyClassifier.verbWeightDelta`/`nounWeightDelta` are a
-  deliberate, coarse three-bucket judgment call, same spirit as `design.ts`'s own
-  `inkScore` — not empirically validated). Each line also gets a mandatory §12.5 scroll-linked
-  parallax entrance via `scroll-parallax.ts`, direction keyed to role: `paragraph` enters
-  horizontal, `quote` vertical. `<convey-body>` brings its own scroll container (an internal
-  `.viewport` div wired to a `ConveyScrollParallaxController`) rather than reading an
-  externally-supplied scroll state. Unlike `design.ts`'s motion (optional, only opportunistically
-  touching the kinetic bundle via a runtime `customElements.get()` check), classification here
-  is load-bearing for the block's own layout, so `body.ts` lives in the `kinetic/` entry point
-  as a hard dependency, not the main bundle — matching the async-data reality below: it renders
-  plain text immediately, then re-renders once `Promise.all([loadConveyVerbData(),
-  loadConveyNounData()])` resolves. Wired into `demo/index.html`'s `#body` section and actually
-  visually verified: a headless-Chromium screenshot (Playwright's bundled Chromium, no display)
-  of the built demo page shows real per-word weight variation once the kinetic engine finishes
-  loading — heavy-verb-class words ("sprints", "chasing") render bolder than cognition-verb-class
-  words ("considered", "weighing") within the same rendered line, matching the Kotlin sibling's
-  own verified output.
+  subject). The stage is measured from the element (`scene-height`, optional `scene-width`), the
+  object is kept inside it and the subject's travel is scaled to fit, so the collision is always
+  on stage. The `requestAnimationFrame` loop keeps its handle, stops when the bodies settle
+  (`convey-svo-settled` fires), pauses while off screen or in a hidden tab, and is cancelled on
+  disconnect; integration is frame-rate independent. `replay()` runs it again. At `rest` motion
+  the scene renders its final layout without running the loop. It renders plain text until the
+  lexicons load and re-renders when they do. Falls back to `<convey-kinetic-sentence>` when the
+  heuristic can't split the sentence or the verb has no spatial component.
+- `body.ts` — `<convey-body>`/`ConveyBodyClassifier`: the Body Block, a body-prose sibling to
+  `design.ts`'s heading-hierarchy primitive, for `paragraph`/`quote` roles rather than semantic
+  levels. The Conveyance repository drafted it as Parts XI-XII (commit 27339e6); its text now lives under
+  the stable ids `body.premise` to `body.limits` in `docs/SPEC-CLAUSES.md`, which `body.ts`'s doc
+  comment cites. Each
+  row is a real `<p>`/`<blockquote>` with one `<span>` per word and real space text nodes, so
+  the text stays selectable and screen readers read prose. One classification pass over every
+  word (the same WordNet+VerbNet engine as `kinetic-text.ts`) drives the word's idle motion
+  (`toConveyLife()`) and its font weight, fluidly per word (`verbWeightDelta`/`nounWeightDelta`
+  are a deliberate, coarse three-bucket judgment call, not empirically validated). The weights
+  are type, so they stay under reduced motion; the movement does not. Light-DOM `<p>`/
+  `<blockquote>` children are read as lines and kept in sync by a `MutationObserver`. Lines
+  enter as they come into view: scroll-linked through `ConveyScrollParallaxController` when the
+  element is its own scroll container (given a CSS height smaller than its text), otherwise a
+  one-shot entrance per line, and a block that does not scroll never clips a held line, which
+  would keep it out of the observer's sight. `load` is `connect` (default), `visible` or
+  `manual`; `retry()` tries a failed load again, `convey-lexicon-error` fires on failure, and
+  `data-lexicon` reads `idle | loading | ready | failed`. It renders plain text first and
+  re-renders when data arrives. It lives in the `kinetic/` entry point because classification
+  is load-bearing for its layout. The demo's `#body` section was checked in headless Chromium:
+  heavy-verb words ("sprints", "chasing") render bolder than cognition-verb words
+  ("considered", "weighing") in the same line.
 
-The data-generation pipeline (`scripts/generate-lexicon-data.mjs`) is a from-scratch
-reconstruction of `convey`'s own (undocumented, not-checked-into-that-repo) `codegen.py` --
-built from that repo's docs' prose description of the algorithm plus direct inspection of the
-raw WordNet/VerbNet file formats, not a port of code that was never available to read. Its
-output was validated against every specific example `convey`'s own docs cite (breathe→Body
-overridden to SubtleBody via VerbNet's `breathe-40.1.2`, run→MannerAgent via `run-51.3`,
-person/animal as the animacy roots, water as a Mass noun) and its synset/lemma counts land
-almost exactly on the noun counts convey's own SVO doc cites — see
-`src/kinetic/data/README.md`'s own "fidelity" section for the full account, including where
-this reconstruction is a good-faith approximation rather than a guaranteed byte-for-byte match
-(the VerbNet-refinement priority rule in particular).
+The data pipeline (`scripts/lexicon-pipeline.mjs`, driven by `scripts/generate-lexicon-data.mjs`)
+is a reconstruction of `convey`'s generator, which is not checked into that repository, so it is
+measured rather than assumed: `node scripts/lexicon-parity.mjs` diffs the blobs against the
+sibling's compiled ones and `test/fixtures/kotlin-parity-known.json` pins the reviewed result
+(noun data identical; verb domains, lemma order and exceptions identical; 1494 of the sibling's
+1502 refined verb senses match, 8 differ in class and 2 are refined only here). Which side is
+right for those 10 senses is not established. The refinement rules, the override order (last class
+id by code unit wins) and the licence-header handling are documented in
+`src/kinetic/data/README.md`.
 
 Several real jsdom-vs-real-browser gaps were found and fixed while writing these mechanisms'
 tests, all guarded the same way `safeAnimate()` guards `Element.animate()`: `scrollIntoView()`
@@ -403,28 +473,29 @@ stack. Documented directly on `ConveyWeightRegistry.register()`.
 **Built, tested:** the full tokens/grammar/weight enforcement layer, every component from
 `convey`'s first concrete-visual-component batch (the same 9 listed in `convey/AGENTS.md`), all
 six framework-named "Replaces X" mechanisms (Escort/Reversal/Yield/Migration/Offer/Enter),
-Employment (Law 4)/Practice-decay (§6.3) enforcement, the remaining supporting primitives —
+Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement, the remaining supporting primitives —
 `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`, `ConveyMorph`, `ConveyLife` — and
 now the WordNet/VerbNet-backed kinetic-typography layer (`ConveyVerbLexicon`/`ConveyNounLexicon`,
 the pure-math force-physics primitives, `<convey-kinetic-text>`/`<convey-kinetic-sentence>`/
 `<convey-svo-scene>`) as a separate `@hereliesaz/convey-web/kinetic` entry point,
 `ConveyType` — this library's official typeface (Azrienoch, a multiplex variable font),
-the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), Part XII's
+the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), the Body Block's
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — 340 tests, `npm run build` and `npm test` both pass
-clean, 0 `npm audit` vulnerabilities.
+`components/expressive-offer.ts`) — `npm test` passes: 641 unit tests (the kinetic ones
+included) and 57 real-Chromium tests across the browser and reduced-motion projects, then the
+package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
+`package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
+the emitted types pass the package check). The CI workflow runs the same commands.
 
-**Not yet done:** nothing from `convey`'s current inventory — every mechanism/enforcement
-primitive and the kinetic-typography layer are now ported. Two honest, documented gaps within
-what IS built: `ConveyMorph` uses CSS's native shape interpolation rather than a from-scratch
-path-sampling engine (covers fewer shape-pair transitions than the Kotlin original — see its
-own doc comment), and the kinetic layer's data-generation pipeline
-(`scripts/generate-lexicon-data.mjs`) is a from-scratch reconstruction of `convey`'s own
-undocumented `codegen.py` rather than a port of it (that script was never checked into the
-Kotlin repo to read) — validated against every specific example the Kotlin docs cite, but not
-diffed synset-by-synset against real `codegen.py` output. See `src/kinetic/data/README.md`.
+**Not yet done:** two honest gaps within what is built. `ConveyMorph` uses CSS's native shape
+interpolation rather than a from-scratch path-sampling engine (fewer shape-pair transitions
+than the Kotlin original — see its own doc comment). And the kinetic data pipeline is a
+reconstruction of `convey`'s undocumented generator, matching it on all but 10 refined verb
+senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
+replays, and dragging a verb onto a sentence.
 
 ## License
 

@@ -1,4 +1,5 @@
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { ConveyElementBase } from './base.js'
+import { animateChange, toCss } from './tokens/motion.js'
 import { grammarOf } from './system.js'
 
 /**
@@ -37,21 +38,25 @@ import { grammarOf } from './system.js'
  * - `content-padding` — inset from the corner (default `16px`).
  *
  * Uses the `navigate` grammar meaning for the relocation — it IS a move to a new place —
- * and `morph` for the size change, same as the Kotlin original.
+ * and `morph` for the size change, same as the Kotlin original. Both animate from where the
+ * control is drawn right now, so toggling `empty` mid-flight reverses from the current
+ * position instead of jumping.
+ *
+ * The compact control sits flush inside the corner: its own edge, not its centre, is
+ * `content-padding` from the container's edge.
  */
-export class ConveyMigrationElement extends HTMLElement {
+export class ConveyMigrationElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
     return ['empty', 'corner', 'full-size', 'compact-size', 'content-padding']
   }
 
-  #shadow: ShadowRoot
-  #contentSlotWrap: HTMLElement
-  #controlBox: HTMLElement
+  #contentSlotWrap!: HTMLElement
+  #controlBox!: HTMLElement
 
   constructor() {
     super()
-    this.#shadow = this.attachShadow({ mode: 'open' })
-    this.#shadow.innerHTML = `
+    const shadow = this.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
       <style>
         :host { display: block; position: relative; width: 100%; height: 100%; }
         .content-wrap { position: absolute; inset: 0; }
@@ -64,8 +69,8 @@ export class ConveyMigrationElement extends HTMLElement {
       <div class="content-wrap" part="content"><slot name="content"></slot></div>
       <div class="control-box" part="control-box"><slot name="creation-control"></slot></div>
     `
-    this.#contentSlotWrap = this.#shadow.querySelector('.content-wrap')!
-    this.#controlBox = this.#shadow.querySelector('.control-box')!
+    this.#contentSlotWrap = shadow.querySelector('.content-wrap')!
+    this.#controlBox = shadow.querySelector('.control-box')!
   }
 
   connectedCallback(): void {
@@ -127,41 +132,39 @@ export class ConveyMigrationElement extends HTMLElement {
     const size = empty ? this.#fullSize() : this.#compactSize()
     const padding = this.#padding()
 
-    // Matches BiasAlignment's own math: the control box's *center* sits at
-    // ((1+bias)/2) of the container along each axis, so translate(-50%, -50%) always
-    // recenters the box on that computed point regardless of the box's own size. `padding`
-    // then insets that point away from whichever edge `bias` leans toward (none at center).
+    // The control box is centred on its anchor point by translate(-50%, -50%), so the anchor is
+    // the container's ((1+bias)/2) point pulled inward by the padding plus half the box: that
+    // leaves the box's own edge, not its centre, `padding` from the container edge.
     const inset = (percent: number, bias: number) =>
-      bias < 0 ? `calc(${percent}% + ${padding})` : bias > 0 ? `calc(${percent}% - ${padding})` : `${percent}%`
+      bias < 0
+        ? `calc(${percent}% + ${padding} + ${size} / 2)`
+        : bias > 0
+          ? `calc(${percent}% - ${padding} - ${size} / 2)`
+          : `${percent}%`
     const targetLeft = inset(leftPercent, hBias)
     const targetTop = inset(topPercent, vBias)
 
-    if (!animate) {
-      this.#controlBox.style.left = targetLeft
-      this.#controlBox.style.top = targetTop
-      this.#controlBox.style.width = size
-      this.#controlBox.style.height = size
-      this.#controlBox.style.transform = 'translate(-50%, -50%)'
-      return
-    }
-
     const navigate = toCss(grammarOf(this).get('navigate'))
     const morph = toCss(grammarOf(this).get('morph'))
-    const fromLeft = this.#controlBox.style.left || targetLeft
-    const fromTop = this.#controlBox.style.top || targetTop
-    const fromSize = this.#controlBox.style.width || size
-
-    safeAnimate(this.#controlBox, [{ left: fromLeft, top: fromTop }, { left: targetLeft, top: targetTop }], {
-      duration: navigate.durationMs,
-      easing: navigate.easing,
-      fill: 'forwards',
-    })
-    safeAnimate(this.#controlBox, [{ width: fromSize, height: fromSize }, { width: size, height: size }], {
-      duration: morph.durationMs,
-      easing: morph.easing,
-      fill: 'forwards',
-    })
     this.#controlBox.style.transform = 'translate(-50%, -50%)'
+    animateChange(
+      this.#controlBox,
+      ['left', 'top'],
+      () => {
+        this.#controlBox.style.left = targetLeft
+        this.#controlBox.style.top = targetTop
+      },
+      { duration: navigate.durationMs, easing: navigate.easing, animate },
+    )
+    animateChange(
+      this.#controlBox,
+      ['width', 'height'],
+      () => {
+        this.#controlBox.style.width = size
+        this.#controlBox.style.height = size
+      },
+      { duration: morph.durationMs, easing: morph.easing, animate },
+    )
   }
 }
 
