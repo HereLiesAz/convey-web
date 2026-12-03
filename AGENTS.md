@@ -123,8 +123,10 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   build serves the file from. See `THIRD_PARTY_NOTICES.md` for the font's license, which
   travels with it as `fonts/Azrienoch-OFL.txt`.
 - `grammar.ts` — `ConveyGrammar`: the meaning→spec vocabulary contract, `ConveyGrammar.Default`
-  with the same eight meanings as `ConveyGrammar.kt` (`navigate`/`reveal`/`confirm`/`dismiss`/
-  `morph`/`load`/`error`/`delight`), fail-fast `get()` on an undeclared meaning, `audit()`.
+  with eight meanings (`navigate`/`reveal`/`confirm`/`dismiss`/`morph`/`load`/`error`/`delight`),
+  fail-fast `get()` on an undeclared meaning, `audit()`. **Parity gap:** `convey`'s
+  `ConveyGrammar.kt` declares eleven, adding `refuse`, `yield` and `tell`; this port does not have
+  them yet, so its Refuse shake and Yield timings are hard-coded rather than read from the grammar.
 - `weight.ts` — `ConveyWeight` (`'heroic' | 'primary' | 'secondary' | 'tertiary' |
   'supporting'`) and `ConveyWeightRegistry`. This is the canonical framework's **five-level
   Act-emphasis outline** (`CONVEYANCE-FRAMEWORK.md` §11 and Appendix B), not the older
@@ -151,9 +153,11 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   the imperative registry API (for a framework adapter's own `useEffect`/`onMounted`) and a
   ready-made `<convey-weight weight="heroic">` custom element that does the same registration
   via `connectedCallback`/`disconnectedCallback` for framework-free HTML. **Parity note:**
-  `convey`'s Kotlin `ConveyWeight.kt` still carries the old four-level enum and `maxPrimary`
-  quota as of this change — the two ports are deliberately out of parity here until the Kotlin
-  side lands the same spec fix, and convey-web is the spec-accurate one.
+  `convey`'s Kotlin `ConveyWeight.kt` now has the same five levels and no quota. Two differences
+  remain: Kotlin reports a contest to a handler and throws only under `strict = true`, waits
+  `SETTLE_MILLIS` before reporting, and counts only elements placed on screen with a non-empty
+  area; this port throws when `enforce` is on, reports at once, and counts every registered
+  element.
 - `system.ts` — `ConveySystemElement` (`<convey-system>`): the root that activates enforcement —
   the web port of `ConveyProvider`/`ConveySystem`. A descendant looks up its nearest
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
