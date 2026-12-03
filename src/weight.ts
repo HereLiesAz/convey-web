@@ -452,6 +452,7 @@ export class ConveyWeightBinding {
   readonly #reflect: string
   readonly #fallback: ConveyWeight | undefined
   readonly #onPresent: ((weight: ConveyWeight | undefined) => void) | undefined
+  readonly #declared: () => string | null
   #registry: ConveyWeightRegistry | undefined
   #ready = false
   #placed = true
@@ -469,6 +470,11 @@ export class ConveyWeightBinding {
       fallback?: ConveyWeight
       /** Called after the presented level changes, once the binding is connected. */
       onPresent?: (weight: ConveyWeight | undefined) => void
+      /**
+       * Where the declaration comes from, when not only the attribute. `<convey-offer>` reads its
+       * `act`'s emphasis here and falls back to the attribute. Default: the attribute.
+       */
+      declared?: () => string | null
     } = {},
   ) {
     this.#host = host
@@ -477,6 +483,8 @@ export class ConveyWeightBinding {
     this.#reflect = options.reflect ?? 'resolved-weight'
     this.#fallback = options.fallback
     this.#onPresent = options.onPresent
+    const attribute = this.#attribute
+    this.#declared = options.declared ?? (() => host.getAttribute(attribute))
   }
 
   /** The registry this binding registered into, once connected. */
@@ -490,7 +498,7 @@ export class ConveyWeightBinding {
    */
   get presented(): ConveyWeight | undefined {
     if (this.#registry !== undefined) return this.#registry.resolvedWeight(this.#id)
-    const raw = this.#host.getAttribute(this.#attribute)
+    const raw = this.#declared()
     return isConveyWeight(raw) ? raw : this.#fallback
   }
 
@@ -530,7 +538,7 @@ export class ConveyWeightBinding {
   sync(): void {
     if (!this.#ready) return
     try {
-      syncWeightRegistration(this.#registry, this.#id, this.#host.getAttribute(this.#attribute), this.#fallback, this.#placed)
+      syncWeightRegistration(this.#registry, this.#id, this.#declared(), this.#fallback, this.#placed)
     } finally {
       this.#present()
     }

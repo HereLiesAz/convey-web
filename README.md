@@ -45,6 +45,41 @@ first, enforcement first.
   damped-harmonic-oscillator model Compose's `spring()` animates and emits a CSS `linear()`
   easing function — spring motion via a declarative `transition`, no per-frame JS.
 
+## Acts first
+
+The same Act model as the canon's reference library (`conveyance-core`): declare what a person
+can do and what it changes, and the offer derives its emphasis, its gate and escort, its motion
+meaning and its reversal instead of taking them as loose attributes.
+
+~~~ts
+import { ConveyAct, ConveyActGate } from '@hereliesaz/convey-web'
+
+const restore = ConveyAct.create({ id: 'message.restore', subject: 'message.41', into: 'inbox' })
+offer.act = ConveyAct.destroy({
+  id: 'message.delete',
+  subject: 'message.41',
+  target: 'inbox',
+  inverse: restore, // required: leaving it out does not compile, and throws for plain JS
+  emphasis: 'secondary',
+  requires: [new ConveyActGate('owner', 'owner-field', () => isOwner())],
+})
+offer.addEventListener('convey-invoke', (e) => {
+  const { reversal } = e.detail // a reversible destroy must sit inside a <convey-reversal>
+  reversal.state.destroy(reversal.item)
+})
+~~~
+
+~~~html
+<convey-reversal label="Message">
+  <div slot="content"><convey-offer purpose="Delete"><span slot="invite">Delete</span></convey-offer></div>
+</convey-reversal>
+~~~
+
+A destruction with nothing to bring it back is declared with `ConveyAct.destroyIrreversibly`.
+The reversal's window comes from the act's scope (10 s for an item) unless the page sets
+`window-ms`. Verbs whose meaning this library's grammar does not have yet (create, destroy,
+alter, send) carry no meaning rather than a borrowed one; see [AGENTS.md](AGENTS.md).
+
 ## Getting started
 
 ~~~bash
@@ -125,7 +160,8 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
-`scripts/lexicon-parity.mjs`). `npm test` runs 661 unit tests, 59 tests in headless Chromium
+`scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
+that `<convey-offer act>` builds from. `npm test` runs 705 unit tests, 63 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

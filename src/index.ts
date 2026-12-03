@@ -63,8 +63,37 @@ export { ConveyYieldElement } from './yield.js'
 
 export { ConveyMigrationElement } from './migration.js'
 
+export {
+  ConveyAct,
+  ConveyActGate,
+  ConveyPlace,
+  ConveyActSignatures,
+  ConveyActMeanings,
+  verbOf,
+  signatureOf,
+  reducedSignature,
+  meaningOf,
+  baseWeightOf,
+  actWeightOf,
+  resolveActEmphasis,
+  reversalWindowMillis,
+  defaultReversalWindows,
+} from './act.js'
+export type {
+  ConveyActScope,
+  ConveyActEmphasis,
+  ConveyConsequence,
+  ConveyConsequences,
+  ConveyConsequenceKind,
+  ConveyActVerb,
+  ConveyActAnchor,
+  ConveyActSignature,
+  ConveyActWeight,
+  ConveyReversalWindows,
+} from './act.js'
+
 export { ConveyOfferElement } from './offer.js'
-export type { ConveyOfferPhase } from './offer.js'
+export type { ConveyOfferPhase, ConveyOfferInvokeDetail } from './offer.js'
 
 export {
   ConveyOriginRegistry,

@@ -5,7 +5,9 @@ import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.j
 import { grammarOf } from './system.js'
 import { nearestEscortRegistry } from './escort.js'
 import type { ConveyGate } from './escort.js'
-import { ConveyWeightBinding, type ConveyWeight } from './weight.js'
+import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
+import { composedClosest } from './context.js'
+import { ConveyAct, reversalWindowMillis, type ConveyActVerb } from './act.js'
 
 /**
  * The states an offered act moves through — the web port of convey's `ConveyOfferPhase`.
@@ -13,6 +15,19 @@ import { ConveyWeightBinding, type ConveyWeight } from './weight.js'
  * separate toast for `success`.
  */
 export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | 'interrupted'
+
+/**
+ * `convey-invoke`'s `detail` when the offer carries an `act`. Without one the event carries no
+ * detail, as before.
+ */
+export interface ConveyOfferInvokeDetail {
+  readonly act: ConveyAct
+  readonly verb: ConveyActVerb
+  /** The act's meaning in the grammar vocabulary, or `undefined` when it has none (`ConveyActMeanings`). */
+  readonly meaning: string | undefined
+  /** The `<convey-reversal>` this offer sits in, or `null`. Always set for a reversible destruction. */
+  readonly reversal: Element | null
+}
 
 /**
  * The framework's `Act`, offered — the web port of convey's `ConveyOffer`: one declaration
@@ -31,6 +46,35 @@ export type ConveyOfferPhase = 'invite' | 'progress' | 'success' | 'failure' | '
  *
  * A *destructive* act's required inverse is not a parameter here — it is `<convey-reversal>`
  * wrapping this element, with a `convey-invoke` listener calling `state.destroy(item)`.
+ *
+ * ### Built from an Act
+ *
+ * `act` (a JS property, a `ConveyAct` from `act.ts`) declares the act itself, and the offer
+ * derives from it what the attributes and the `gate` property otherwise say piecemeal:
+ *
+ * - **weight**: the act's `emphasis` is the declared level (registered, resolved and reflected as
+ *   `resolved-weight` exactly as the attribute would be). While `act` is set the `weight`
+ *   attribute is ignored; clear `act` and it applies again.
+ * - **gate and escort**: the act's `requires`. A click while any gate is unmet refuses and
+ *   escorts to the first unmet gate's `livesAt` (the `<convey-gate-location identity>` with that
+ *   value). The `gate` property is ignored while `act` is set.
+ * - **meaning**: `convey-invoke`'s `detail` is a `ConveyOfferInvokeDetail` carrying the act, its
+ *   verb and its grammar meaning, so the listener animates the consequence with
+ *   `grammarOf(offer).get(detail.meaning)` instead of picking a meaning by name. Verbs the
+ *   grammar has no meaning for give `undefined` (see `ConveyActMeanings`). The offer's own
+ *   phase morph stays `morph`: that is one element changing state, not the consequence.
+ * - **reversal**: a reversible destruction (`ConveyAct.destroy`, which always has an inverse)
+ *   must be offered from inside a `<convey-reversal>` (the item it destroys, `behavior.ghost`).
+ *   Connecting it, or setting such an act while connected, anywhere else throws
+ *   `ConveyViolationError` (from `connectedCallback` that is reported, as for weight). When the
+ *   reversal has no `window-ms` of its own, the offer sets it to `reversalWindowMillis(act)`
+ *   (10 s for an item); an explicit `window-ms` wins. The reversal is `detail.reversal`, so the
+ *   listener calls `detail.reversal.state.destroy(detail.reversal.item)`, and the residue's
+ *   restore is where the act's `inverse` is rendered. The offer does not call `destroy` itself:
+ *   the caller owns the work, as with `phase`. A destruction declared with
+ *   `destroyIrreversibly` has nothing to restore and is not required to sit in a reversal.
+ *   Only "inside" is checked: an offer's slots are its phase content, so a reversal inside an
+ *   offer would vanish with the phase and is not a place for a residue.
  *
  * ```html
  * <convey-offer purpose="Send the invoice" weight="primary" phase="invite">
@@ -79,8 +123,12 @@ export class ConveyOfferElement extends ConveyElementBase {
   #box!: HTMLElement
   #status!: HTMLElement
   #gate: ConveyGate | null = null
+  #act: ConveyAct | null = null
+  /** The `window-ms` this offer last wrote onto its reversal, so a later act can replace it. */
+  #wroteWindow: string | undefined
   readonly #weight = new ConveyWeightBinding(this, {
     fallback: 'secondary',
+    declared: () => this.#act?.emphasis ?? this.getAttribute('weight'),
     onPresent: () => {
       if (this.#styled) this.#applyStyle(true)
     },
@@ -126,11 +174,12 @@ export class ConveyOfferElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    upgradeProperties(this, ['gate', 'shape'])
+    upgradeProperties(this, ['gate', 'shape', 'act'])
     this.#weight.connect()
     this.#applyStyle(false)
     this.#styled = true
     this.#applyPhaseVisibility()
+    this.#bindReversal()
   }
 
   disconnectedCallback(): void {
@@ -162,6 +211,25 @@ export class ConveyOfferElement extends ConveyElementBase {
 
   set gate(value: ConveyGate | null) {
     this.#gate = value
+  }
+
+  /**
+   * The act this offer offers, or `null` (the default) for an offer configured by attributes and
+   * `gate`. See "Built from an Act" above. Anything other than a `ConveyAct` or `null` throws
+   * `ConveyViolationError`.
+   */
+  get act(): ConveyAct | null {
+    return this.#act
+  }
+
+  set act(value: ConveyAct | null) {
+    if (value !== null && value !== undefined && !ConveyAct.isAct(value)) {
+      throw new ConveyViolationError('<convey-offer>.act must be a ConveyAct made by one of its factories, or null.')
+    }
+    this.#act = value ?? null
+    if (!this.isConnected) return
+    this.#weight.sync()
+    this.#bindReversal()
   }
 
   /**
@@ -278,12 +346,51 @@ export class ConveyOfferElement extends ConveyElementBase {
     }
     if (!this.#enabled()) return
 
+    const act = this.#act
+    if (act !== null) {
+      const blocking = act.blockingGate()
+      if (blocking !== null) {
+        void this.#refuseAndEscort(blocking.livesAt)
+        return
+      }
+      const detail: ConveyOfferInvokeDetail = {
+        act,
+        verb: act.verb,
+        meaning: act.meaning,
+        reversal: composedClosest(this, 'convey-reversal'),
+      }
+      this.dispatchEvent(new CustomEvent('convey-invoke', { detail }))
+      return
+    }
+
     const satisfied = this.#gate?.isSatisfied() ?? true
     if (satisfied) {
       this.dispatchEvent(new CustomEvent('convey-invoke'))
       return
     }
     void this.#refuseAndEscort(this.#gate!.identity)
+  }
+
+  /**
+   * A reversible destruction needs the `<convey-reversal>` its inverse is rendered by, and that
+   * reversal's window comes from the act's scope unless it states its own.
+   */
+  #bindReversal(): void {
+    const act = this.#act
+    if (act === null || act.consequence.kind !== 'destroy' || act.inverse === null) return
+    const reversal = composedClosest(this, 'convey-reversal')
+    if (reversal === null) {
+      throw new ConveyViolationError(
+        `<convey-offer> offers "${act.id}", a reversible destruction, outside any <convey-reversal>. ` +
+          'Offer it from inside the <convey-reversal> of the item it destroys, so its residue can be ' +
+          'pulled back (behavior.ghost), or declare it with ConveyAct.destroyIrreversibly if nothing can bring it back.',
+      )
+    }
+    const current = reversal.getAttribute('window-ms')
+    if (current !== null && current !== this.#wroteWindow) return
+    const derived = String(reversalWindowMillis(act))
+    this.#wroteWindow = derived
+    if (current !== derived) reversal.setAttribute('window-ms', derived)
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
