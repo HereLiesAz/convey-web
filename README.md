@@ -121,7 +121,7 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
-`scripts/lexicon-parity.mjs`). `npm test` runs 641 unit tests, 57 tests in headless Chromium
+`scripts/lexicon-parity.mjs`). `npm test` runs 661 unit tests, 59 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 
