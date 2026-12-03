@@ -129,6 +129,36 @@ export type {
   ConveyTetherBox,
   ConveyTetherGeometry,
 } from './tether.js'
+export {
+  ConveyScrubFieldElement,
+  ConveyScrubFieldJobs,
+  scrubMetrics,
+  scrubCompatible,
+  scrubConstrain,
+  scrubTravel,
+  scrubResolve,
+  scrubValueFor,
+  scrubAllows,
+  scrubKeySteps,
+  scrubDecimals,
+  scrubFormat,
+  scrubParse,
+  scrubCommit,
+  scrubTetherColor,
+  scrubArrivalFraction,
+  SCRUB_LINGER_MS,
+} from './components/scrub-field.js'
+export type {
+  ConveyScrubAxis,
+  ConveyScrubDirection,
+  ConveyScrubShape,
+  ConveyScrubSize,
+  ConveyScrubMetrics,
+  ConveyScrubPoint,
+  ConveyScrubChangeDetail,
+  ConveyScrubKey,
+  ConveyScrubCommit,
+} from './components/scrub-field.js'
 
 export {
   ConveyOriginRegistry,

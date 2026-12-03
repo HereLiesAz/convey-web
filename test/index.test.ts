@@ -13,6 +13,7 @@ describe('package entry point (src/index.ts)', () => {
       'convey-design-page', 'convey-segmented-control', 'convey-top-bar', 'convey-navigation-bar',
       'convey-expressive-badge', 'convey-expressive-compound-badge', 'convey-expressive-tile',
       'convey-expressive-offer', 'convey-fuse', 'convey-shoal', 'convey-summons', 'convey-tether',
+      'convey-scrub-field',
     ]
     for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
   })
@@ -26,6 +27,7 @@ describe('package entry point (src/index.ts)', () => {
     expect(customElements.get('convey-shoal')).toBe(api.ConveyShoalElement)
     expect(customElements.get('convey-summons')).toBe(api.ConveySummonsElement)
     expect(customElements.get('convey-tether')).toBe(api.ConveyTetherElement)
+    expect(customElements.get('convey-scrub-field')).toBe(api.ConveyScrubFieldElement)
   })
 
   it('exports the runtime vocabulary a consumer is told about', () => {

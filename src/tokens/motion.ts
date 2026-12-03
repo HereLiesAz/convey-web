@@ -171,8 +171,10 @@ export function isCriticallyDamped(s: SpringSpec): boolean {
 /**
  * Position of a unit-mass damped harmonic oscillator released from rest at 0 and settling on
  * 1 — the same model Compose's `spring()` animates. `tSeconds` is time since release.
+ *
+ * @internal Exported for `<convey-scrub-field>`, which needs to know when its spring arrives.
  */
-function springPosition(s: SpringSpec, tSeconds: number): number {
+export function springPosition(s: SpringSpec, tSeconds: number): number {
   const omega0 = Math.sqrt(s.stiffness)
   const zeta = s.dampingRatio
   const t = tSeconds
