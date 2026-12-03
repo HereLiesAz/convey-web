@@ -7,7 +7,8 @@ Multiplatform) — same vocabulary, same enforcement rules, framework-agnostic W
 instead of Compose composables.
 
 **[Live demo →](https://hereliesaz.github.io/convey-web/)** — one small product built from this
-package (not a catalogue of it), built by [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
+package (not a catalogue of it): a black-on-black composer where Send is the only Heroic act,
+sent messages can be recalled and pinned, and type alone carries the hierarchy. Built by [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
 from [`demo/index.html`](demo/index.html).
 
 ~~~ts
@@ -146,10 +147,11 @@ await Promise.all([loadConveyVerbData(), loadConveyNounData()])
 <convey-svo-scene sentence="The cheetah chased the gazelle"></convey-svo-scene>
 ~~~
 
-Try it live in the [demo](https://hereliesaz.github.io/convey-web/) — the Words tab loads the
-data as you arrive and runs a real `<convey-svo-scene>` over four verbs with different
-timeline shapes. Motion follows `ConveyMotionPolicy` (and `prefers-reduced-motion`), and a
-failed data load leaves the text readable and retryable.
+Try it live in the [demo](https://hereliesaz.github.io/convey-web/), a composer: the verb data
+loads on your first keystroke and each message you send renders through
+`<convey-kinetic-sentence>`, so the words the classifier reads as verbs move. Motion follows
+`ConveyMotionPolicy` (and `prefers-reduced-motion`), and a failed data load leaves the messages
+readable and is retried on the next send.
 
 ## What's actually here today
 
