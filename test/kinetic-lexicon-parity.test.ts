@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -53,8 +53,14 @@ describe('kotlinBlob', () => {
 describe.skipIf(!existsSync(join(DEFAULT_KOTLIN_DIR, 'ConveyVerbData.kt')))(
   'the shipped data against the sibling Kotlin library',
   () => {
-    const report = compareLexicons(readWebBlobs(), readKotlinBlobs(DEFAULT_KOTLIN_DIR))
-    const known = JSON.parse(readFileSync(KNOWN, 'utf8'))
+    // Read in beforeAll, not in the suite body: vitest still evaluates the body of a skipped
+    // suite, and the sibling's files are exactly what is missing when it is skipped.
+    let report: ReturnType<typeof compareLexicons>
+    let known: unknown
+    beforeAll(() => {
+      report = compareLexicons(readWebBlobs(), readKotlinBlobs(DEFAULT_KOTLIN_DIR))
+      known = JSON.parse(readFileSync(KNOWN, 'utf8'))
+    })
 
     it('differs from the sibling in exactly the reviewed list, no more and no less', () => {
       expect(summarize(report)).toEqual(known)
