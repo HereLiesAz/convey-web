@@ -2,7 +2,7 @@ import { ConveyExpressiveShape } from '../tokens/expressive-shape.js'
 import { applyShape } from '../tokens/shape.js'
 import { step, applyExpressiveType } from '../tokens/expressive-type.js'
 import { containerFor, contentFor } from '../tokens/color.js'
-import { parseConveyWeight, type ConveyWeight } from '../weight.js'
+import { ConveyWeightBinding, parseConveyWeight, type ConveyWeight } from '../weight.js'
 import { ConveyElementBase } from '../base.js'
 
 /**
@@ -11,9 +11,17 @@ import { ConveyElementBase } from '../base.js'
  * instead of that library's `rank`/`ExpressiveRole` string vocabulary, plain HTML
  * attributes/properties instead of its `ComposableRequest` object.
  *
+ * Each badge is a weighted element: inside a `<convey-system>` it registers its `weight` into
+ * the nearest `ConveyWeightRegistry` like `<convey-card>` does (so a `heroic` badge takes part in
+ * hero-of-the-hill), and paints from the level it *presents* — the resolved weight, one rung
+ * lower while two visible Heroics contest the slot — re-rendering when that changes. Outside a
+ * registry it paints its declaration. The presented level is reflected as `resolved-weight`; the
+ * declared `weight` is never rewritten.
+ *
  * Rendering is asynchronous (the shape is resolved on demand), so an invalid `weight` is
  * reported as an unhandled promise rejection (`window` `unhandledrejection`), not as a thrown
- * error from the attribute write. A badge must render with a valid weight or say so.
+ * error from the attribute write; the registry holds the `secondary` default meanwhile. A
+ * badge must render with a valid weight or say so.
  *
  * `<convey-expressive-badge>` — `ShapeBadge` (`expressive.badge.shape`): a static
  * `ConveyExpressiveShape`-clipped badge. Attributes: `label`, `shape` (a name
@@ -35,6 +43,7 @@ export class ConveyExpressiveBadgeElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
         .box {
           box-sizing: border-box;
           display: flex;
@@ -48,17 +57,31 @@ export class ConveyExpressiveBadgeElement extends ConveyElementBase {
     this.#label = this.#shadow.querySelector('.label')!
   }
 
+  readonly #weight = new ConveyWeightBinding(this, {
+    fallback: 'secondary',
+    throwInvalid: false,
+    onPresent: () => void this.#render(),
+  })
+
   connectedCallback(): void {
     void this.#render()
+    this.#weight.connect()
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) void this.#render()
+  disconnectedCallback(): void {
+    this.#weight.disconnect()
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (!this.isConnected) return
+    void this.#render()
+    if (name === 'weight') this.#weight.sync()
   }
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
+    parseConveyWeight(this.getAttribute('weight'), 'secondary') // rejects for an unknown level
+    const weight = this.#weight.presented ?? 'secondary'
     const size = this.getAttribute('size') ?? '64px'
     const shapeName = this.getAttribute('shape') ?? 'circle'
 
@@ -125,6 +148,7 @@ export class ConveyExpressiveCompoundBadgeElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; position: relative; width: ${COMPOUND_SIZE_PX}px; height: ${COMPOUND_SIZE_PX}px; }
+        :host([hidden]) { display: none; }
         .accent {
           position: absolute;
           top: ${ACCENT_OFFSET_PX}px;
@@ -153,17 +177,31 @@ export class ConveyExpressiveCompoundBadgeElement extends ConveyElementBase {
     this.#label = this.#shadow.querySelector('.label')!
   }
 
+  readonly #weight = new ConveyWeightBinding(this, {
+    fallback: 'secondary',
+    throwInvalid: false,
+    onPresent: () => void this.#render(),
+  })
+
   connectedCallback(): void {
     void this.#render()
+    this.#weight.connect()
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) void this.#render()
+  disconnectedCallback(): void {
+    this.#weight.disconnect()
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (!this.isConnected) return
+    void this.#render()
+    if (name === 'weight') this.#weight.sync()
   }
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
+    parseConveyWeight(this.getAttribute('weight'), 'secondary') // rejects for an unknown level
+    const weight = this.#weight.presented ?? 'secondary'
     const shapeName = this.getAttribute('shape') ?? 'circle'
     const accentName = shapeName === 'burst' ? 'spark' : 'burst'
     const accentWeight = accentWeightFor(weight)
@@ -200,6 +238,7 @@ export class ConveyExpressiveTileElement extends ConveyElementBase {
     this.#shadow.innerHTML = `
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
         .box {
           box-sizing: border-box;
           display: flex;
@@ -219,17 +258,31 @@ export class ConveyExpressiveTileElement extends ConveyElementBase {
     this.#subtitle = this.#shadow.querySelector('.subtitle')!
   }
 
+  readonly #weight = new ConveyWeightBinding(this, {
+    fallback: 'secondary',
+    throwInvalid: false,
+    onPresent: () => void this.#render(),
+  })
+
   connectedCallback(): void {
     void this.#render()
+    this.#weight.connect()
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) void this.#render()
+  disconnectedCallback(): void {
+    this.#weight.disconnect()
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (!this.isConnected) return
+    void this.#render()
+    if (name === 'weight') this.#weight.sync()
   }
 
   async #render(): Promise<void> {
     await ConveyExpressiveShape.ensureLoaded()
-    const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
+    parseConveyWeight(this.getAttribute('weight'), 'secondary') // rejects for an unknown level
+    const weight = this.#weight.presented ?? 'secondary'
     const shapeName = this.getAttribute('shape') ?? 'circle'
     const content = contentFor(weight)
 

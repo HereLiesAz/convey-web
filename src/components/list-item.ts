@@ -1,8 +1,7 @@
 import { ConveyElementBase } from '../base.js'
-import { whenContextReady } from '../context.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
-import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } from '../weight.js'
+import { ConveyWeightBinding } from '../weight.js'
 
 /**
  * A single row: the most common visual object in any product — the web port of convey's
@@ -25,6 +24,8 @@ import { ConveyWeightRegistry, nearestWeightRegistry, syncWeightRegistration } f
  *   a value that is not a level throws `ConveyViolationError`). Registers itself into the nearest ancestor
  *   `ConveyWeightRegistry` on connect, the same enforcement `<convey-weight>` provides,
  *   because this component IS the weighted element rather than wrapping one.
+ * - `resolved-weight` (reflected, read-only) — the level this row presents: its declaration, or
+ *   one rung lower while two visible Heroics contest the slot. Style from this, not `weight`.
  * - `clickable` — presence makes the row a focusable `role="button"` that dispatches a
  *   `convey-click` event on click/Enter/Space. Only keys pressed on the row itself activate it,
  *   so a slotted button or field (a trailing action, an inline input) keeps its own keys.
@@ -39,8 +40,7 @@ export class ConveyListItemElement extends ConveyElementBase {
   }
 
   #row!: HTMLElement
-  #registry: ConveyWeightRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  readonly #weight = new ConveyWeightBinding(this, { fallback: 'secondary' })
 
   constructor() {
     super()
@@ -48,6 +48,7 @@ export class ConveyListItemElement extends ConveyElementBase {
     shadow.innerHTML = `
       <style>
         :host { display: block; }
+        :host([hidden]) { display: none; }
         .row {
           display: flex;
           align-items: center;
@@ -84,28 +85,18 @@ export class ConveyListItemElement extends ConveyElementBase {
   connectedCallback(): void {
     this.#row.style.minHeight = this.getAttribute('min-height') ?? ConveySize.Component.ListItem
     this.#syncClickable()
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#registry = nearestWeightRegistry(this)
-      this.#registerWeight()
-    })
+    this.#weight.connect()
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#registry?.unregister(this)
-    this.#registry = undefined
+    this.#weight.disconnect()
   }
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'weight') {
-      if (this.#registry !== undefined) this.#registerWeight()
-    } else if (name === 'clickable') this.#syncClickable()
+    if (name === 'weight') this.#weight.sync()
+    else if (name === 'clickable') this.#syncClickable()
     else this.#row.style.minHeight = this.getAttribute('min-height') ?? ConveySize.Component.ListItem
-  }
-
-  #registerWeight(): void {
-    syncWeightRegistration(this.#registry, this, this.getAttribute('weight'), 'secondary')
   }
 
   #syncClickable(): void {

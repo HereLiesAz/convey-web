@@ -46,6 +46,12 @@
  * outline can actually present. This mirrors the framework's own `act.emphasis` /
  * `resolvedEmphasis()` split.
  *
+ * Only *placed* registrations count — elements on screen with a non-empty area, convey's own
+ * rule — so a hidden or zero-size element neither occupies the heroic slot nor is demoted
+ * (`setPlaced`). `subscribe` reports every change of a resolved weight, and every element that
+ * registers a weight reflects the level it presents as its `resolved-weight` attribute
+ * (`ConveyWeightBinding`), so presentation follows the outline rather than the declaration.
+ *
  * The framework reports the conflict through Conscience as `HeroOfTheHill`. This library
  * has no Conscience layer, so — when `enforce` is true — the report is a thrown
  * `ConveyViolationError`, the same channel every other enforcement primitive here uses.
@@ -115,7 +121,10 @@ export class ConveyViolationError extends Error {
  * builds.
  */
 export class ConveyWeightRegistry {
-  private readonly registry = new Map<unknown, ConveyWeight>()
+  private readonly registry = new Map<unknown, { declared: ConveyWeight; placed: boolean }>()
+  private readonly listeners = new Set<ConveyWeightListener>()
+  /** The resolved level each id was last reported at, so a notification carries only changes. */
+  private readonly presented = new Map<unknown, ConveyWeight>()
 
   /** Whether a second `heroic` claim throws. Settable, so a host can flip it at runtime. */
   enforce: boolean
@@ -128,7 +137,12 @@ export class ConveyWeightRegistry {
    * Registers `id` at `weight`, then validates. The registration is recorded *before*
    * validation runs — a thrown `ConveyViolationError` reports the violation, it does not
    * roll the registration back; `heroicCount` reflects the offending state too, and
-   * `resolvedWeight()` already reports the demoted outline.
+   * `resolvedWeight()` already reports the demoted outline (subscribers have already been
+   * told).
+   *
+   * `placed` says whether `id` is on screen with a non-empty area (see `setPlaced`). Left
+   * out, a new registration counts as placed and a re-registration keeps its current value,
+   * so an adapter with no layout information behaves as before.
    *
    * When called from inside a custom element's `connectedCallback` (as `<convey-weight>`,
    * `<convey-list-item>`, and `<convey-card>` all do), a thrown error here does not
@@ -141,32 +155,67 @@ export class ConveyWeightRegistry {
    * a different delivery mechanism than Compose's crash-on-compose, not a weaker one: it
    * still fails loud, just asynchronously rather than by unwinding the call stack.
    */
-  register(id: unknown, weight: ConveyWeight): void {
+  register(id: unknown, weight: ConveyWeight, placed?: boolean): void {
     if (!isConveyWeight(weight)) throw invalidWeightError(weight)
-    this.registry.set(id, weight)
+    this.registry.set(id, { declared: weight, placed: placed ?? this.registry.get(id)?.placed ?? true })
+    this.notify()
     if (this.enforce) this.validate()
   }
 
+  /**
+   * Records whether `id` is placed on screen with a non-empty area. Only placed registrations
+   * count toward the outline (convey's rule): a hidden, `display: none` or zero-size element
+   * does not occupy the heroic slot and is not demoted by a contest. Becoming placed is
+   * validated like a registration. Does nothing for an unregistered `id`.
+   */
+  setPlaced(id: unknown, placed: boolean): void {
+    const entry = this.registry.get(id)
+    if (entry === undefined || entry.placed === placed) return
+    this.registry.set(id, { declared: entry.declared, placed })
+    this.notify()
+    if (placed && this.enforce) this.validate()
+  }
+
   unregister(id: unknown): void {
-    this.registry.delete(id)
+    if (!this.registry.delete(id)) return
+    this.notify()
+  }
+
+  /**
+   * Calls `listener` whenever one or more registrations' resolved weight changes (including
+   * appearing or, as `undefined`, leaving), with only the ids that changed. Returns the
+   * function that unsubscribes. This is what presentation follows: a component reflects its
+   * own entry and ignores the rest.
+   */
+  subscribe(listener: ConveyWeightListener): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   /** What the developer declared for `id`, unchanged by any conflict resolution. */
   declaredWeight(id: unknown): ConveyWeight | undefined {
-    return this.registry.get(id)
+    return this.registry.get(id)?.declared
   }
 
   /**
    * The level the current outline can actually present for `id` — the declaration itself
-   * with zero or one `heroic` claim, one rung lower while the heroic slot is contested.
+   * with zero or one placed `heroic` claim, one rung lower for every placed registration while
+   * the heroic slot is contested. An unplaced registration keeps its declaration.
    */
   resolvedWeight(id: unknown): ConveyWeight | undefined {
-    const declared = this.registry.get(id)
-    if (declared === undefined) return undefined
-    return this.heroConflict ? demoteConveyWeight(declared) : declared
+    const entry = this.registry.get(id)
+    if (entry === undefined) return undefined
+    return this.heroConflict && entry.placed ? demoteConveyWeight(entry.declared) : entry.declared
   }
 
-  /** True while two or more registrations claim `heroic` — the `HeroOfTheHill` condition. */
+  /** Whether `id` currently counts as placed on screen; `undefined` when unregistered. */
+  isPlaced(id: unknown): boolean | undefined {
+    return this.registry.get(id)?.placed
+  }
+
+  /** True while two or more placed registrations claim `heroic` — the `HeroOfTheHill` condition. */
   get heroConflict(): boolean {
     return this.heroicCount > 1
   }
@@ -191,11 +240,37 @@ export class ConveyWeightRegistry {
     return this.countOf('supporting')
   }
 
-  /** How many registrations *declared* `weight` (before any hero-of-the-hill demotion). */
+  /** How many *placed* registrations declared `weight` (before any hero-of-the-hill demotion). */
   countOf(weight: ConveyWeight): number {
     let n = 0
-    for (const w of this.registry.values()) if (w === weight) n++
+    for (const entry of this.registry.values()) if (entry.placed && entry.declared === weight) n++
     return n
+  }
+
+  private notify(): void {
+    const changed = new Map<unknown, ConveyWeight | undefined>()
+    for (const id of this.registry.keys()) {
+      const now = this.resolvedWeight(id)!
+      if (this.presented.get(id) !== now) {
+        this.presented.set(id, now)
+        changed.set(id, now)
+      }
+    }
+    for (const id of [...this.presented.keys()]) {
+      if (!this.registry.has(id)) {
+        this.presented.delete(id)
+        changed.set(id, undefined)
+      }
+    }
+    if (changed.size === 0) return
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(changed)
+      } catch (e) {
+        // One broken listener must not stop the others from presenting the outline.
+        reportListenerError(e)
+      }
+    }
   }
 
   private validate(): void {
@@ -221,6 +296,20 @@ export class ConveyWeightRegistry {
       (this.heroConflict ? `\n  HeroOfTheHill: outline resolved one rung lower.` : '')
     )
   }
+}
+
+/**
+ * A `ConveyWeightRegistry.subscribe` listener: receives each id whose resolved weight changed,
+ * mapped to its new level (`undefined` once it has unregistered).
+ */
+export type ConveyWeightListener = (changed: ReadonlyMap<unknown, ConveyWeight | undefined>) => void
+
+function reportListenerError(e: unknown): void {
+  if (typeof reportError === 'function') reportError(e)
+  else
+    setTimeout(() => {
+      throw e
+    })
 }
 
 const registryOfElement = new WeakMap<Element, ConveyWeightRegistry>()
@@ -268,22 +357,203 @@ export function parseConveyWeight(raw: string | null, fallback: ConveyWeight): C
  * value: the registration falls back the same way and a `ConveyViolationError` is thrown, so
  * a typo like `weight="hero"` is loud instead of becoming a made-up level that no rule
  * recognises. State is updated before the throw, so the registry stays consistent for a caller
- * that catches it (or, inside a custom-element callback, for the reported error).
+ * that catches it (or, inside a custom-element callback, for the reported error). `placed` is
+ * passed through to `ConveyWeightRegistry.register`.
  */
 export function syncWeightRegistration(
   registry: ConveyWeightRegistry | undefined,
   id: unknown,
   raw: string | null,
   fallback?: ConveyWeight,
+  placed?: boolean,
 ): void {
   if (raw !== null && !isConveyWeight(raw)) {
-    if (fallback !== undefined) registry?.register(id, fallback)
+    if (fallback !== undefined) registry?.register(id, fallback, placed)
     else registry?.unregister(id)
     throw invalidWeightError(raw)
   }
   const weight = raw ?? fallback
   if (weight === undefined) registry?.unregister(id)
-  else registry?.register(id, weight)
+  else registry?.register(id, weight, placed)
+}
+
+/**
+ * Reports whether `target` is placed on screen with a non-empty area, now and on every change,
+ * through `onChange`. A `display: contents` element (such as `<convey-weight>`) has no box of
+ * its own, so its contents' bounding box is measured instead, and its element children are
+ * watched for size changes as well.
+ *
+ * Feature-detected like the other browser APIs here: without `ResizeObserver` (jsdom, a
+ * server) the element counts as placed and nothing is observed, which is the registry's
+ * behaviour before placement existed.
+ *
+ * Returns the function that stops observing.
+ */
+export function observePlacement(target: Element, onChange: (placed: boolean) => void): () => void {
+  if (typeof ResizeObserver === 'undefined') {
+    onChange(true)
+    return () => {}
+  }
+  let last = isPlacedNow(target)
+  onChange(last)
+  const recheck = (): void => {
+    const now = isPlacedNow(target)
+    if (now === last) return
+    last = now
+    onChange(now)
+  }
+  const resize = new ResizeObserver(recheck)
+  resize.observe(target)
+  let children: MutationObserver | undefined
+  if (getComputedStyle(target).display === 'contents') {
+    const observeChildren = (): void => {
+      for (const child of Array.from(target.children)) resize.observe(child)
+    }
+    observeChildren()
+    children = new MutationObserver(() => {
+      observeChildren()
+      recheck()
+    })
+    children.observe(target, { childList: true })
+  }
+  return () => {
+    resize.disconnect()
+    children?.disconnect()
+  }
+}
+
+function isPlacedNow(el: Element): boolean {
+  if (!el.isConnected) return false
+  let rect: DOMRect
+  if (getComputedStyle(el).display === 'contents') {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    rect = range.getBoundingClientRect()
+  } else {
+    rect = el.getBoundingClientRect()
+  }
+  return rect.width > 0 && rect.height > 0
+}
+
+/**
+ * The shared wiring behind every element that registers a weight (`<convey-weight>`,
+ * `<convey-card>`, `<convey-list-item>`, `<convey-top-bar>`, `<convey-offer>`, the expressive
+ * badges): finds the nearest registry once the context is ready, registers `id` from the
+ * `attribute` (with `fallback`), keeps its placement current (`observePlacement`), follows the
+ * registry's notifications, and reflects the level the element presents onto the host as the
+ * `reflect` attribute (`resolved-weight` by default). The declared attribute is never written.
+ *
+ * Outside any registry the presented level is the declaration itself (or `fallback`), so the
+ * reflected attribute is always the one to style from. Not part of the package's public API.
+ */
+export class ConveyWeightBinding {
+  readonly #host: HTMLElement
+  readonly #id: unknown
+  readonly #attribute: string
+  readonly #reflect: string
+  readonly #fallback: ConveyWeight | undefined
+  readonly #onPresent: ((weight: ConveyWeight | undefined) => void) | undefined
+  readonly #throwInvalid: boolean
+  #registry: ConveyWeightRegistry | undefined
+  #ready = false
+  #placed = true
+  #presented: ConveyWeight | undefined
+  #cancelPending: (() => void) | undefined
+  #unsubscribe: (() => void) | undefined
+  #stopPlacement: (() => void) | undefined
+
+  constructor(
+    host: HTMLElement,
+    options: {
+      id?: unknown
+      attribute?: string
+      reflect?: string
+      fallback?: ConveyWeight
+      /** Called after the presented level changes, once the binding is connected. */
+      onPresent?: (weight: ConveyWeight | undefined) => void
+      /**
+       * Whether `sync` throws for an attribute value that is not a level (default true). An
+       * element that reports that some other way passes false; it still registers `fallback`.
+       */
+      throwInvalid?: boolean
+    } = {},
+  ) {
+    this.#host = host
+    this.#id = options.id ?? host
+    this.#attribute = options.attribute ?? 'weight'
+    this.#reflect = options.reflect ?? 'resolved-weight'
+    this.#fallback = options.fallback
+    this.#onPresent = options.onPresent
+    this.#throwInvalid = options.throwInvalid ?? true
+  }
+
+  /** The registry this binding registered into, once connected. */
+  get registry(): ConveyWeightRegistry | undefined {
+    return this.#registry
+  }
+
+  /**
+   * The level the element presents: the registry's resolved weight while registered, otherwise
+   * the declaration (or the fallback; an invalid declaration presents the fallback).
+   */
+  get presented(): ConveyWeight | undefined {
+    if (this.#registry !== undefined) return this.#registry.resolvedWeight(this.#id)
+    const raw = this.#host.getAttribute(this.#attribute)
+    return isConveyWeight(raw) ? raw : this.#fallback
+  }
+
+  /** Call from `connectedCallback`. A registration violation is thrown (so, reported) from here. */
+  connect(): void {
+    this.#cancelPending = whenContextReady(this.#host, () => {
+      this.#registry = nearestWeightRegistry(this.#host)
+      this.#ready = true
+      this.#unsubscribe = this.#registry?.subscribe((changed) => {
+        if (changed.has(this.#id)) this.#present()
+      })
+      if (this.#registry !== undefined) {
+        this.#stopPlacement = observePlacement(this.#host, (placed) => {
+          this.#placed = placed
+          this.#registry?.setPlaced(this.#id, placed)
+        })
+      }
+      this.sync()
+    })
+  }
+
+  /** Call from `disconnectedCallback`. */
+  disconnect(): void {
+    this.#cancelPending?.()
+    this.#cancelPending = undefined
+    this.#unsubscribe?.()
+    this.#unsubscribe = undefined
+    this.#stopPlacement?.()
+    this.#stopPlacement = undefined
+    this.#registry?.unregister(this.#id)
+    this.#registry = undefined
+    this.#ready = false
+    this.#placed = true
+  }
+
+  /** Call when the declared attribute changes. Throws `ConveyViolationError` for an unknown level. */
+  sync(): void {
+    if (!this.#ready) return
+    let raw = this.#host.getAttribute(this.#attribute)
+    if (!this.#throwInvalid && raw !== null && !isConveyWeight(raw)) raw = null
+    try {
+      syncWeightRegistration(this.#registry, this.#id, raw, this.#fallback, this.#placed)
+    } finally {
+      this.#present()
+    }
+  }
+
+  #present(): void {
+    const weight = this.presented
+    if (weight === undefined) this.#host.removeAttribute(this.#reflect)
+    else this.#host.setAttribute(this.#reflect, weight)
+    if (weight === this.#presented) return
+    this.#presented = weight
+    this.#onPresent?.(weight)
+  }
 }
 
 /**
@@ -308,34 +578,25 @@ export class ConveyWeightElement extends ConveyElementBase {
     return ['weight']
   }
 
-  #registry: ConveyWeightRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  readonly #binding = new ConveyWeightBinding(this)
 
   connectedCallback(): void {
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#registry = nearestWeightRegistry(this)
-      this.#registerCurrent()
-    })
+    this.#binding.connect()
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#registry?.unregister(this)
-    this.#registry = undefined
+    this.#binding.disconnect()
   }
 
   attributeChangedCallback(name: string): void {
-    if (name === 'weight' && this.#registry !== undefined) this.#registerCurrent()
+    if (name === 'weight' && this.isConnected) this.#binding.sync()
   }
 
   /** The level this element's declaration currently resolves to, or `undefined` when
-   *  unregistered — the DOM-side read of `ConveyWeightRegistry.resolvedWeight()`. */
+   *  unregistered — the DOM-side read of `ConveyWeightRegistry.resolvedWeight()`. The same
+   *  level is reflected as the `resolved-weight` attribute. */
   get resolvedWeight(): ConveyWeight | undefined {
-    return this.#registry?.resolvedWeight(this)
-  }
-
-  #registerCurrent(): void {
-    syncWeightRegistration(this.#registry, this, this.getAttribute('weight'))
+    return this.#binding.registry?.resolvedWeight(this)
   }
 }
 

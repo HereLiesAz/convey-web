@@ -41,7 +41,7 @@ export {
   provideWeightRegistry,
   nearestWeightRegistry,
 } from './weight.js'
-export type { ConveyWeight } from './weight.js'
+export type { ConveyWeight, ConveyWeightListener } from './weight.js'
 
 export { ConveyGrammar, ConveyGrammarBuilder, buildConveyGrammar } from './grammar.js'
 export type { GrammarEntry } from './grammar.js'

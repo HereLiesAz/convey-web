@@ -152,12 +152,31 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `DisposableEffect` registers into; the web has no composition lifecycle, so this ships both
   the imperative registry API (for a framework adapter's own `useEffect`/`onMounted`) and a
   ready-made `<convey-weight weight="heroic">` custom element that does the same registration
-  via `connectedCallback`/`disconnectedCallback` for framework-free HTML. **Parity note:**
-  `convey`'s Kotlin `ConveyWeight.kt` now has the same five levels and no quota. Two differences
-  remain: Kotlin reports a contest to a handler and throws only under `strict = true`, waits
-  `SETTLE_MILLIS` before reporting, and counts only elements placed on screen with a non-empty
-  area; this port throws when `enforce` is on, reports at once, and counts every registered
-  element.
+  via `connectedCallback`/`disconnectedCallback` for framework-free HTML. Presentation follows
+  the resolution: `subscribe(listener)` reports each id whose resolved weight changed (a map
+  of id to new level, `undefined` once it leaves), delivered before an enforced violation is
+  thrown, and every element that registers a weight (`<convey-weight>`, `<convey-card>`,
+  `<convey-list-item>`, `<convey-offer>`/`<convey-expressive-offer>`, the three expressive
+  badges, and `<convey-top-bar>`'s title) does so through the internal `ConveyWeightBinding`,
+  which reflects the level it presents onto the host as `resolved-weight`
+  (`resolved-title-weight` on the top bar; outside a registry, the declaration or default) and
+  never writes the declared attribute. The only components that paint by weight, the
+  expressive offer and badges, paint from that resolved level and repaint when it changes; the
+  badges register into the nearest registry like a card does (Kotlin's badges do not), so a
+  `heroic` badge takes part in hero-of-the-hill. Card, list item, top bar and plain offer paint
+  nothing from weight; the reflected attribute is their styling hook. Only placed elements
+  count, as in Kotlin: `register(id, weight, placed?)`/`setPlaced(id, placed)` track it (a new
+  registration with no `placed` counts as placed, so imperative adapters behave as before),
+  and the binding feeds it from `observePlacement`, a `ResizeObserver` on the host (a
+  `display: contents` host such as `<convey-weight>` is measured by its contents' box) that is
+  feature-detected: with no `ResizeObserver` (jsdom, a server) everything counts as placed.
+  The weighted shadow-DOM elements honour the `hidden` attribute (`:host([hidden])`), which
+  their `:host { display }` rule used to override. `test-browser/weight-placement.test.ts`
+  checks hidden, zero-size and hidden-contents elements in Chromium. **Parity note:**
+  `convey`'s Kotlin `ConveyWeight.kt` has the same five levels, no quota and the same
+  placed-only count. Two differences remain: Kotlin reports a contest to a handler and throws
+  only under `strict = true`, and waits `SETTLE_MILLIS` before reporting; this port throws
+  when `enforce` is on, and reports as soon as the second Heroic is placed.
 - `system.ts` — `ConveySystemElement` (`<convey-system>`): the root that activates enforcement —
   the web port of `ConveyProvider`/`ConveySystem`. A descendant looks up its nearest
   `<convey-system>` ancestor via `closest()`, the DOM's own answer to "ambient current value."
@@ -236,8 +255,9 @@ such as keyboard operation, ARIA and form association, are this port's own):
   `<convey-offer>`'s own color/size still animate normally through its existing transitions.
 
 `<convey-list-item>`/`<convey-card>`/`<convey-top-bar>` register themselves (not a wrapped child)
-into the nearest ancestor registry via `nearestWeightRegistry()` (exported from `weight.ts`),
-since each of them IS the weighted element. `<convey-switch>`/`<convey-chip>`/
+into the nearest ancestor registry (through `ConveyWeightBinding`, which uses
+`nearestWeightRegistry()`), since each of them IS the weighted element, and reflect the level
+they present as `resolved-weight`. `<convey-switch>`/`<convey-chip>`/
 `<convey-segmented-control>`/`<convey-navigation-bar>` fire a `convey-change`/`convey-select`
 event rather than self-mutating their own `checked`/`selected` attribute — the caller owns the
 source of truth, the same contract a controlled input follows.
@@ -366,7 +386,8 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
 - Weight validation: `syncWeightRegistration` throws `ConveyViolationError` for an unknown
   `weight` after leaving the registry consistent; colour-only components use
   `parseConveyWeight`. The expressive badges render asynchronously, so an invalid weight there
-  surfaces as an unhandled rejection rather than a thrown error.
+  surfaces as an unhandled rejection rather than a thrown error (their binding passes
+  `throwInvalid: false` and registers the `secondary` default meanwhile).
 - Form and keyboard semantics are part of each component's contract, not decoration:
   `<convey-switch>` is a form-associated `role="switch"` (`auto` makes it toggle itself for plain
   forms); clickable cards, list items and chips activate only on keys pressed on the surface
@@ -498,8 +519,8 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`) — `npm test` passes: 661 unit tests (the kinetic ones
-included) and 59 real-Chromium tests across the browser and reduced-motion projects, then the
+`components/expressive-offer.ts`) — `npm test` passes: 679 unit tests (the kinetic ones
+included) and 62 real-Chromium tests across the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and

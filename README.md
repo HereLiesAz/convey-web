@@ -34,8 +34,12 @@ first, enforcement first.
 
 - **Motion means something, or it doesn't exist.** `ConveyGrammar` maps a `meaning` string to
   an `AnimationSpec` — `get()` throws on an undeclared meaning, at the call site.
-- **Hierarchy is enforced, not suggested.** `ConveyWeightRegistry` throws if a second `heroic`
-  registers (the loser is demoted down the ladder either way). No other level has a quota.
+- **Hierarchy is enforced, not suggested.** `ConveyWeightRegistry` throws if a second visible
+  `heroic` registers, and the whole visible outline is demoted one rung down the ladder either
+  way. The declared `weight` is never rewritten: every weighted element reflects the level it
+  presents as `resolved-weight` (and paints from it), `subscribe()` reports each change, and an
+  element that is hidden or has no area does not occupy the heroic slot. No other level has a
+  quota.
 - **CSS has no spring easing, so this gives it one.** `springToLinearEasing()` samples the same
   damped-harmonic-oscillator model Compose's `spring()` animates and emits a CSS `linear()`
   easing function — spring motion via a declarative `transition`, no per-frame JS.
