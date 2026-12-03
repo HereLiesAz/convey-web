@@ -109,6 +109,27 @@ export type {
   ConveyGhostThicknessOptions,
 } from './shoal.js'
 
+export { ConveyActRegistry, provideActRegistry, nearestActRegistry } from './act-registry.js'
+export type { ConveyActEntry } from './act-registry.js'
+
+export { ConveySummonsElement, ConveySummonsJobs, summonsMatch, summonsTermsOf, summonsWords } from './summons.js'
+export type {
+  ConveySummonsResolver,
+  ConveySummonsChangeDetail,
+  ConveySummonEventDetail,
+  ConveySummonsCandidate,
+  ConveySummonsMatch,
+} from './summons.js'
+
+export { ConveyTetherElement, ConveyTetherJobs, tetherGeometry, PULL_BACK_PX } from './tether.js'
+export type {
+  ConveyTetherState,
+  ConveyTetherEventDetail,
+  ConveyTetherPoint,
+  ConveyTetherBox,
+  ConveyTetherGeometry,
+} from './tether.js'
+
 export {
   ConveyOriginRegistry,
   ConveyOriginElement,

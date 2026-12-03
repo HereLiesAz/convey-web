@@ -12,7 +12,7 @@ describe('package entry point (src/index.ts)', () => {
       'convey-switch', 'convey-avatar', 'convey-list-item', 'convey-card', 'convey-design',
       'convey-design-page', 'convey-segmented-control', 'convey-top-bar', 'convey-navigation-bar',
       'convey-expressive-badge', 'convey-expressive-compound-badge', 'convey-expressive-tile',
-      'convey-expressive-offer', 'convey-fuse', 'convey-shoal',
+      'convey-expressive-offer', 'convey-fuse', 'convey-shoal', 'convey-summons', 'convey-tether',
     ]
     for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
   })
@@ -24,6 +24,8 @@ describe('package entry point (src/index.ts)', () => {
     expect(customElements.get('convey-expressive-offer')).toBe(api.ConveyExpressiveOfferElement)
     expect(customElements.get('convey-fuse')).toBe(api.ConveyFuseElement)
     expect(customElements.get('convey-shoal')).toBe(api.ConveyShoalElement)
+    expect(customElements.get('convey-summons')).toBe(api.ConveySummonsElement)
+    expect(customElements.get('convey-tether')).toBe(api.ConveyTetherElement)
   })
 
   it('exports the runtime vocabulary a consumer is told about', () => {
@@ -37,6 +39,8 @@ describe('package entry point (src/index.ts)', () => {
       'conveyRipple', 'conveyPress', 'conveyLongPress', 'conveySwipe', 'conveyLiftOnHover',
       'ConveyMorphController', 'ConveyLife', 'applyConveyLife', 'ConveyDesignSolver',
       'fuseLengthMillis', 'ConveyFuseJobs', 'nearestFuse', 'shoalLean', 'ghostThickness', 'ConveyShoalJobs',
+      'ConveyActRegistry', 'nearestActRegistry', 'summonsMatch', 'summonsTermsOf', 'ConveySummonsJobs',
+      'tetherGeometry', 'ConveyTetherJobs', 'PULL_BACK_PX',
     ]
     for (const name of names) expect((api as Record<string, unknown>)[name], name).toBeDefined()
   })
@@ -44,6 +48,7 @@ describe('package entry point (src/index.ts)', () => {
   it('does not leak the kinetic entry point into the main bundle', () => {
     expect(customElements.get('convey-kinetic-text')).toBeUndefined()
     expect((api as Record<string, unknown>).ConveyVerbLexicon).toBeUndefined()
+    expect((api as Record<string, unknown>).conveyVerbResolver).toBeUndefined()
   })
 
   it('the exported motion policy is the same instance the components consult', async () => {

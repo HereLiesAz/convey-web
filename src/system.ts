@@ -5,6 +5,7 @@ import { ConveyWeightRegistry, provideWeightRegistry } from './weight.js'
 import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
 import { ConveyOriginRegistry, provideOriginRegistry } from './enter.js'
 import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employment.js'
+import { ConveyActRegistry, provideActRegistry } from './act-registry.js'
 
 /**
  * The convey-web system root — the web port of convey's `ConveyProvider`/`ConveySystem`.
@@ -15,7 +16,8 @@ import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employmen
  * `<convey-escorted>` pair uses, a `ConveyOriginRegistry` any descendant `<convey-origin>`/
  * `<convey-enter>` pair uses, a `ConveyEmploymentRegistry` every descendant
  * `<convey-employment>` shares (so its counts are per surface; an unprovided element otherwise
- * gets a registry of its own), and
+ * gets a registry of its own), a `ConveyActRegistry` every descendant `<convey-offer act>`
+ * registers into (what `<convey-summons>` searches), and
  * a `ConveyGrammar` descendant components resolve motion meanings against.
  *
  * Works whether the elements are created after the module loads or parsed before it: a
@@ -50,6 +52,7 @@ export class ConveySystemElement extends ConveyElementBase {
   #escortRegistry = new ConveyEscortRegistry()
   #originRegistry = new ConveyOriginRegistry()
   #employmentRegistry = new ConveyEmploymentRegistry()
+  #actRegistry = new ConveyActRegistry()
   #grammar: ConveyGrammar = ConveyGrammar.Default
 
   connectedCallback(): void {
@@ -58,6 +61,7 @@ export class ConveySystemElement extends ConveyElementBase {
     provideEscortRegistry(this, this.#escortRegistry)
     provideOriginRegistry(this, this.#originRegistry)
     provideEmploymentRegistry(this, this.#employmentRegistry)
+    provideActRegistry(this, this.#actRegistry)
     this.#syncEnforce()
   }
 
@@ -85,6 +89,11 @@ export class ConveySystemElement extends ConveyElementBase {
 
   get employmentRegistry(): ConveyEmploymentRegistry {
     return this.#employmentRegistry
+  }
+
+  /** Every `<convey-offer act>` on this surface, with its act. */
+  get actRegistry(): ConveyActRegistry {
+    return this.#actRegistry
   }
 
   get grammar(): ConveyGrammar {

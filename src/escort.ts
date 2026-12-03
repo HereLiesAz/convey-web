@@ -131,20 +131,29 @@ export class ConveyGateLocationElement extends ConveyElementBase {
   }
 
   #travelHere(): void {
-    // jsdom (and so a Vitest/Jest consumer test) doesn't implement scrollIntoView either --
-    // the same class of gap safeAnimate() guards against for Element.animate(). Feature-detect
-    // rather than crash the escort sequence over a missing scroll, which is cosmetic next to
-    // actually moving focus.
-    if (typeof this.scrollIntoView === 'function') {
-      this.scrollIntoView({
-        behavior: ConveyMotionPolicy.current === 'rest' ? 'instant' : 'smooth',
-        block: 'center',
-      })
-    }
+    bringIntoView(this)
     const focusable = this.querySelector<HTMLElement>(
       'input, select, textarea, button, [tabindex], a[href]',
     )
     ;(focusable ?? (this.tabIndex >= 0 ? this : null))?.focus()
+  }
+}
+
+/**
+ * @internal The travel half of an escort: scrolls `el` to the middle of its scroll container,
+ * smoothly unless the motion policy is `rest`. The caller moves focus. Shared by
+ * `<convey-gate-location>` and `<convey-summons>`.
+ */
+export function bringIntoView(el: Element): void {
+  // jsdom (and so a Vitest/Jest consumer test) doesn't implement scrollIntoView either --
+  // the same class of gap safeAnimate() guards against for Element.animate(). Feature-detect
+  // rather than crash the escort sequence over a missing scroll, which is cosmetic next to
+  // actually moving focus.
+  if (typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({
+      behavior: ConveyMotionPolicy.current === 'rest' ? 'instant' : 'smooth',
+      block: 'center',
+    })
   }
 }
 

@@ -36,7 +36,10 @@ export {
   toEventTimeline,
   toConveyLife,
 } from './verb.js'
-export type { ConveyVerbClass, ConveyTopographicalCategory, ConveyVerbEventTimeline } from './verb.js'
+export { verbSenses } from './verb.js'
+export type { ConveyVerbClass, ConveyTopographicalCategory, ConveyVerbEventTimeline, ConveyVerbSense } from './verb.js'
+
+export { conveyVerbResolver, nearestKnownVerb } from './summons-resolver.js'
 
 export {
   ConveyNounLexicon,
