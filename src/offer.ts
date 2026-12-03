@@ -1,9 +1,9 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperties } from './upgrade.js'
-import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
+import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
 import { grammarOf } from './system.js'
-import { nearestEscortRegistry } from './escort.js'
+import { nearestEscortRegistry, playRefuseShake } from './escort.js'
 import type { ConveyGate } from './escort.js'
 import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
 import { composedClosest } from './context.js'
@@ -394,18 +394,7 @@ export class ConveyOfferElement extends ConveyElementBase {
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
-    const shake = safeAnimate(
-      this.#box,
-      [
-        { transform: 'translateX(0px)' },
-        { transform: 'translateX(-6px)' },
-        { transform: 'translateX(6px)' },
-        { transform: 'translateX(0px)' },
-      ],
-      { duration: 160, easing: 'ease-out' },
-    )
-    // A cancelled shake (the element left the page) rejects `finished`; the escort still goes.
-    await shake?.finished.catch(() => undefined)
+    await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
 }
