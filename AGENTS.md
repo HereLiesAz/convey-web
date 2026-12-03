@@ -376,7 +376,9 @@ sources:
   `detail.reversal.state.destroy(detail.reversal.item)`: the offer does not do the work. An
   irreversible destruction is not required to sit in a reversal, and an offer wrapping a
   reversal is not accepted, since its slots are phase content. `ConveyWeightBinding` gained a
-  `declared` option for this.
+  `declared` option for this. `convey-invoke`'s detail also carries `fuse`, the enclosing
+  `<convey-fuse>` or `null` (the listener calls `detail.fuse.start(detail.act)`), and an offer in a
+  `<convey-shoal>`'s `acts` slot finds the shoal as its `reversal` (internal `reversalHostOf`).
 - `enter.ts` — `<convey-origin key="...">`/`<convey-enter key="...">`: `continuity.antecedent` for
   navigation — a destination grows from the origin element's last recorded bounds (a scale/
   translate transform), instead of appearing from nowhere. The mechanics are tested in headless
@@ -384,6 +386,64 @@ sources:
   starts on the origin's rectangle and ends on the destination's own box); how the motion feels on
   a real display has not been judged. Both hosts are `display: contents`, so they measure and move
   their first element child.
+
+Two mechanisms invented here (no Kotlin counterpart yet; `convey` would need the same):
+
+- `fuse.ts` — `<convey-fuse>`/`fuseLengthMillis`/`nearestFuse`/`ConveyFuseJobs`: replaces
+  confirm-before-send dialogs and undo snackbars for an irreversible act whose commit can wait
+  (`ConveyAct.send`, `destroyIrreversibly`). `start(act?)` settles it: the caller has already drawn
+  the consequence, and a fuse burns along the wrapped element's own edge while the commit is held.
+  A touch (capture-phase click on anything inside), Enter, Space or Escape while `burning` reverts
+  (`convey-fuse-revert`; the unburnt length runs back to whole on the `navigate` meaning, the
+  `return` verb's). Burning out fires `convey-commit` (the caller's signal to do the real work), a
+  20 ms `navigator.vibrate` where it exists and the policy is not `rest` (`haptics.voices`'
+  commit voice), seals the edge into a closed 1px contour (drawn on `confirm`) and leaves the
+  element dead as a control: no role, no tab stop, nothing greyed, content left readable (no
+  `inert`, which would drop it from the accessibility tree). `state` (`idle|burning|committed|
+  reverted`) is reflected. Length: `length-ms`, else `fuseLengthMillis(act)` — the residue-window
+  table by scope (4/10/30/60 s, `behavior.ghost-window`), since `reversalWindowMillis` is 0 for an
+  act with no inverse — else 10 s. A reversible `destroy` is refused (`ConveyViolationError`; it
+  belongs in `<convey-reversal>`). The burn is one SVG `<rect pathLength="1">` over the wrapped
+  element's border box (`rx` from its corner radius), `stroke-dasharray: 1 1`, with
+  `stroke-dashoffset` going 0 → -1 so the burn point runs clockwise from the top-left: a linear
+  WAAPI animation through `safeAnimate` under `full`; under `economy` and `rest` it is stepped once
+  a second instead (economy halves durations, which would make a clock lie; rest may not move, and
+  `grammar.reduced` keeps the meaning). Focus on the burning frame pauses it; the frame's
+  `aria-label` carries the whole seconds left and a polite live region announces start ("Sending
+  message in 10 seconds"), revert and commit, worded by verb. Disconnecting a burning fuse commits
+  after a microtask (a move does not). Jobs: progress, interrupt, warn, confirm, report,
+  registered into a provided `ConveyEmploymentRegistry`. Tests: `test/fuse.test.ts`,
+  `test-browser/fuse.test.ts` (rect geometry, the burn point moving along the edge, focus hold,
+  seal, revert, economy stepping), `test-browser/fuse.reduced.test.ts`.
+- `shoal.ts` — `<convey-shoal>`/`shoalLean`/`ghostThickness`/`ConveyShoalJobs`: replaces
+  checkboxes and bulk-confirm dialogs. Light-DOM children with `data-id` become `role="option"`s
+  of an internal `role="listbox" aria-multiselectable="true"` (`display: contents`, named by
+  `label`), with a roving tab stop. Long press (600 ms, 8 px slop) or Ctrl/Cmd-click starts a
+  selection; while anything is selected a click toggles (captured, so the item's own click and
+  links do not fire), Shift-click extends from the anchor; Space, Shift+Arrows, Home/End, Ctrl/Cmd+A
+  and Escape on the keyboard. Controlled: `selected` (property and space-separated attribute) is
+  never changed by a gesture; `convey-select` carries `{ selected, reason, id? }`. Selected items
+  lean toward the selection's centroid (`shoalLean`: 0.2 of the distance, at most 10 px, tilt up to
+  1.5° in proportion to the sideways part, measured from `offset*` boxes so the lean does not feed
+  back), animated on `morph`, plus a 1px `currentColor` outline so a selection of one shows. Items
+  in `slot="acts"` are shown only while something is selected, absolutely placed 8 px below the
+  mass's bottom edge at its left, entering on `reveal` and leaving on `dismiss` (they overlay the
+  rows below). Bulk destroy: `state` is a `ConveyReversalState<readonly string[]>` and `item` the
+  current selection, so an offer's `detail.reversal.state.destroy(detail.reversal.item)` collapses
+  the batch into one Ghost placed by flex `order` where the first item was, `ghostThickness(count)`
+  tall (40 px + 4 px per further item, at most 15 further: 100 px), drawing one hairline per item
+  under "Undo · N". Restore (click, Enter, Space) un-hides the items and asks to reselect them
+  (`reason: 'restore'`); the window (`window-ms`, written from the act by the offer, default 30 s)
+  holds while the Ghost has focus and its end fires `convey-commit` with `{ ids }` (the items stay
+  hidden by `data-convey-ghosted` until the caller removes them). The shoal writes `role`,
+  `aria-selected`, `tabindex`, inline `transform` and, under a Ghost, inline `order` onto its
+  items. Jobs: group, identify, invite, report, receive. Tests: `test/shoal.test.ts`,
+  `test-browser/shoal.test.ts` (rows really move toward each other, acts on the mass edge, Ghost
+  height and place per count, real focus), `test-browser/shoal.reduced.test.ts`.
+
+Neither is in the demo page. Both were looked at in headless Chromium screenshots (dsf 2): the
+burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
+Ghosts of 3 and 6.
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
@@ -603,8 +663,9 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`), and the Act model (`act.ts`) with `<convey-offer act>` —
-`npm test` passes: 723 unit tests (the kinetic ones included) and 63 real-Chromium tests across
+`components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the two
+invented mechanisms `<convey-fuse>` and `<convey-shoal>` —
+`npm test` passes: 781 unit tests (the kinetic ones included) and 77 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
