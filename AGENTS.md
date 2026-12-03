@@ -18,7 +18,7 @@ npm run test:browser # the real-Chromium project only
 npm run test:package # pack the tarball and check it, against the current dist/
 ~~~
 
-`npm test` needs a Chromium that Playwright can launch (`npx playwright install chromium`).
+`npm test` needs a Chromium that Playwright can launch; its `pretest` (`scripts/ensure-chromium.mjs`) installs one when none is present, because the central hand-off workflow runs only `npm ci`, `npm run build` and `npm test`.
 It runs three Vitest projects (`vitest.config.ts`): `unit` (jsdom, `test/`), `browser` (headless
 Chromium, `test-browser/`) and `browser-reduced-motion` (the same engine with
 `prefers-reduced-motion: reduce` on, for `test-browser/*.reduced.test.ts`). Then

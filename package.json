@@ -46,6 +46,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "pretest": "node scripts/ensure-chromium.mjs",
     "test": "vitest run && node scripts/verify-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepare": "npm run build",
