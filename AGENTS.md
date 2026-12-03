@@ -284,11 +284,13 @@ Plus two enforcement/audit primitives from convey's top-level package:
 
 - `employment.ts` — `ConveyJob`/`ConveyEmploymentRegistry`/`<convey-employment>`:
   `employment.four-jobs` — every element does at least `minimumJobs` (default 4) declared jobs,
-  or is honestly `ambient` (`employment.ambient`). Two places this port is behind canon: the
-  per-surface ambient budget (`ambientBudget`) is a rule canon has since retired
-  (`employment.ambient-budget`) that this port still enforces, and the job list has the original
-  eleven where `employment.jobs` now has twelve (no `receive`). `<convey-system>` provides one
-  `ConveyEmploymentRegistry` for every descendant, so the budget is counted per surface; a
+  or is honestly `ambient` (`employment.ambient`). There is no ambient budget: canon retired it
+  (`employment.ambient-budget`), so `ambientCount` is reported and never enforced, and the
+  `ambientBudget` option is still accepted but ignored (`@deprecated`). The job list has canon's
+  twelve, `receive` included (`employment.jobs`); canon and `convey` derive `invite`/`locate`/
+  `identify`/`receive`, while this port derives none, so all twelve are declared.
+  `<convey-system>` provides one `ConveyEmploymentRegistry` for every descendant, so counts are
+  per surface; a
   `<convey-employment>` with no `<convey-system>` above it gets its own fresh, unshared registry,
   as `convey`'s `staticCompositionLocalOf { ConveyEmploymentRegistry() }` default does.
 - `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: `practice.decay` —

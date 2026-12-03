@@ -4,9 +4,9 @@ import { ConveyViolationError } from './weight.js'
 
 /**
  * The jobs an element can do, per the Conveyance clause `employment.jobs` — the web port of
- * convey's `ConveyJob`. The clause now lists twelve jobs (it adds Receive, where an Act's
- * visible consequence lands); this list still has the original eleven and does not accept
- * `receive`.
+ * convey's `ConveyJob`. Twelve, with `receive` (where an Act's visible consequence lands) the
+ * most recent. Canon and `convey` derive `invite`, `locate`, `identify` and `receive` from the
+ * live graph (`employment.derivation`); this port derives none, so all twelve are declared.
  */
 export const ConveyJobs = [
   'invite',
@@ -20,6 +20,7 @@ export const ConveyJobs = [
   'confirm',
   'navigate',
   'interrupt',
+  'receive',
 ] as const
 
 export type ConveyJob = (typeof ConveyJobs)[number]
@@ -45,19 +46,33 @@ export function isConveyJob(value: unknown): value is ConveyJob {
  * no particular job is required.)
  *
  * An element that honestly can't carry the minimum may be declared `ambient` instead —
- * deliberately exempt rather than padded (`employment.ambient`). The per-surface cap on those
- * (`ambientBudget`) is a rule canon has retired (`employment.ambient-budget`); it is still
- * enforced here, as it is in `convey`.
+ * deliberately exempt rather than padded (`employment.ambient`). There is no cap on how many:
+ * the per-surface ambient budget is a rule canon has retired (`employment.ambient-budget`), so
+ * `ambientCount` is reported but never enforced.
  */
 export class ConveyEmploymentRegistry {
   private readonly registry = new Map<unknown, { jobs: ReadonlySet<ConveyJob>; ambient: boolean }>()
   private readonly minimumJobs: number
+  /**
+   * The value passed as the `ambientBudget` option (default 3), kept so existing callers still
+   * compile and read what they set.
+   *
+   * @deprecated Canon retired the per-surface ambient budget (`employment.ambient-budget`); it
+   * is no longer enforced, and any number of ambient elements is allowed.
+   */
   readonly ambientBudget: number
 
-  /** Whether an under-employed element or an exhausted ambient budget throws. Settable at runtime. */
+  /** Whether an under-employed element or an invented job name throws. Settable at runtime. */
   enforce: boolean
 
-  constructor(options: { minimumJobs?: number; ambientBudget?: number; enforce?: boolean } = {}) {
+  constructor(
+    options: {
+      minimumJobs?: number
+      /** @deprecated Ignored: canon retired the ambient budget (`employment.ambient-budget`). */
+      ambientBudget?: number
+      enforce?: boolean
+    } = {},
+  ) {
     this.minimumJobs = options.minimumJobs ?? 4
     this.ambientBudget = options.ambientBudget ?? 3
     this.enforce = options.enforce ?? true
@@ -114,16 +129,7 @@ export class ConveyEmploymentRegistry {
   }
 
   private validate(jobs: ReadonlySet<ConveyJob>, ambient: boolean): void {
-    if (ambient) {
-      if (this.ambientCount > this.ambientBudget) {
-        throw new ConveyViolationError(
-          `CONVEY EMPLOYMENT VIOLATION: ${this.ambientCount} Ambient elements (budget ${this.ambientBudget}).\n` +
-            'Ambient is an exemption, not a default. If most elements need it, the budget is wrong ' +
-            'for this surface -- raise it deliberately in the ConveyEmploymentRegistry, don\'t let it drift.',
-        )
-      }
-      return
-    }
+    if (ambient) return
     if (jobs.size < this.minimumJobs) {
       throw new ConveyViolationError(
         `CONVEY EMPLOYMENT VIOLATION: element declares only ${jobs.size} job(s) (min ${this.minimumJobs}): ${[...jobs].join(', ')}.\n` +
@@ -137,7 +143,7 @@ export class ConveyEmploymentRegistry {
     return (
       `ConveyEmployment Snapshot:\n` +
       `  Under-employed: ${this.underEmployedCount}  (min ${this.minimumJobs} jobs)\n` +
-      `  Ambient:        ${this.ambientCount}  (budget ${this.ambientBudget})`
+      `  Ambient:        ${this.ambientCount}`
     )
   }
 }
@@ -152,10 +158,8 @@ export function provideEmploymentRegistry(root: Element, registry: ConveyEmploym
 /**
  * The nearest ancestor `ConveyEmploymentRegistry` for `el`, walking up through shadow-DOM
  * boundaries, or `undefined` if none was provided. `<convey-system>` provides one, so every
- * `<convey-employment>` inside it shares the surface's ambient budget (the Kotlin original's
- * `ConveySystem` does not, and each unprovided reader there gets its own default instance —
- * a budget no element can ever exhaust). Outside a `<convey-system>`, an unprovided element
- * falls back to a fresh, unshared registry.
+ * `<convey-employment>` inside it is counted on the same surface. Outside a `<convey-system>`,
+ * an unprovided element falls back to a fresh, unshared registry.
  */
 export function nearestEmploymentRegistry(el: Element): ConveyEmploymentRegistry | undefined {
   return lookupProvided(registryOfElement, el)

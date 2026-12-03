@@ -14,9 +14,8 @@ import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employmen
  * registers into, a `ConveyEscortRegistry` any descendant `<convey-gate-location>`/
  * `<convey-escorted>` pair uses, a `ConveyOriginRegistry` any descendant `<convey-origin>`/
  * `<convey-enter>` pair uses, a `ConveyEmploymentRegistry` every descendant
- * `<convey-employment>` shares (so the ambient budget — a rule canon has since retired as
- * `employment.ambient-budget`, still enforced here — is counted per surface; an unprovided
- * element otherwise gets a registry of its own and can never reach it), and
+ * `<convey-employment>` shares (so its counts are per surface; an unprovided element otherwise
+ * gets a registry of its own), and
  * a `ConveyGrammar` descendant components resolve motion meanings against.
  *
  * Works whether the elements are created after the module loads or parsed before it: a
