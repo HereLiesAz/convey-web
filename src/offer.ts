@@ -27,6 +27,11 @@ export interface ConveyOfferInvokeDetail {
   readonly meaning: string | undefined
   /** The `<convey-reversal>` this offer sits in, or `null`. Always set for a reversible destruction. */
   readonly reversal: Element | null
+  /**
+   * The `<convey-fuse>` this offer sits in, or `null`. The listener lights it with
+   * `detail.fuse.start(detail.act)`; the offer never does (the caller owns the work).
+   */
+  readonly fuse: Element | null
 }
 
 /**
@@ -75,6 +80,13 @@ export interface ConveyOfferInvokeDetail {
  *   `destroyIrreversibly` has nothing to restore and is not required to sit in a reversal.
  *   Only "inside" is checked: an offer's slots are its phase content, so a reversal inside an
  *   offer would vanish with the phase and is not a place for a residue.
+ * - **fuse**: an act the world cannot take back, but whose commit can wait (a send, a
+ *   `destroyIrreversibly`), can be offered from inside a `<convey-fuse>` wrapping the element that
+ *   shows its consequence. The fuse is `detail.fuse`, and the listener settles the consequence
+ *   and lights it with `detail.fuse.start(detail.act)`, then does the real work on the fuse's
+ *   `convey-commit`. The offer does not start the fuse, as it does not call `destroy` on a
+ *   reversal. A reversible destruction inside a fuse still needs its `<convey-reversal>`, and the
+ *   fuse refuses it.
  *
  * ```html
  * <convey-offer purpose="Send the invoice" weight="primary" phase="invite">
@@ -358,6 +370,7 @@ export class ConveyOfferElement extends ConveyElementBase {
         verb: act.verb,
         meaning: act.meaning,
         reversal: composedClosest(this, 'convey-reversal'),
+        fuse: composedClosest(this, 'convey-fuse'),
       }
       this.dispatchEvent(new CustomEvent('convey-invoke', { detail }))
       return
