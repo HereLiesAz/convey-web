@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperty } from './upgrade.js'
 import { ConveyGrammar } from './grammar.js'
 import { ConveyWeightRegistry, provideWeightRegistry } from './weight.js'
 import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
@@ -53,6 +54,7 @@ export class ConveySystemElement extends ConveyElementBase {
   #grammar: ConveyGrammar = ConveyGrammar.Default
 
   connectedCallback(): void {
+    upgradeProperty(this, 'grammar')
     provideWeightRegistry(this, this.#weightRegistry)
     provideEscortRegistry(this, this.#escortRegistry)
     provideOriginRegistry(this, this.#originRegistry)

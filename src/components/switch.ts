@@ -1,4 +1,5 @@
 import { ConveyElementBase } from '../base.js'
+import { upgradeProperties } from '../upgrade.js'
 import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { grammarOf } from '../system.js'
@@ -81,6 +82,7 @@ export class ConveySwitchElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['checked', 'value'])
     this.#defaultChecked = this.checked
     if (!this.hasAttribute('role')) this.setAttribute('role', 'switch')
     this.#syncDisabled()

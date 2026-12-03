@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperties } from './upgrade.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
@@ -195,6 +196,7 @@ export class ConveyReversalElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['item', 'state'])
     applyShape(this.#box, ConveyShape.None)
     this.#subscribe()
     this.#render(false)

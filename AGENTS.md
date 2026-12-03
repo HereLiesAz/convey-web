@@ -333,6 +333,11 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
   does not exist on a server, so importing the package from a server module does not throw. Every
   `customElements.define` is guarded the same way. `scripts/verify-package.mjs` imports both
   entry points in Node to keep this true (the kinetic classes too).
+- `upgrade.ts` — `upgradeProperty`/`upgradeProperties`: a JS property assigned to an element
+  before its definition runs is an own data property that would shadow the class accessor after
+  the upgrade (the setter never runs). Every element with a settable JS property re-assigns each
+  one through the accessor at the top of `connectedCallback` (`test/upgrade-property.test.ts`).
+  The kinetic elements import the same helper (still re-exported from `kinetic/kinetic-text.ts`).
 - `context.ts` — `whenContextReady(el, run)`: HTML parsed before any module runs upgrades
   elements in definition order, so a descendant can connect before `<convey-system>` is defined.
   A component that needs the nearest registry waits on `customElements.whenDefined('convey-system')`

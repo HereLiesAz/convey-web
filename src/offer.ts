@@ -1,4 +1,5 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperties } from './upgrade.js'
 import { whenContextReady } from './context.js'
 import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
@@ -119,6 +120,7 @@ export class ConveyOfferElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, ['gate', 'shape'])
     this.#cancelPending = whenContextReady(this, () => {
       this.#weightRegistry = nearestWeightRegistry(this)
       this.#registerWeight()

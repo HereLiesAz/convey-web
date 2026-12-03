@@ -5,15 +5,10 @@ import { classify as classifyVerb, toConveyLife } from './verb.js'
 import { subscribeLexicons } from './lexicon-state.js'
 import { motionRested, watchMotion } from './motion.js'
 import { glyphUnits, tokenize } from './text.js'
+import { upgradeProperty } from '../upgrade.js'
 
-/** Re-assigns an instance property that was set before the element upgraded, so it reaches the class accessor instead of shadowing it. */
-export function upgradeProperty(el: HTMLElement, name: string): void {
-  if (Object.prototype.hasOwnProperty.call(el, name)) {
-    const value = (el as unknown as Record<string, unknown>)[name]
-    delete (el as unknown as Record<string, unknown>)[name]
-    ;(el as unknown as Record<string, unknown>)[name] = value
-  }
-}
+// Kept as an export of this module for the kinetic elements that import it from here.
+export { upgradeProperty }
 
 const SR_ONLY = `
   position: absolute; width: 1px; height: 1px; overflow: hidden;
