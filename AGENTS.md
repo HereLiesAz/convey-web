@@ -309,6 +309,33 @@ such as keyboard operation, ARIA and form association, are this port's own):
   rather than being replaced for on/off.
 - `top-bar.ts` — `<convey-top-bar>`: thin structural chrome (leading/title/actions slots); the
   title region registers into the nearest `ConveyWeightRegistry`, defaulting to `primary`.
+- `scrub-field.ts` — `<convey-scrub-field>`: the web port of `convey`'s `ConveyScrubField`, at
+  parity with it (same rules, same numbers; the pure functions `scrubMetrics`, `scrubConstrain`,
+  `scrubTravel`, `scrubResolve`, `scrubKeySteps`, `scrubFormat`, `scrubParse`, `scrubCommit` are
+  tested against the same cases as `ConveyScrubFieldTest.kt`). A number you drag: `axis`
+  (`horizontal`/`vertical`/`both`) and `direction` (`bidirectional`/`up`/`down`/`left`/`right`;
+  a direction for an axis the field does not move on throws `RangeError`, reported); right and up
+  count up, at `value-per-px`. The finger pulls a dot (a shadow `<span>`) out of the field on a
+  line (a 1px span rotated and `scaleX`-ed from the field's centre, so one easing moves both); a
+  longer number widens the field and the dot is placed from its centre as measured after the
+  change, so it stays under the finger. On release the dot lingers `SCRUB_LINGER_MS` (120), then
+  dot and line animate home through `safeAnimate` on the grammar's `delight` (the `linear()`
+  spring overshoots, so the dot passes through the field), and the field gulps it (`scale` 1.14
+  on `confirm`, back on `delight`) at the moment `scrubArrivalFraction` says the dot reaches the
+  field's edge (sampled from the same oscillator `toCss` encodes; `springPosition` is exported
+  from `tokens/motion.ts` for this, marked internal). Under `rest` nothing travels: the dot is
+  gone after the linger. Size by `diameter` or by `font-size` + `padding` (CSS px); `shape`;
+  `text-color`/`fill-color`/`outline-color`, `no-fill`, `outline`; dot and line take the outline
+  colour when there is one, else the fill colour, drawn or not (`scrubTetherColor`). A tap (under
+  `SCRUB_SLOP_PX`), Enter or `edit()` opens an `<input inputmode="decimal">`; Enter or blur
+  commits, Escape cancels, text it cannot take plays one `refuse` shake and the number stays. The
+  host is a `role="spinbutton"`; arrows along the allowed axes, Page Up/Down ten steps. Controlled
+  like the other controls (`convey-change`, `convey-change-end`), `auto` sets its own `value`.
+  `touch-action` leaves the page its scroll on the unused axis. Jobs: report, confirm, invite,
+  locate. Tests: `test/scrub-field.test.ts`, `test-browser/scrub-field.test.ts` (the dot under
+  the pointer, the line from the moved centre, the overshoot past the centre and the gulp),
+  `test-browser/scrub-field.reduced.test.ts`. Looked at in a headless Chromium screenshot (three
+  fields mid-drag, and mid-spring with the dots overshooting through their fields).
 - `expressive-badge.ts` — `<convey-expressive-badge>`/`<convey-expressive-compound-badge>`/
   `<convey-expressive-tile>`: web ports of `conveyance-expressive`'s own `Templates.kt`
   composable gamut (`ShapeBadge`/`CompoundBadge`/`TitleTile`), re-parametrized onto this
@@ -745,7 +772,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
-`npm test` passes: 831 unit tests (the kinetic ones included) and 87 real-Chromium tests across
+`npm test` passes: 862 unit tests (the kinetic ones included) and 93 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

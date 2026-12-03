@@ -169,13 +169,16 @@ from its edge, a bulk destroy leaves one Ghost as thick as the count),
 the rest, choosing escorts to the real control until practice says you are fluent, and an unknown
 word can resolve through WordNet) and `<convey-tether>` (no offline banner: a network act sent
 offline hangs short of its destination on a slack line, the lines tighten on reconnect, a refusal
-comes home with its reason, and pulling an item back cancels it); Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
+comes home with its reason, and pulling an item back cancels it); `<convey-scrub-field>` (a number
+you drag: the finger pulls a dot out of the field on a line, and on release the dot lingers,
+springs home and the field gulps it; a tap types a number; at parity with `convey`'s
+`ConveyScrubField`); Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the
 remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `ConveyTransform`,
 `ConveyMorph`, `ConveyLife`; the WordNet/VerbNet-backed kinetic-typography layer described
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
 `scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
-that `<convey-offer act>` builds from. `npm test` runs 831 unit tests, 87 tests in headless Chromium
+that `<convey-offer act>` builds from. `npm test` runs 862 unit tests, 93 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 
