@@ -437,8 +437,7 @@ function isPlacedNow(el: Element): boolean {
 
 /**
  * The shared wiring behind every element that registers a weight (`<convey-weight>`,
- * `<convey-card>`, `<convey-list-item>`, `<convey-top-bar>`, `<convey-offer>`, the expressive
- * badges): finds the nearest registry once the context is ready, registers `id` from the
+ * `<convey-card>`, `<convey-list-item>`, `<convey-top-bar>`, `<convey-offer>`): finds the nearest registry once the context is ready, registers `id` from the
  * `attribute` (with `fallback`), keeps its placement current (`observePlacement`), follows the
  * registry's notifications, and reflects the level the element presents onto the host as the
  * `reflect` attribute (`resolved-weight` by default). The declared attribute is never written.
@@ -453,7 +452,6 @@ export class ConveyWeightBinding {
   readonly #reflect: string
   readonly #fallback: ConveyWeight | undefined
   readonly #onPresent: ((weight: ConveyWeight | undefined) => void) | undefined
-  readonly #throwInvalid: boolean
   #registry: ConveyWeightRegistry | undefined
   #ready = false
   #placed = true
@@ -471,11 +469,6 @@ export class ConveyWeightBinding {
       fallback?: ConveyWeight
       /** Called after the presented level changes, once the binding is connected. */
       onPresent?: (weight: ConveyWeight | undefined) => void
-      /**
-       * Whether `sync` throws for an attribute value that is not a level (default true). An
-       * element that reports that some other way passes false; it still registers `fallback`.
-       */
-      throwInvalid?: boolean
     } = {},
   ) {
     this.#host = host
@@ -484,7 +477,6 @@ export class ConveyWeightBinding {
     this.#reflect = options.reflect ?? 'resolved-weight'
     this.#fallback = options.fallback
     this.#onPresent = options.onPresent
-    this.#throwInvalid = options.throwInvalid ?? true
   }
 
   /** The registry this binding registered into, once connected. */
@@ -537,10 +529,8 @@ export class ConveyWeightBinding {
   /** Call when the declared attribute changes. Throws `ConveyViolationError` for an unknown level. */
   sync(): void {
     if (!this.#ready) return
-    let raw = this.#host.getAttribute(this.#attribute)
-    if (!this.#throwInvalid && raw !== null && !isConveyWeight(raw)) raw = null
     try {
-      syncWeightRegistration(this.#registry, this.#id, raw, this.#fallback, this.#placed)
+      syncWeightRegistration(this.#registry, this.#id, this.#host.getAttribute(this.#attribute), this.#fallback, this.#placed)
     } finally {
       this.#present()
     }

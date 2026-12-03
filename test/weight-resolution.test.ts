@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../src/system.js'
 import '../src/weight.js'
 import '../src/components/card.js'
@@ -269,34 +269,30 @@ describe('resolved weight reflection', () => {
   })
 })
 
-describe('expressive badges paint the resolved level', () => {
+describe('expressive badges stay out of the contest', () => {
   for (const [tag, part] of [
     ['convey-expressive-badge', '.box'],
     ['convey-expressive-compound-badge', '.primary'],
     ['convey-expressive-tile', '.box'],
   ] as const) {
-    it(`${tag} demotes with the outline and restores when the rival leaves`, async () => {
-      system(`<${tag} id="badge" label="x" weight="heroic"></${tag}><convey-weight id="rival" weight="heroic"></convey-weight>`)
+    it(`${tag} does not register and keeps painting its declaration`, async () => {
+      const errors: unknown[] = []
+      const onError = (e: ErrorEvent) => {
+        errors.push(e.error)
+        e.preventDefault()
+      }
+      window.addEventListener('error', onError)
+      const sys = system(`<${tag} id="badge" label="x" weight="heroic"></${tag}><convey-offer weight="heroic"></convey-offer>`, true)
+      window.removeEventListener('error', onError)
       await flush()
       const badge = document.getElementById('badge')!
+      expect(errors).toEqual([])
+      expect(sys.weightRegistry.declaredWeight(badge)).toBeUndefined()
+      expect(sys.weightRegistry.heroicCount).toBe(1)
+      expect(badge.hasAttribute('resolved-weight')).toBe(false)
       const fill = badge.shadowRoot!.querySelector(part) as HTMLElement
-      expect(badge.getAttribute('weight')).toBe('heroic')
-      expect(badge.getAttribute('resolved-weight')).toBe('primary')
-      expect(fill.style.backgroundColor).toBe(painted(containerFor('primary')))
-
-      document.getElementById('rival')!.remove()
-      await flush()
-      expect(badge.getAttribute('resolved-weight')).toBe('heroic')
-      expect(fill.style.backgroundColor).toBe(painted(containerFor('heroic')))
+      // The shape vocabulary loads on first use, so the first paint can take more than a tick.
+      await vi.waitFor(() => expect(fill.style.backgroundColor).toBe(painted(containerFor('heroic'))))
     })
   }
-
-  it('outside a registry a badge paints its declaration', async () => {
-    document.body.innerHTML = '<convey-expressive-badge label="x" weight="heroic"></convey-expressive-badge>'
-    await flush()
-    const badge = document.querySelector('convey-expressive-badge')!
-    expect(badge.getAttribute('resolved-weight')).toBe('heroic')
-    const box = badge.shadowRoot!.querySelector('.box') as HTMLElement
-    expect(box.style.backgroundColor).toBe(painted(containerFor('heroic')))
-  })
 })

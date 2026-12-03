@@ -36,8 +36,9 @@ first, enforcement first.
   an `AnimationSpec` — `get()` throws on an undeclared meaning, at the call site.
 - **Hierarchy is enforced, not suggested.** `ConveyWeightRegistry` throws if a second visible
   `heroic` registers, and the whole visible outline is demoted one rung down the ladder either
-  way. The declared `weight` is never rewritten: every weighted element reflects the level it
-  presents as `resolved-weight` (and paints from it), `subscribe()` reports each change, and an
+  way. The declared `weight` is never rewritten: every element that registers a weight reflects
+  the level it presents as `resolved-weight` (and paints from it where it paints by weight),
+  `subscribe()` reports each change, and an
   element that is hidden or has no area does not occupy the heroic slot. No other level has a
   quota.
 - **CSS has no spring easing, so this gives it one.** `springToLinearEasing()` samples the same
