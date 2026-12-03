@@ -98,6 +98,17 @@ export type { ConveyOfferPhase, ConveyOfferInvokeDetail } from './offer.js'
 export { ConveyFuseElement, ConveyFuseJobs, fuseLengthMillis, nearestFuse } from './fuse.js'
 export type { ConveyFuseState, ConveyFuseEventDetail } from './fuse.js'
 
+export { ConveyShoalElement, ConveyShoalJobs, shoalLean, ghostThickness } from './shoal.js'
+export type {
+  ConveyShoalSelectReason,
+  ConveyShoalSelectDetail,
+  ConveyShoalCommitDetail,
+  ConveyShoalBox,
+  ConveyShoalLean,
+  ConveyShoalLeanOptions,
+  ConveyGhostThicknessOptions,
+} from './shoal.js'
+
 export {
   ConveyOriginRegistry,
   ConveyOriginElement,

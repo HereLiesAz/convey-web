@@ -12,7 +12,7 @@ describe('package entry point (src/index.ts)', () => {
       'convey-switch', 'convey-avatar', 'convey-list-item', 'convey-card', 'convey-design',
       'convey-design-page', 'convey-segmented-control', 'convey-top-bar', 'convey-navigation-bar',
       'convey-expressive-badge', 'convey-expressive-compound-badge', 'convey-expressive-tile',
-      'convey-expressive-offer', 'convey-fuse',
+      'convey-expressive-offer', 'convey-fuse', 'convey-shoal',
     ]
     for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
   })
@@ -23,6 +23,7 @@ describe('package entry point (src/index.ts)', () => {
     expect(customElements.get('convey-system')).toBe(api.ConveySystemElement)
     expect(customElements.get('convey-expressive-offer')).toBe(api.ConveyExpressiveOfferElement)
     expect(customElements.get('convey-fuse')).toBe(api.ConveyFuseElement)
+    expect(customElements.get('convey-shoal')).toBe(api.ConveyShoalElement)
   })
 
   it('exports the runtime vocabulary a consumer is told about', () => {
@@ -35,7 +36,7 @@ describe('package entry point (src/index.ts)', () => {
       'ConveyScrollParallaxController', 'ConveyAffordance', 'applyConveyAffordance',
       'conveyRipple', 'conveyPress', 'conveyLongPress', 'conveySwipe', 'conveyLiftOnHover',
       'ConveyMorphController', 'ConveyLife', 'applyConveyLife', 'ConveyDesignSolver',
-      'fuseLengthMillis', 'ConveyFuseJobs', 'nearestFuse',
+      'fuseLengthMillis', 'ConveyFuseJobs', 'nearestFuse', 'shoalLean', 'ghostThickness', 'ConveyShoalJobs',
     ]
     for (const name of names) expect((api as Record<string, unknown>)[name], name).toBeDefined()
   })
