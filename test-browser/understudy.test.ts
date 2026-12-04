@@ -74,3 +74,27 @@ it('the first real item collapses it to a strip with the Ghost laid over it', as
   expect(el.state).toBe('resting')
   expect(example.getBoundingClientRect().height).toBe(80)
 })
+
+it('a padded example still folds to exactly the strip, its content hidden, and the Ghost is 44px to press', async () => {
+  const { el, example } = mount()
+  example.style.padding = '18px 22px'
+  el.replay()
+  await sleep(50)
+  const item = document.createElement('article')
+  item.dataset.id = 'n1'
+  el.append(item)
+  await sleep(700)
+  expect(el.state).toBe('ghost')
+  expect(example.getBoundingClientRect().height).toBe(UNDERSTUDY_GHOST_PX)
+  expect(getComputedStyle(example).visibility).toBe('hidden')
+  const ghost = el.shadowRoot!.querySelector('.ghost') as HTMLButtonElement
+  const r = ghost.getBoundingClientRect()
+  expect(r.height).toBe(UNDERSTUDY_GHOST_PX)
+  // the invisible ::before widens the press area to 44 px without growing the strip
+  expect(parseFloat(getComputedStyle(ghost, '::before').height)).toBeGreaterThanOrEqual(44)
+  ghost.click()
+  await sleep(700)
+  expect(el.state).toBe('resting')
+  expect(example.style.visibility).toBe('')
+  expect(example.style.paddingBlock).toBe('')
+})
