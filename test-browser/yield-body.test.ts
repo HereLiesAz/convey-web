@@ -63,4 +63,40 @@ describe('<convey-body> does not replay entered lines on resize', () => {
       expect(getComputedStyle(row).opacity).toBe('1')
     }
   })
+
+  it('a resize that switches between flow and scroll entrances does not replay lines that entered', async () => {
+    document.body.innerHTML = `
+      <convey-body load="manual" style="display:block;width:600px">
+        <p>She sprints across the yard, chasing the light.</p>
+        <p>He considered the offer for a long while.</p>
+        <p>They carried the boxes up the stairs at dusk.</p>
+      </convey-body>`
+    const body = document.querySelector('convey-body') as HTMLElement
+    await frame()
+    await sleep(900)
+    const rows = [...body.shadowRoot!.querySelectorAll('.row')] as HTMLElement[]
+    const viewport = body.shadowRoot!.querySelector('.viewport') as HTMLElement
+    expect(viewport.dataset.entrance).toBe('flow')
+    const settled = () => {
+      for (const row of rows) {
+        expect(row.getAnimations()).toHaveLength(0)
+        expect(row.style.opacity).toBe('')
+        expect(row.style.transform).toBe('')
+        expect(getComputedStyle(row).opacity).toBe('1')
+      }
+    }
+    settled()
+
+    body.style.height = '40px' // now its own scroll container
+    await frame()
+    await frame()
+    expect(viewport.dataset.entrance).toBe('scroll')
+    settled()
+
+    body.style.height = '' // back in the page's flow
+    await frame()
+    await frame()
+    expect(viewport.dataset.entrance).toBe('flow')
+    settled()
+  })
 })

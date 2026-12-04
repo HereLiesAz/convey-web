@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
 import { grammarOf } from './system.js'
-import { announceRefusal, nearestEscortRegistry, playRefuseShake, refusalReason } from './escort.js'
+import { announce, announceRefusal, clearAnnouncements, nearestEscortRegistry, playRefuseShake, refusalReason } from './escort.js'
 import type { ConveyGate } from './escort.js'
 import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
 import { composedClosest, composedParent, whenContextReady } from './context.js'
@@ -362,7 +362,8 @@ export class ConveyOfferElement extends ConveyElementBase {
       const first = this.#announcedPhase === undefined
       this.#announcedPhase = phase
       const outcome = { invite: '', progress: 'in progress', success: 'done', failure: 'failed', interrupted: 'interrupted' }[phase]
-      this.#status.textContent = first || outcome === '' ? '' : `${purpose ?? 'Action'}: ${outcome}`
+      if (first || outcome === '') clearAnnouncements(this.#status)
+      else announce(this.#status, `${purpose ?? 'Action'}: ${outcome}`)
     }
   }
 

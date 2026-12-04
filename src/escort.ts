@@ -10,9 +10,11 @@ import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
  *
  * A `ConveyGate` is a condition standing between a person and an act, and — the part a plain
  * `disabled` boolean cannot express — it knows where it lives. Clicking a blocked
- * `<convey-escorted>` does not do nothing, and does not show a message. The element resists
+ * `<convey-escorted>` does not do nothing, and draws no message on screen. The element resists
  * at the point of contact (a small Refuse shake) and then carries the person to the gate: the
- * element registered at that gate's location is scrolled into view and focused.
+ * element registered at that gate's location is scrolled into view and focused. It also says,
+ * in words, what the act is waiting on, through a polite live region (see `reason` below), for
+ * anyone who cannot see the shake.
  *
  * Two conventional constructs collapse into this one mechanism: the disabled control and the
  * "jump to first error" affordance. And the emotional register changes with it. A greyed-out
@@ -189,7 +191,7 @@ export class ConveyEscortedElement extends ConveyElementBase {
       <style>
         :host { display: inline-block; }
         .box { cursor: pointer; }
-        .status { ${VISUALLY_HIDDEN} }
+        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
       <div class="box" part="box"><slot></slot></div>
       <div class="status" role="status" aria-live="polite"></div>
@@ -260,16 +262,36 @@ export function documentAnnouncer(): HTMLElement {
   return region
 }
 
+/** How many recent announcements a region keeps; older ones are removed as new ones arrive. */
+const ANNOUNCEMENTS_KEPT = 3
+
 /**
- * @internal Speaks `text` through the polite live region `status`. The region is emptied first
- * and refilled on the next frame, so refusing twice in a row is announced twice.
+ * @internal Speaks `text` through the polite live region `region`, at once and in call order.
+ * Each announcement is a new child node holding the text (set with `textContent`, never parsed
+ * as markup), appended after the earlier ones, so a polite region reads every one as an addition:
+ * the same refusal twice in one frame is spoken twice, a refusal and a phase change in the same
+ * region never overwrite each other, and two controls sharing `documentAnnouncer()` both speak.
+ * The region keeps the last `ANNOUNCEMENTS_KEPT`; `latestAnnouncement` reads the newest.
  */
-export function announceRefusal(status: HTMLElement, text: string): void {
-  status.textContent = ''
-  const fill = () => (status.textContent = text)
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fill)
-  else fill()
+export function announce(region: HTMLElement, text: string): void {
+  const entry = region.ownerDocument.createElement('span')
+  entry.textContent = text
+  region.appendChild(entry)
+  while (region.childNodes.length > ANNOUNCEMENTS_KEPT) region.firstChild!.remove()
 }
+
+/** @internal Empties `region`, so nothing it said before is left to be read. */
+export function clearAnnouncements(region: HTMLElement): void {
+  region.replaceChildren()
+}
+
+/** @internal The newest announcement in `region`, or `''`. */
+export function latestAnnouncement(region: Element): string {
+  return region.lastElementChild?.textContent ?? region.textContent ?? ''
+}
+
+/** @internal A refusal is an ordinary announcement; the name says why it is being made. */
+export const announceRefusal = announce
 
 /**
  * @internal The Refuse signature's resistance at the point of contact: one short shake of `box`,

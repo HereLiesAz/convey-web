@@ -43,8 +43,8 @@ import { toCss } from '../tokens/motion.js'
  * component is its own scroll container (give `<convey-body>` a CSS height smaller than its
  * text), a one-shot entrance as each line scrolls into the page otherwise. Role sets the
  * direction: `paragraph` horizontal, `quote` vertical. Resizing does not replay a line that
- * has already entered; only a resize that makes the block start or stop scrolling changes
- * which kind of entrance it uses.
+ * has already entered; a resize that makes the block start or stop scrolling changes which
+ * kind of entrance it uses, for the lines that have not entered yet.
  *
  * **Data.** The component loads the lexicons itself on connect (`load="connect"`, the
  * default), when it first scrolls into view (`load="visible"`), or not at all (`load="manual"`,
@@ -154,6 +154,8 @@ export class ConveyBodyElement extends ConveyElementBase {
   #unregisterFns: Array<() => void> = []
   #entranceObserver: IntersectionObserver | undefined
   #entranceAnimations: Animation[] = []
+  /** Rows that have made their entrance; no later entrance, of either kind, plays them again. */
+  #entered = new WeakSet<HTMLElement>()
   #resizeObserver: ResizeObserver | undefined
   #lightObserver: MutationObserver | undefined
   #loadObserver: IntersectionObserver | undefined
@@ -368,7 +370,8 @@ export class ConveyBodyElement extends ConveyElementBase {
   /**
    * A resize changes the entrance only when it changes whether the viewport scrolls. Otherwise a
    * scroll-linked entrance re-measures and a flow entrance is left alone: tearing it down and
-   * rebuilding it would hide and replay lines the reader has already seen.
+   * rebuilding it would hide and replay lines the reader has already seen. When it does switch,
+   * rows that already entered (`#entered`) are left out of the new entrance.
    */
   #onResize(): void {
     if (this.#rows.length === 0 || motionRested(this)) return
@@ -381,6 +384,14 @@ export class ConveyBodyElement extends ConveyElementBase {
   }
 
   #teardownEntrance(): void {
+    // A scroll-linked entrance has shown every row whose top has come above the viewport's
+    // bottom edge; those count as entered, so switching to a flow entrance does not replay them.
+    if (this.#parallax !== undefined) {
+      const bottom = this.#viewport.getBoundingClientRect().bottom
+      for (const { element } of this.#rows) {
+        if (element.getBoundingClientRect().top < bottom) this.#entered.add(element)
+      }
+    }
     for (const unregister of this.#unregisterFns) unregister()
     this.#unregisterFns = []
     this.#parallax?.destroy()
@@ -408,6 +419,7 @@ export class ConveyBodyElement extends ConveyElementBase {
     if (scrollable) {
       this.#parallax = new ConveyScrollParallaxController(this.#viewport, this.#entranceZoneFraction)
       for (const { element, role } of this.#rows) {
+        if (this.#entered.has(element)) continue
         this.#unregisterFns.push(
           this.#parallax.register({ element, direction: ROLE_DIRECTION[role], distancePx: this.#parallaxDistancePx }),
         )
@@ -419,7 +431,9 @@ export class ConveyBodyElement extends ConveyElementBase {
 
     const { durationMs, easing } = toCss(ConveyGrammar.Default.get('reveal'))
     const byElement = new Map<Element, Animation>()
-    for (const { element, role } of this.#rows) {
+    const waiting = this.#rows.filter(({ element }) => !this.#entered.has(element))
+    if (waiting.length === 0) return
+    for (const { element, role } of waiting) {
       const from = role === 'quote' ? `translateY(${this.#parallaxDistancePx}px)` : `translateX(${this.#parallaxDistancePx}px)`
       const anim = element.animate(
         [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
@@ -434,10 +448,11 @@ export class ConveyBodyElement extends ConveyElementBase {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue
         byElement.get(entry.target)?.play()
+        this.#entered.add(entry.target as HTMLElement)
         this.#entranceObserver?.unobserve(entry.target)
       }
     }, { threshold: 0.15 })
-    for (const { element } of this.#rows) this.#entranceObserver.observe(element)
+    for (const { element } of waiting) this.#entranceObserver.observe(element)
   }
 }
 

@@ -405,7 +405,12 @@ sources:
   The refusal is also spoken: `<convey-escorted>` announces its `reason` attribute (default
   `needs <gate identity>`, Kotlin `ConveyEscorted`'s default `blockedDescription`) in its own polite
   live region, and `<convey-offer>` announces "<purpose>: <reason>" in its status region; the
-  helpers are `escort.ts`'s internal `refusalReason`/`announceRefusal`. `test/refusal.test.ts`.
+  helpers are `escort.ts`'s internal `refusalReason`/`announce`. An announcement is a new `<span>`
+  appended to the region at once, its text set with `textContent` (a reason or identity is never
+  parsed as markup, and no shadow template interpolates a value), and the region keeps the last
+  three: the same refusal twice is spoken twice, a refusal never overwrites a later phase
+  announcement, and two switches sharing `documentAnnouncer()` both speak. `latestAnnouncement`
+  reads the newest. `test/refusal.test.ts`.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
   dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
@@ -687,7 +692,9 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
   `<convey-switch>` is a form-associated `role="switch"` (`auto` makes it toggle itself for plain
   forms); clickable cards, list items and chips activate only on keys pressed on the surface
   itself, and a clickable card or list item does not also activate for a click on a control
-  slotted inside it (a trailing button, a link, a field; internal `nested-control.ts`); segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
+  slotted inside it (a button, link, label, field, editable region, an element with an
+  interactive role such as `radio`, or a clickable `<convey-chip>` and a chip's remove button; a
+  chip that is only a label does not count; internal `nested-control.ts`); segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
   and act text are focusable buttons. `<convey-escorted>` blocks in the capture phase, so a
   blocked act (click, Enter in a field, programmatic `click()`) never reaches its handler or
   form. `requestSubmit(submitter)` does not click the submitter, so it bypasses an escort.
@@ -769,8 +776,9 @@ data — same discipline `convey`'s own Kotlin data follows).
   element is its own scroll container (given a CSS height smaller than its text), otherwise a
   one-shot entrance per line, and a block that does not scroll never clips a held line, which
   would keep it out of the observer's sight. A resize re-measures a scroll-linked entrance and
-  leaves a flow entrance alone, so lines already seen do not hide and replay; only a resize that
-  makes the block start or stop scrolling switches entrance (`test-browser/yield-body.test.ts`).
+  leaves a flow entrance alone, so lines already seen do not hide and replay; a resize that makes
+  the block start or stop scrolling switches entrance for the lines that have not entered yet
+  (rows that entered are remembered per row; `test-browser/yield-body.test.ts`).
   `load` is `connect` (default), `visible` or
   `manual`; `retry()` tries a failed load again, `convey-lexicon-error` fires on failure, and
   `data-lexicon` reads `idle | loading | ready | failed`. It renders plain text first and
@@ -827,7 +835,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
-`npm test` passes: 883 unit tests (the kinetic ones included) and 99 real-Chromium tests across
+`npm test` passes: 895 unit tests (the kinetic ones included) and 100 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
