@@ -1,0 +1,98 @@
+import { afterEach, expect, it } from 'vitest'
+import '../src/palimpsest.js'
+import type { ConveyPalimpsestElement } from '../src/palimpsest.js'
+
+// In a real engine: the impressions are set in the field's own type over the field, out of
+// register; hovering pulls them a line apart; a drag back over the field registers one, and the
+// other stays as a faint Ghost.
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+function mount(): { el: ConveyPalimpsestElement; time: HTMLElement } {
+  document.body.innerHTML = `
+    <convey-palimpsest style="margin:40px;width:320px;font:20px/30px serif">
+      <h2 data-field="title" style="margin:0;font:inherit">Dinner</h2>
+      <p data-field="time" data-label="Time" style="margin:0;font:inherit;letter-spacing:1px">7 pm</p>
+    </convey-palimpsest>`
+  const el = document.querySelector('convey-palimpsest') as ConveyPalimpsestElement
+  el.compare({ label: 'Yours', values: { title: 'Dinner', time: '7 pm' } }, { label: 'Ada’s', values: { title: 'Dinner', time: '8 pm' } })
+  return { el, time: document.querySelector('[data-field="time"]') as HTMLElement }
+}
+
+const impression = (el: ConveyPalimpsestElement, side: string) =>
+  el.shadowRoot!.querySelector(`.impression[data-side="${side}"]`) as HTMLButtonElement
+const textOf = (b: HTMLElement) => b.querySelector('.text') as HTMLElement
+
+function pointer(el: Element, type: string, x: number, y: number): void {
+  el.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, pointerId: 7, button: 0, isPrimary: true }))
+}
+
+it('both impressions are set in the field\'s type, over the field, out of register', () => {
+  const { el, time } = mount()
+  const f = time.getBoundingClientRect()
+  const ours = impression(el, 'ours')
+  const theirs = impression(el, 'theirs')
+  expect(getComputedStyle(textOf(ours)).fontSize).toBe('20px')
+  expect(getComputedStyle(textOf(ours)).letterSpacing).toBe('1px')
+  const o = ours.getBoundingClientRect()
+  const t = theirs.getBoundingClientRect()
+  expect(o.left - f.left).toBeCloseTo(-2.4, 1)
+  expect(o.top - f.top).toBeCloseTo(-1.6, 1)
+  expect(t.left - f.left).toBeCloseTo(2.4, 1)
+  expect(t.top - f.top).toBeCloseTo(1.6, 1)
+  // Same type, so the same advance: 7 pm and 8 pm are equally wide.
+  expect(textOf(ours).getBoundingClientRect().width).toBeCloseTo(textOf(theirs).getBoundingClientRect().width, 0)
+  expect(getComputedStyle(time).visibility).toBe('hidden')
+  // The field both versions agree on reads once.
+  expect(el.shadowRoot!.querySelector('.layer[data-field="title"]')).toBeNull()
+})
+
+it('hovering pulls the impressions a line apart; leaving lets them settle out of register', async () => {
+  const { el, time } = mount()
+  const f = time.getBoundingClientRect()
+  const layer = el.shadowRoot!.querySelector('.layer') as HTMLElement
+  layer.dispatchEvent(new PointerEvent('pointerenter'))
+  await sleep(800)
+  expect(impression(el, 'ours').getBoundingClientRect().top - f.top).toBeCloseTo(-15, 0)
+  expect(impression(el, 'theirs').getBoundingClientRect().top - f.top).toBeCloseTo(15, 0)
+  expect(getComputedStyle(impression(el, 'theirs').querySelector('.who')!).opacity).not.toBe('0')
+  layer.dispatchEvent(new PointerEvent('pointerleave'))
+  await sleep(800)
+  expect(impression(el, 'theirs').getBoundingClientRect().top - f.top).toBeCloseTo(1.6, 0)
+})
+
+it('dragging theirs back over the field registers it; ours stays as a faint Ghost', async () => {
+  const { el, time } = mount()
+  const f = time.getBoundingClientRect()
+  const theirs = impression(el, 'theirs')
+  const x = f.left + 10
+  const y = f.top + 15
+  pointer(theirs, 'pointerdown', x, y)
+  await sleep(800)
+  pointer(theirs, 'pointermove', x, y - 6)
+  expect(theirs.getBoundingClientRect().top - f.top).toBeCloseTo(9, 0)
+  pointer(theirs, 'pointermove', x, y - 13)
+  pointer(theirs, 'pointerup', x, y - 13)
+  expect(el.stateOf('time')).toBe('chosen')
+  await sleep(1000)
+  expect(time.textContent).toBe('8 pm')
+  expect(getComputedStyle(time).visibility).toBe('visible')
+  const ghost = impression(el, 'ours')
+  expect(Number(getComputedStyle(ghost).opacity)).toBeLessThan(0.3)
+  expect(ghost.getBoundingClientRect().top - f.top).toBeCloseTo(-1.6, 0)
+})
+
+it('the impressions are reached with Tab and kept with Enter', () => {
+  const { el, time } = mount()
+  const ours = impression(el, 'ours')
+  ours.focus()
+  expect(el.shadowRoot!.activeElement).toBe(ours)
+  ours.click()
+  expect(time.textContent).toBe('7 pm')
+  // Focus moves to the Ghost, which is the undo.
+  expect(el.shadowRoot!.activeElement).toBe(impression(el, 'theirs'))
+})

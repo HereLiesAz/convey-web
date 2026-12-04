@@ -161,15 +161,19 @@ component batch — `<convey-avatar>`, `<convey-badge>`, `<convey-card>`, `<conv
 `<convey-list-item>`, `<convey-navigation-bar>`, `<convey-segmented-control>`,
 `<convey-switch>`, `<convey-top-bar>`; all six framework-named "Replaces X" mechanisms —
 `<convey-escorted>`, `<convey-reversal>`, `<convey-yield>`, `<convey-migration>`,
-`<convey-offer>`, `<convey-enter>`; four mechanisms invented here: `<convey-fuse>` (an irreversible
+`<convey-offer>`, `<convey-enter>`; six mechanisms invented here: `<convey-fuse>` (an irreversible
 act settles at once while a fuse burns along its own edge; touch to revert, burn-out commits),
 `<convey-shoal>` (selection without checkboxes: selected rows lean into one mass, shared acts grow
 from its edge, a bulk destroy leaves one Ghost as thick as the count),
 `<convey-summons>` (no command palette: typing lifts every matching act where it lives and recedes
 the rest, choosing escorts to the real control until practice says you are fluent, and an unknown
-word can resolve through WordNet) and `<convey-tether>` (no offline banner: a network act sent
+word can resolve through WordNet), `<convey-tether>` (no offline banner: a network act sent
 offline hangs short of its destination on a slack line, the lines tighten on reconnect, a refusal
-comes home with its reason, and pulling an item back cancels it); `<convey-scrub-field>` (a number
+comes home with its reason, and pulling an item back cancels it), `<convey-dog-ear>` (no "Discard
+unsaved changes?": leaving with edits folds the row's corner over a draft kept by value; re-enter to
+resume, press the fold flat to save, tear it off to discard, and the torn corner undoes) and
+`<convey-palimpsest>` (no sync-conflict modal: only the fields two versions disagree on print twice,
+out of register; drag one impression into register to keep it, and the other stays as a Ghost); `<convey-scrub-field>` (a number
 you drag: the finger pulls a dot out of the field on a line, and on release the dot lingers,
 springs home and the field gulps it; a tap types a number; at parity with `convey`'s
 `ConveyScrubField`); Employment (`employment.four-jobs`)/Practice-decay (`practice.decay`) enforcement; the

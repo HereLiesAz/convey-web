@@ -160,6 +160,24 @@ export type {
   ConveyScrubCommit,
 } from './components/scrub-field.js'
 
+export { ConveyDogEarElement, ConveyDogEarJobs, dogEarSize, cloneDraft, TEAR_PX } from './dog-ear.js'
+export type { ConveyDogEarState, ConveyDogEarDetail, ConveyDogEarChangeDetail, ConveyDogEarFoldOptions } from './dog-ear.js'
+
+export {
+  ConveyPalimpsestElement,
+  ConveyPalimpsestJobs,
+  palimpsestDiff,
+  palimpsestOffsets,
+  REGISTER_FRACTION,
+} from './palimpsest.js'
+export type {
+  ConveyPalimpsestVersion,
+  ConveyPalimpsestSide,
+  ConveyPalimpsestState,
+  ConveyPalimpsestDetail,
+  ConveyPalimpsestOffset,
+} from './palimpsest.js'
+
 export {
   ConveyOriginRegistry,
   ConveyOriginElement,
