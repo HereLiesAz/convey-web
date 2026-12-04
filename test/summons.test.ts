@@ -6,6 +6,7 @@ import {
   ConveySummonsElement,
   ConveySummonsJobs,
   summonsMatch,
+  summonsShortcutMatches,
   summonsTermsOf,
   type ConveySummonEventDetail,
   type ConveySummonsChangeDetail,
@@ -111,6 +112,20 @@ describe('<convey-summons>', () => {
     offers.arc.remove()
     expect(system.actRegistry.entries().map((e) => e.element)).toEqual([offers.del, offers.inv])
     expect(summons.results).toEqual([])
+  })
+
+  it('does not match an offer that is hidden or inert, since there is nowhere to lift it', () => {
+    const { summons, offers } = mount()
+    offers.del.hidden = true
+    type(summons, 'del')
+    expect(summons.results).toEqual([])
+    offers.del.hidden = false
+    offers.del.parentElement!.setAttribute('inert', '')
+    type(summons, 'dele')
+    expect(summons.results).toEqual([])
+    offers.del.parentElement!.removeAttribute('inert')
+    type(summons, 'delet')
+    expect(summons.results.map((m) => m.element)).toEqual([offers.del])
   })
 
   it('typing lifts the matches where they are and recedes the rest; clearing restores', () => {
@@ -338,5 +353,112 @@ describe('<convey-summons>', () => {
     customElements.define('x-summons-before-upgrade', class extends ConveySummonsElement {})
     expect(Object.prototype.hasOwnProperty.call(el, 'resolver')).toBe(false)
     expect(el.resolver).toBe(resolver)
+  })
+})
+
+const keyOf = (k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => ({
+  key: k,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...mods,
+})
+
+describe('summonsShortcutMatches', () => {
+  it('matches a bare key and refuses one held with a command modifier', () => {
+    expect(summonsShortcutMatches('/', keyOf('/'))).toBe(true)
+    expect(summonsShortcutMatches('/', keyOf('/', { ctrlKey: true }))).toBe(false)
+    expect(summonsShortcutMatches('/', keyOf('k'))).toBe(false)
+  })
+
+  it('needs exactly the declared modifiers, case-insensitively', () => {
+    expect(summonsShortcutMatches('Control+K Meta+K', keyOf('k', { ctrlKey: true }))).toBe(true)
+    expect(summonsShortcutMatches('Control+K Meta+K', keyOf('K', { metaKey: true }))).toBe(true)
+    expect(summonsShortcutMatches('Control+K', keyOf('k'))).toBe(false)
+    expect(summonsShortcutMatches('Control+K', keyOf('k', { ctrlKey: true, altKey: true }))).toBe(false)
+  })
+
+  it('reads Shift strictly for letters and leniently for symbols', () => {
+    expect(summonsShortcutMatches('Control+K', keyOf('K', { ctrlKey: true, shiftKey: true }))).toBe(false)
+    expect(summonsShortcutMatches('Control+Shift+K', keyOf('K', { ctrlKey: true, shiftKey: true }))).toBe(true)
+    expect(summonsShortcutMatches('?', keyOf('?', { shiftKey: true }))).toBe(true)
+    expect(summonsShortcutMatches('Control++', keyOf('+', { ctrlKey: true }))).toBe(true)
+  })
+
+  it('matches nothing for none or an empty list', () => {
+    expect(summonsShortcutMatches('none', keyOf('/'))).toBe(false)
+    expect(summonsShortcutMatches('', keyOf('/'))).toBe(false)
+  })
+})
+
+describe('<convey-summons> shortcut', () => {
+  const press = (target: EventTarget, k: string, mods: Partial<KeyboardEventInit> = {}): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true, ...mods })
+    target.dispatchEvent(e)
+    return e
+  }
+  const field = (s: ConveySummonsElement) => s.shadowRoot!.querySelector('input')!
+
+  it('focuses and selects the field on / and publishes it as aria-keyshortcuts', () => {
+    const { summons, offers } = mount()
+    summons.query = 'delete'
+    offers.inv.focus()
+    const e = press(document.body, '/')
+    expect(e.defaultPrevented).toBe(true)
+    expect(summons.shadowRoot!.activeElement).toBe(field(summons))
+    expect(field(summons).selectionStart).toBe(0)
+    expect(field(summons).selectionEnd).toBe('delete'.length)
+    expect(field(summons).getAttribute('aria-keyshortcuts')).toBe('/')
+  })
+
+  it('leaves a bare key to a text field the person is typing in, but takes a command combination', () => {
+    const { summons } = mount()
+    summons.setAttribute('shortcut', '/ Control+K')
+    const box = document.createElement('textarea')
+    document.body.append(box)
+    box.focus()
+    expect(press(box, '/').defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(box)
+    expect(press(box, 'k', { ctrlKey: true }).defaultPrevented).toBe(true)
+    expect(summons.shadowRoot!.activeElement).toBe(field(summons))
+    expect(field(summons).getAttribute('aria-keyshortcuts')).toBe('/ Control+K')
+  })
+
+  it('returns focus to where it was on Escape in an empty field', () => {
+    const { summons } = mount()
+    const origin = document.createElement('button')
+    document.body.append(origin)
+    origin.focus()
+    press(origin, '/')
+    expect(summons.shadowRoot!.activeElement).toBe(field(summons))
+    press(field(summons), 'Escape')
+    expect(document.activeElement).toBe(origin)
+  })
+
+  it('does nothing when off, hidden, already handled or disconnected', () => {
+    const { summons } = mount()
+    summons.setAttribute('shortcut', 'none')
+    expect(press(document.body, '/').defaultPrevented).toBe(false)
+    expect(field(summons).hasAttribute('aria-keyshortcuts')).toBe(false)
+    summons.removeAttribute('shortcut')
+    summons.hidden = true
+    expect(press(document.body, '/').defaultPrevented).toBe(false)
+    summons.hidden = false
+    const taken = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })
+    taken.preventDefault()
+    document.body.dispatchEvent(taken)
+    expect(summons.shadowRoot!.activeElement).toBe(null)
+    summons.remove()
+    expect(press(document.body, '/').defaultPrevented).toBe(false)
+  })
+
+  it('two summonses answer one press once', () => {
+    const { summons } = mount()
+    const second = document.createElement('convey-summons') as ConveySummonsElement
+    document.querySelector('convey-system')!.append(second)
+    press(document.body, '/')
+    const focused = [summons, second].filter((s) => s.shadowRoot!.activeElement === field(s))
+    expect(focused).toHaveLength(1)
   })
 })

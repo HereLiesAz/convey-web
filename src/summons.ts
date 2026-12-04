@@ -22,7 +22,8 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
  *   the same `<convey-system>` registers into the system's `ConveyActRegistry`; the summons reads
  *   it. An act is found by its verb, the words of its id and consequence (subject, destination,
  *   collection, property) and the offer's `purpose` and invite text (`summonsTermsOf`). Every word
- *   typed must begin one of an act's terms (`summonsMatch`).
+ *   typed must begin one of an act's terms (`summonsMatch`). An offer that is not on the page to
+ *   be seen (`hidden`, `inert`, or not rendered) is not matched: there is nowhere to lift it.
  * - **Lift and recede.** A match is raised a little toward the person (the `reveal` meaning); the
  *   rest sink back and fade (`dismiss`); clearing returns them (`morph`). Under `rest` nothing
  *   moves: a match gains a hairline outline and the rest fade, statically
@@ -49,6 +50,17 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
  * Enter chooses, Escape clears the query and restores the page. Pressing a lifted control
  * directly works too, and also restores the page.
  *
+ * Opening it from anywhere: `shortcut` (default `/`) is a space-separated list of key combinations
+ * in `aria-keyshortcuts` syntax (`/`, `Control+K`, `Meta+K`; modifiers `Control`, `Meta`, `Alt`,
+ * `Shift`), and `shortcut="none"` turns it off. Pressing one anywhere in the document focuses the
+ * field and selects its text (`open()`), scrolled into view. A combination with no `Control`,
+ * `Meta` or `Alt` is ignored while the person is typing in an editable element, so `/` stays a
+ * slash in a text box. The field publishes the combinations as `aria-keyshortcuts`, which is how
+ * assistive technology learns them; nothing is printed on the page. A summons that is `hidden`,
+ * `inert` or inside one does not answer, and a key another listener already took
+ * (`defaultPrevented`) is left alone, so two summonses on a page do not fight over it. When the
+ * field was opened by the shortcut, Escape on an empty field returns focus to where it was.
+ *
  * ```html
  * <convey-system>
  *   <convey-summons label="Find an act"></convey-summons>
@@ -60,9 +72,9 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
  * </script>
  * ```
  *
- * Attributes: `label`, `placeholder`, `fluent-after`. Properties: `query` (read/write),
+ * Attributes: `label`, `placeholder`, `fluent-after`, `shortcut`. Properties: `query` (read/write),
  * `results` (the matched `ConveyActEntry`s, in page order), `active`, `resolver`, `practice`.
- * Methods: `choose(entry?)`, `clear()`. Events: `convey-summons-change` (`ConveySummonsChangeDetail`,
+ * Methods: `choose(entry?)`, `clear()`, `open()`. Events: `convey-summons-change` (`ConveySummonsChangeDetail`,
  * after each new result) and `convey-summon` (`ConveySummonEventDetail`, cancelable, before a
  * choice escorts or invokes; `preventDefault()` keeps the summons from doing either).
  *
@@ -160,6 +172,66 @@ export function summonsMatch(
   return { matches, unknown: [...new Set(unknown)] }
 }
 
+/** The keys that open a summons when its `shortcut` attribute is absent. */
+export const SUMMONS_DEFAULT_SHORTCUT = '/'
+
+/** The modifier state `summonsShortcutMatches` reads from a key event. */
+export interface ConveySummonsKey {
+  readonly key: string
+  readonly ctrlKey: boolean
+  readonly metaKey: boolean
+  readonly altKey: boolean
+  readonly shiftKey: boolean
+}
+
+/**
+ * Whether `event` presses one of `shortcut`'s combinations (space-separated, `aria-keyshortcuts`
+ * syntax: `/`, `Control+K`, `Meta+Shift+P`). `Control`, `Meta` and `Alt` must match exactly. `Shift`
+ * must match exactly for a letter or a named key; for a symbol it is ignored unless declared,
+ * because the layout decides whether typing `/` or `?` needs it. Keys compare case-insensitively.
+ * `none` or an empty string matches nothing.
+ */
+export function summonsShortcutMatches(shortcut: string, event: ConveySummonsKey): boolean {
+  for (const combo of shortcut.trim().split(/\s+/)) {
+    if (combo === '' || combo.toLowerCase() === 'none') continue
+    const parts = combo.split('+')
+    // "Control++" names the plus key.
+    const key = combo.endsWith('++') ? '+' : parts[parts.length - 1]!
+    const modifiers = new Set((combo.endsWith('++') ? parts.slice(0, -2) : parts.slice(0, -1)).map((m) => m.toLowerCase()))
+    if (key === '' || event.key.toLowerCase() !== key.toLowerCase()) continue
+    if (event.ctrlKey !== modifiers.has('control')) continue
+    if (event.metaKey !== modifiers.has('meta')) continue
+    if (event.altKey !== modifiers.has('alt')) continue
+    const symbol = key.length === 1 && key.toLowerCase() === key.toUpperCase()
+    if (modifiers.has('shift') ? !event.shiftKey : event.shiftKey && !symbol) continue
+    return true
+  }
+  return false
+}
+
+/** True when the key event holds Control, Meta or Alt, which typing text never does. */
+function usesCommandModifier(event: ConveySummonsKey): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey
+}
+
+/** True when keys pressed in `target` are text being typed. */
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  const el = target as HTMLElement
+  if (el.isContentEditable) return true
+  const tag = el.tagName
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if (tag !== 'INPUT') return false
+  const type = (el as HTMLInputElement).type
+  return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit'].includes(type)
+}
+
+/** True when `el` is on the page to be seen: not under `hidden`/`inert`, and rendered where that can be asked. */
+function shownOnPage(el: HTMLElement): boolean {
+  if (el.closest('[hidden], [inert]') !== null) return false
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : true
+}
+
 /** The shortest unknown word worth resolving: shorter ones are still being typed. */
 const MIN_RESOLVE_LENGTH = 3
 /** The lift, in px and as a scale, and how far the rest recede. A posture, not a motion. */
@@ -180,7 +252,7 @@ type Posture = 'lifted' | 'receded'
 
 export class ConveySummonsElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['label', 'placeholder']
+    return ['label', 'placeholder', 'shortcut']
   }
 
   #shadow: ShadowRoot
@@ -205,6 +277,9 @@ export class ConveySummonsElement extends ConveyElementBase {
   #listening = new Map<HTMLElement, (e: Event) => void>()
   #announced: string | undefined
   #refused = false
+  /** Where focus was when the shortcut opened the field, to return it on Escape. */
+  #returnFocus: HTMLElement | null = null
+  #onDocumentKeyDown = (e: KeyboardEvent): void => this.#onShortcut(e)
 
   constructor() {
     super()
@@ -228,6 +303,9 @@ export class ConveySummonsElement extends ConveyElementBase {
     this.#status = this.#shadow.querySelector('.status')!
     this.#input.addEventListener('input', () => this.#update())
     this.#input.addEventListener('keydown', (e) => this.#onKeyDown(e))
+    this.#input.addEventListener('blur', () => {
+      this.#returnFocus = null
+    })
   }
 
   connectedCallback(): void {
@@ -241,10 +319,13 @@ export class ConveySummonsElement extends ConveyElementBase {
       this.#onRegistryChange()
     })
     this.#unsubscribePolicy = ConveyMotionPolicy.subscribe(() => this.#present(false))
+    this.ownerDocument.addEventListener('keydown', this.#onDocumentKeyDown)
   }
 
   disconnectedCallback(): void {
     this.#cancelPending?.()
+    this.ownerDocument.removeEventListener('keydown', this.#onDocumentKeyDown)
+    this.#returnFocus = null
     this.#employment?.unregister(this)
     this.#employment = undefined
     this.#unsubscribeRegistry?.()
@@ -317,6 +398,22 @@ export class ConveySummonsElement extends ConveyElementBase {
   /** True when the person has operated `act` often enough that choosing it may invoke it. */
   isFluent(act: ConveyAct): boolean {
     return this.#practice.operationCount(act.id) >= this.fluentAfter
+  }
+
+  /** The key combinations that open this summons (`shortcut`, default `/`; `none` for none). */
+  get shortcut(): string {
+    return this.getAttribute('shortcut') ?? SUMMONS_DEFAULT_SHORTCUT
+  }
+
+  set shortcut(value: string) {
+    this.setAttribute('shortcut', value)
+  }
+
+  /** Focuses the field, selects its text and brings it into view. What the shortcut does. */
+  open(): void {
+    bringIntoView(this.#field)
+    this.#input.focus()
+    this.#input.select()
   }
 
   /** Clears the query and restores the page. */
@@ -404,11 +501,14 @@ export class ConveySummonsElement extends ConveyElementBase {
 
   #update(): void {
     const query = this.query
-    const candidates = this.#entries.map((e) => ({ terms: summonsTermsOf(e.act, this.#labelOf(e)) }))
+    // An act whose control is not on the page (hidden, inert, or not rendered) cannot be lifted
+    // where it lives, so it is not a match; it is still receded with the rest.
+    const shown = this.#entries.filter((e) => shownOnPage(e.element))
+    const candidates = shown.map((e) => ({ terms: summonsTermsOf(e.act, this.#labelOf(e)) }))
     const aliases = this.#aliases()
     const { matches, unknown } = summonsMatch(query, candidates, aliases)
     const previous = this.active?.element
-    this.#matches = matches.map((i) => this.#entries[i]!)
+    this.#matches = matches.map((i) => shown[i]!)
     const keep = this.#matches.findIndex((m) => m.element === previous)
     this.#active = this.#matches.length === 0 ? -1 : keep >= 0 ? keep : 0
     this.#present(true)
@@ -497,12 +597,34 @@ export class ConveySummonsElement extends ConveyElementBase {
         e.preventDefault()
         this.choose()
         return
-      case 'Escape':
-        if (this.query === '') return
-        e.preventDefault()
-        this.clear()
+      case 'Escape': {
+        if (this.query !== '') {
+          e.preventDefault()
+          this.clear()
+          return
+        }
+        const back = this.#returnFocus
+        this.#returnFocus = null
+        if (back?.isConnected) {
+          e.preventDefault()
+          back.focus()
+        }
         return
+      }
     }
+  }
+
+  #onShortcut(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.isComposing || e.repeat) return
+    if (!summonsShortcutMatches(this.shortcut, e)) return
+    if (this.closest('[hidden], [inert]') !== null) return
+    const from = e.composedPath()[0] ?? e.target
+    if (from === this.#input) return
+    if (!usesCommandModifier(e) && isEditable(from)) return
+    e.preventDefault()
+    const active = this.ownerDocument.activeElement
+    this.#returnFocus = active instanceof HTMLElement && active !== this.ownerDocument.body ? active : null
+    this.open()
   }
 
   // ── Presentation ──────────────────────────────────────────────────────────
@@ -513,6 +635,9 @@ export class ConveySummonsElement extends ConveyElementBase {
     const placeholder = this.getAttribute('placeholder')
     if (placeholder !== null) this.#input.placeholder = placeholder
     else this.#input.removeAttribute('placeholder')
+    const keys = this.shortcut.trim().split(/\s+/).filter((k) => k !== '' && k.toLowerCase() !== 'none')
+    if (keys.length > 0) this.#input.setAttribute('aria-keyshortcuts', keys.join(' '))
+    else this.#input.removeAttribute('aria-keyshortcuts')
   }
 
   /** Lifts the matches and recedes the other registered acts; restores everything with no match. */
