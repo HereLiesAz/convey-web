@@ -196,7 +196,9 @@ export function summonsShortcutMatches(shortcut: string, event: ConveySummonsKey
     if (combo === '' || combo.toLowerCase() === 'none') continue
     const parts = combo.split('+')
     // "Control++" names the plus key.
-    const key = combo.endsWith('++') ? '+' : parts[parts.length - 1]!
+    // ARIA names the space bar `Space`; `KeyboardEvent.key` reports it as " ".
+    const named = combo.endsWith('++') ? '+' : parts[parts.length - 1]!
+    const key = named.toLowerCase() === 'space' ? ' ' : named
     const modifiers = new Set((combo.endsWith('++') ? parts.slice(0, -2) : parts.slice(0, -1)).map((m) => m.toLowerCase()))
     if (key === '' || event.key.toLowerCase() !== key.toLowerCase()) continue
     if (event.ctrlKey !== modifiers.has('control')) continue
@@ -226,10 +228,31 @@ function isEditable(target: EventTarget | null): boolean {
   return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit'].includes(type)
 }
 
-/** True when `el` is on the page to be seen: not under `hidden`/`inert`, and rendered where that can be asked. */
+/**
+ * True when `el` is on the page to be seen: no composed ancestor (across shadow roots and
+ * slots) is `hidden` or `inert`, and, where that can be asked, it is rendered, visible and not
+ * fully transparent.
+ */
 function shownOnPage(el: HTMLElement): boolean {
-  if (el.closest('[hidden], [inert]') !== null) return false
-  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : true
+  for (let node: Element | null = el; node !== null; node = composedParent(node)) {
+    if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false
+  }
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : true
+}
+
+/** `el`'s parent in the flat tree: its slot when slotted, else its parent, else its shadow host. */
+function composedParent(el: Element): Element | null {
+  if (el.assignedSlot) return el.assignedSlot
+  if (el.parentElement) return el.parentElement
+  const root = el.getRootNode()
+  return root instanceof ShadowRoot ? root.host : null
+}
+
+/** The focused element itself, looking through open shadow roots (`activeElement` stops at a host). */
+function deepActiveElement(doc: Document): Element | null {
+  let active = doc.activeElement
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+  return active
 }
 
 /** The shortest unknown word worth resolving: shorter ones are still being typed. */
@@ -268,6 +291,8 @@ export class ConveySummonsElement extends ConveyElementBase {
   #practice = new ConveyPracticeRegistry()
   /** Resolved words (word to term, or `null` for none), until the registered acts change. */
   #resolved = new Map<string, string | null>()
+  /** The visible terms `#resolved` was answered against; another set clears it. */
+  #resolvedFor = ''
   #resolving = new Set<string>()
   #entries: ConveyActEntry[] = []
   #matches: ConveyActEntry[] = []
@@ -309,7 +334,7 @@ export class ConveySummonsElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    upgradeProperties(this, ['resolver', 'practice', 'query'])
+    upgradeProperties(this, ['resolver', 'practice', 'query', 'shortcut'])
     this.#labelField()
     this.#cancelPending = whenContextReady(this, () => {
       this.#employment = nearestEmploymentRegistry(this)
@@ -429,6 +454,11 @@ export class ConveySummonsElement extends ConveyElementBase {
    */
   choose(entry: ConveyActEntry | null = this.active): void {
     if (entry === null) return
+    // A match that has left the page since it was found is not chosen; the results catch up.
+    if (!shownOnPage(entry.element)) {
+      this.#revalidate()
+      return
+    }
     const mode = this.isFluent(entry.act) ? 'invoke' : 'escort'
     const detail: ConveySummonEventDetail = { act: entry.act, element: entry.element, mode, query: this.query }
     const go = this.dispatchEvent(new CustomEvent('convey-summon', { detail, cancelable: true }))
@@ -505,6 +535,13 @@ export class ConveySummonsElement extends ConveyElementBase {
     // where it lives, so it is not a match; it is still receded with the rest.
     const shown = this.#entries.filter((e) => shownOnPage(e.element))
     const candidates = shown.map((e) => ({ terms: summonsTermsOf(e.act, this.#labelOf(e)) }))
+    // A resolved word answered against other visible acts may now have a better answer (or one
+    // where it had none), so the cache holds for one set of visible terms only.
+    const visibleTerms = [...new Set(candidates.flatMap((c) => c.terms))].sort().join(' ')
+    if (visibleTerms !== this.#resolvedFor) {
+      this.#resolved.clear()
+      this.#resolvedFor = visibleTerms
+    }
     const aliases = this.#aliases()
     const { matches, unknown } = summonsMatch(query, candidates, aliases)
     const previous = this.active?.element
@@ -534,10 +571,14 @@ export class ConveySummonsElement extends ConveyElementBase {
     for (const word of unknown) {
       if (word.length < MIN_RESOLVE_LENGTH || this.#resolved.has(word) || this.#resolving.has(word)) continue
       this.#resolving.add(word)
+      const askedFor = this.#resolvedFor
       const settle = (term: string | null | undefined) => {
         this.#resolving.delete(word)
         if (this.#resolver !== resolver) return
-        this.#resolved.set(word, typeof term === 'string' && known.includes(term) ? term : null)
+        // Answered against acts no longer the visible ones: not cached, asked again below.
+        if (this.#resolvedFor === askedFor) {
+          this.#resolved.set(word, typeof term === 'string' && known.includes(term) ? term : null)
+        }
         if (summonsWords(this.query).includes(word)) this.#update()
       }
       let result: ReturnType<ConveySummonsResolver>
@@ -576,7 +617,13 @@ export class ConveySummonsElement extends ConveyElementBase {
 
   // ── Keys ──────────────────────────────────────────────────────────────────
 
+  /** Searches again when a match has left the page (hidden, inert, unrendered) since it was found. */
+  #revalidate(): void {
+    if (this.#matches.some((m) => !shownOnPage(m.element))) this.#update()
+  }
+
   #onKeyDown(e: KeyboardEvent): void {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') this.#revalidate()
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
@@ -617,12 +664,14 @@ export class ConveySummonsElement extends ConveyElementBase {
   #onShortcut(e: KeyboardEvent): void {
     if (e.defaultPrevented || e.isComposing || e.repeat) return
     if (!summonsShortcutMatches(this.shortcut, e)) return
-    if (this.closest('[hidden], [inert]') !== null) return
+    // A summons that is not on the page (hidden or inert from any ancestor, or not rendered)
+    // leaves the key alone, so a visible one sharing the shortcut takes it.
+    if (!shownOnPage(this.#input)) return
     const from = e.composedPath()[0] ?? e.target
     if (from === this.#input) return
     if (!usesCommandModifier(e) && isEditable(from)) return
     e.preventDefault()
-    const active = this.ownerDocument.activeElement
+    const active = deepActiveElement(this.ownerDocument)
     this.#returnFocus = active instanceof HTMLElement && active !== this.ownerDocument.body ? active : null
     this.open()
   }

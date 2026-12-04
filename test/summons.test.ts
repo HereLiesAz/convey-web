@@ -354,6 +354,56 @@ describe('<convey-summons>', () => {
     expect(Object.prototype.hasOwnProperty.call(el, 'resolver')).toBe(false)
     expect(el.resolver).toBe(resolver)
   })
+
+  it('a shortcut set before upgrade reaches its accessor and follows later attribute changes', () => {
+    const el = document.createElement('x-summons-shortcut-before-upgrade') as unknown as ConveySummonsElement
+    ;(el as unknown as { shortcut: unknown }).shortcut = 'Control+K'
+    document.body.append(el as unknown as Node)
+    customElements.define('x-summons-shortcut-before-upgrade', class extends ConveySummonsElement {})
+    expect(Object.prototype.hasOwnProperty.call(el, 'shortcut')).toBe(false)
+    expect(el.getAttribute('shortcut')).toBe('Control+K')
+    el.setAttribute('shortcut', 'Meta+J')
+    expect(el.shortcut).toBe('Meta+J')
+    expect(el.shadowRoot!.querySelector('input')!.getAttribute('aria-keyshortcuts')).toBe('Meta+J')
+  })
+
+  it('does not match an offer under an inert ancestor in the flat tree (through a slot)', () => {
+    const { summons, offers } = mount()
+    const host = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).innerHTML = '<div inert><slot></slot></div>'
+    offers.inv.before(host)
+    host.append(offers.inv)
+    type(summons, 'send')
+    expect(summons.results).toEqual([])
+  })
+
+  it('does not choose a match that left the page after it was found', () => {
+    const { summons, offers } = mount()
+    const chosen: ConveySummonEventDetail[] = []
+    summons.addEventListener('convey-summon', (e) => chosen.push((e as CustomEvent<ConveySummonEventDetail>).detail))
+    type(summons, 'delete')
+    const entry = summons.active
+    expect(entry?.element).toBe(offers.del)
+    offers.del.hidden = true
+    summons.choose(entry)
+    key(summons, 'Enter')
+    expect(chosen).toEqual([])
+    expect(summons.results).toEqual([])
+  })
+
+  it('asks the resolver again once the visible acts change', async () => {
+    const { summons, offers } = mount()
+    const resolver = vi.fn(async (word: string, known: readonly string[]) => (word === 'mail' && known.includes('send') ? 'send' : null))
+    summons.resolver = resolver
+    offers.inv.hidden = true
+    type(summons, 'mail')
+    await vi.waitFor(() => expect(statusOf(summons)).toBe('No act matches “mail”'))
+    offers.inv.hidden = false
+    type(summons, '')
+    type(summons, 'mail')
+    await vi.waitFor(() => expect(summons.results.map((m) => m.element)).toEqual([offers.inv]))
+    expect(resolver).toHaveBeenCalledTimes(2)
+  })
 })
 
 const keyOf = (k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => ({
@@ -384,6 +434,12 @@ describe('summonsShortcutMatches', () => {
     expect(summonsShortcutMatches('Control+Shift+K', keyOf('K', { ctrlKey: true, shiftKey: true }))).toBe(true)
     expect(summonsShortcutMatches('?', keyOf('?', { shiftKey: true }))).toBe(true)
     expect(summonsShortcutMatches('Control++', keyOf('+', { ctrlKey: true }))).toBe(true)
+  })
+
+  it('reads the ARIA key name Space as the space bar', () => {
+    expect(summonsShortcutMatches('Space', keyOf(' '))).toBe(true)
+    expect(summonsShortcutMatches('Control+Space', keyOf(' ', { ctrlKey: true }))).toBe(true)
+    expect(summonsShortcutMatches('Space', keyOf('s'))).toBe(false)
   })
 
   it('matches nothing for none or an empty list', () => {
@@ -434,6 +490,28 @@ describe('<convey-summons> shortcut', () => {
     expect(summons.shadowRoot!.activeElement).toBe(field(summons))
     press(field(summons), 'Escape')
     expect(document.activeElement).toBe(origin)
+  })
+
+  it('returns focus to the control inside another shadow root, not to its host', () => {
+    const { summons } = mount()
+    const host = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).innerHTML = '<button>inner</button>'
+    document.body.append(host)
+    const inner = host.shadowRoot!.querySelector('button')!
+    inner.focus()
+    press(inner, '/')
+    expect(summons.shadowRoot!.activeElement).toBe(field(summons))
+    press(field(summons), 'Escape')
+    expect(host.shadowRoot!.activeElement).toBe(inner)
+  })
+
+  it('leaves the key alone when an ancestor in the flat tree is inert', () => {
+    const { summons } = mount()
+    const host = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).innerHTML = '<div inert><slot></slot></div>'
+    summons.before(host)
+    host.append(summons)
+    expect(press(document.body, '/').defaultPrevented).toBe(false)
   })
 
   it('does nothing when off, hidden, already handled or disconnected', () => {
