@@ -165,3 +165,21 @@ it('a fold follows when its row\'s data-id moves to another row', async () => {
   await sleep(100)
   expect(cornerOf(el).getBoundingClientRect().top).toBeCloseTo(second!.getBoundingClientRect().top, 1)
 })
+
+it('under a scale transform, the fold still sits on its row\'s corner', async () => {
+  document.body.innerHTML = `
+    <div style="transform:scale(2);transform-origin:0 0">
+      <convey-dog-ear style="width:320px">
+        <a data-id="n1" href="#1" style="display:block;height:60px">One</a>
+      </convey-dog-ear>
+    </div>`
+  const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+  const row = document.querySelector('[data-id="n1"]') as HTMLElement
+  el.fold('n1', 'x')
+  await sleep(800)
+  const c = cornerOf(el).getBoundingClientRect()
+  const r = row.getBoundingClientRect()
+  expect(c.right).toBeCloseTo(r.right, 0)
+  expect(c.top).toBeCloseTo(r.top, 0)
+  expect(c.width).toBeCloseTo(36, 0) // 18px, drawn at twice the size
+})

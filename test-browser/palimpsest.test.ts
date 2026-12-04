@@ -144,3 +144,32 @@ it('the impressions follow a field that moves and resizes while the host does no
     sheet.remove()
   }
 })
+
+it('under a scale transform, the impressions still cover their field', () => {
+  document.body.innerHTML = `
+    <div style="transform:scale(2);transform-origin:0 0">
+      <convey-palimpsest style="margin:10px;width:200px;font:16px/24px serif">
+        <p data-field="time" style="margin:20px 0 0 30px;font:inherit">7 pm</p>
+      </convey-palimpsest>
+    </div>`
+  const el = document.querySelector('convey-palimpsest') as ConveyPalimpsestElement
+  const time = document.querySelector('[data-field="time"]') as HTMLElement
+  el.compare({ label: 'Yours', values: { time: '7 pm' } }, { label: 'Ada’s', values: { time: '8 pm' } })
+  const layer = (el.shadowRoot!.querySelector('.layer') as HTMLElement).getBoundingClientRect()
+  const f = time.getBoundingClientRect()
+  expect(layer.left).toBeCloseTo(f.left, 0)
+  expect(layer.width).toBeCloseTo(f.width, 0)
+})
+
+it('removed mid-registration, the field is finished: it reads the kept value and shows again', async () => {
+  const { el, time } = mount()
+  let committed = 0
+  el.addEventListener('convey-commit', () => committed++)
+  impression(el, 'theirs').click()
+  expect(impression(el, 'theirs').getAnimations().length).toBeGreaterThan(0)
+  el.remove()
+  await Promise.resolve()
+  expect(committed).toBe(1)
+  expect(time.textContent).toBe('8 pm')
+  expect(time.style.visibility).toBe('')
+})

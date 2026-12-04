@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperty } from './upgrade.js'
-import { overlayOrigin } from './overlay.js'
+import { overlayLocal } from './overlay.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyAct, defaultReversalWindows, type ConveyActVerb } from './act.js'
@@ -496,7 +496,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
 
   /** Places every fold on its row's corner; hides one whose row is not in the DOM. */
   #draw(): void {
-    const origin = overlayOrigin(this)
+    const local = overlayLocal(this)
     const rows = new Set<HTMLElement>()
     for (const fold of this.#folds.values()) {
       const corner = fold.corner ?? this.#makeCorner(fold)
@@ -508,10 +508,10 @@ export class ConveyDogEarElement extends ConveyElementBase {
         continue
       }
       corner.hidden = false
-      const b = row.getBoundingClientRect()
+      const b = local(row.getBoundingClientRect())
       const size = dogEarSize(b)
-      corner.style.left = `${Math.round((b.right - origin.x - size) * 10) / 10}px`
-      corner.style.top = `${Math.round((b.top - origin.y) * 10) / 10}px`
+      corner.style.left = `${Math.round((b.right - size) * 10) / 10}px`
+      corner.style.top = `${Math.round(b.top * 10) / 10}px`
       corner.style.width = `${size}px`
       corner.style.height = `${size}px`
       const what = this.#quoted(fold.id)

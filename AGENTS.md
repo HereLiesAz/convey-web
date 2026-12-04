@@ -595,7 +595,7 @@ Palimpsest have no Kotlin counterpart yet:
   need its row: one whose row is not in the DOM is kept and drawn when the row appears. `drafts`
   (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
   app's own persistence (assigned before the element upgrades, it is replayed through the setter; an
-  id of `__proto__` is an own property). Folds are placed from `overlayOrigin` (`overlay.ts`), so they
+  id of `__proto__` is an own property). Folds are placed through `overlayLocal` (`overlay.ts`, which also divides out a scale transform), so they
   stay on their rows inside a host that scrolls; a resize observer on each folded row and a mutation
   observer (children, text, `data-id`, `style`, `class`, `hidden`) redraw them. `window-ms` is held
   to `setTimeout`'s limit (2^31 − 1). One pointer drags at a time, captured from the press; a
@@ -878,7 +878,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 920 unit tests (the kinetic ones included) and 111 real-Chromium tests across
+`npm test` passes: 920 unit tests (the kinetic ones included) and 114 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

@@ -2,7 +2,7 @@ import { ConveyElementBase } from './base.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { defaultReversalWindows } from './act.js'
-import { overlayOrigin } from './overlay.js'
+import { overlayLocal } from './overlay.js'
 import { ConveyViolationError } from './weight.js'
 import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
 
@@ -356,7 +356,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     loser.setAttribute('aria-label', `${this.#labels[other]}: ${c.values[other]}, not kept. Press to show both again`)
     const finish = () => {
       // A later compare() may have cleared this conflict (and opened a new one on the same field).
-      if (this.#conflicts.get(c.key) !== c || c.state !== 'chosen' || c.chosen !== side || !this.#bound(c)) return
+      if (this.#conflicts.get(c.key) !== c || c.state !== 'chosen' || c.chosen !== side || !this.#owns(c)) return
       c.field.textContent = c.values[side]
       c.field.style.visibility = c.savedVisibility
       winner.hidden = true
@@ -495,8 +495,9 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     this.#conflicts.delete(c.key)
     // A drag on this conflict's impressions ends with it.
     if (this.#drag?.conflict === c) this.#drag = undefined
-    // A field that left, or now carries another key, is no longer this conflict's to write.
-    if (this.#bound(c)) {
+    // A field that now carries another key, or left this element, is no longer this conflict's to
+    // write. One still inside it (the host itself was removed) is: its choice is finished.
+    if (this.#owns(c)) {
       if (text !== null) c.field.textContent = text
       c.field.style.visibility = c.savedVisibility
     }
@@ -589,17 +590,17 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
 
   /** Lays each field's impressions over it, in its own type. */
   #draw(): void {
-    const origin = overlayOrigin(this)
+    const local = overlayLocal(this)
     const fields = new Set<HTMLElement>()
     for (const c of this.#conflicts.values()) {
       this.#rebind(c)
       c.layer.hidden = !this.#bound(c)
       if (c.layer.hidden) continue
       fields.add(c.field)
-      const b = c.field.getBoundingClientRect()
+      const b = local(c.field.getBoundingClientRect())
       const layer = c.layer
-      layer.style.left = `${r(b.left - origin.x)}px`
-      layer.style.top = `${r(b.top - origin.y)}px`
+      layer.style.left = `${r(b.left)}px`
+      layer.style.top = `${r(b.top)}px`
       layer.style.width = `${r(b.width)}px`
       const m = this.#metrics(c.field)
       // The layer reaches half a line past the field so separated impressions stay under the pointer.
@@ -644,7 +645,12 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
 
   /** Whether the conflict's field is on the page, in this element, still carrying its key. */
   #bound(c: Conflict): boolean {
-    return c.field.isConnected && this.contains(c.field) && c.field.dataset.field === c.key
+    return c.field.isConnected && this.#owns(c)
+  }
+
+  /** Whether the conflict's field is still in this element and carries its key, connected or not. */
+  #owns(c: Conflict): boolean {
+    return this.contains(c.field) && c.field.dataset.field === c.key
   }
 
   /** Keeps the resize observer on exactly the fields that are doubled or chosen. */

@@ -1,10 +1,30 @@
+/** A rectangle in the overlay's own CSS px, relative to its origin. */
+export interface OverlayRect {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly width: number
+  readonly height: number
+}
+
 /**
- * Where, in viewport px, the host's absolutely placed overlay layers have their origin: the
- * padding box's corner, moved by the host's own scroll, so an overlay drawn inside a
- * scrolling host stays on what it marks (the layer scrolls with the content). Used by
- * `<convey-dog-ear>` and `<convey-palimpsest>`.
+ * Converts viewport rectangles (`getBoundingClientRect`) into the coordinates of the host's
+ * absolutely placed overlay layers: relative to the padding box's corner, moved by the host's own
+ * scroll (so an overlay drawn inside a scrolling host stays on what it marks), and divided by the
+ * host's rendered scale (so a `transform: scale()` on the host or an ancestor is not applied
+ * twice). Used by `<convey-dog-ear>` and `<convey-palimpsest>`.
  */
-export function overlayOrigin(host: HTMLElement): { x: number; y: number } {
+export function overlayLocal(host: HTMLElement): (rect: DOMRectReadOnly) => OverlayRect {
   const b = host.getBoundingClientRect()
-  return { x: b.left + host.clientLeft - host.scrollLeft, y: b.top + host.clientTop - host.scrollTop }
+  const sx = host.offsetWidth > 0 && b.width > 0 ? b.width / host.offsetWidth : 1
+  const sy = host.offsetHeight > 0 && b.height > 0 ? b.height / host.offsetHeight : 1
+  const x = b.left + (host.clientLeft - host.scrollLeft) * sx
+  const y = b.top + (host.clientTop - host.scrollTop) * sy
+  return (rect) => ({
+    left: (rect.left - x) / sx,
+    top: (rect.top - y) / sy,
+    right: (rect.right - x) / sx,
+    width: rect.width / sx,
+    height: rect.height / sy,
+  })
 }
