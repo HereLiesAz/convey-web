@@ -221,6 +221,7 @@ export class ConveyShoalElement extends ConveyElementBase {
   #ghosted: readonly string[] | null = null
   #ghostTimer: ReturnType<typeof setTimeout> | undefined
   #ghostHeld = false
+  #keyboardLast = true
   #anchor: string | undefined
   #active: string | undefined
   #announcedCount: number | undefined
@@ -280,6 +281,10 @@ export class ConveyShoalElement extends ConveyElementBase {
       if (this.#suppressClick) e.preventDefault()
     })
     this.addEventListener('keydown', (e) => this.#onKeyDown(e))
+    // Which hand pressed last decides whether a bulk destroy hands focus to the Ghost: a click
+    // focuses the offer it lands on, and a Ghost that took that focus would hold its window open.
+    this.addEventListener('pointerdown', () => (this.#keyboardLast = false), { capture: true })
+    this.addEventListener('keydown', () => (this.#keyboardLast = true), { capture: true })
     this.addEventListener('focusin', (e) => {
       const id = this.#optionOf(e.target)?.dataset.id
       if (id !== undefined && id !== this.#active) {
@@ -750,7 +755,7 @@ export class ConveyShoalElement extends ConveyElementBase {
     this.#request(remaining, 'destroy')
     this.#render(true)
     if (!this.#ghostHeld) this.#startGhostTimer()
-    if (focusInBatch || focusInActs) this.#ghost.focus()
+    if (this.#keyboardLast && (focusInBatch || focusInActs)) this.#ghost.focus()
   }
 
   #endGhost(batch: readonly string[], how: 'commit' | 'restore'): void {

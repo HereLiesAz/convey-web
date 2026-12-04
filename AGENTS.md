@@ -104,10 +104,13 @@ destination, one `ConveyAct.send` per message (`crossesNetwork` by default), sen
 has finished growing out of the composer (the grammar's `navigate` duration). Online the line goes
 taut and the message lands after 650 ms (there is no server); offline it hangs toward the name on
 a slack line, and the lines tighten and the messages land when the connection returns. A delivery
-the connection drops in the meantime is refused with its reason and sent again on the window's
-next `online` event. Pressing a hanging message, or its Recall, takes it back: the message is
-removed (it never left, so there is no residue) and its draft and recipient return to the composer
-line. `?network=offline` (or `online`) overrides `navigator.onLine`, a checking hook with no control
+the connection drops in the meantime (even briefly) is refused with its reason and sent again on
+the window's next `online` event, or at once when the connection is already back. Pressing a
+hanging message, or its Recall, takes it back: the message is removed (it never left, so there is
+no residue) and its draft and recipient return to the composer line. When the composer already
+holds a different draft, nothing is written over it: the taken-back or recalled message stays as
+a residue instead, and restoring it sends it. A message recalled while it is still growing out of
+the composer does not leave either; restoring it sends it. `?network=offline` (or `online`) overrides `navigator.onLine`, a checking hook with no control
 on the page. Between the composer and the thread, a `<convey-summons label="Find an act"
 shortcut="/ Control+K Meta+K">` with `conveyVerbResolver` finds the page's acts (Send, and each
 message's Pin and Recall); it is `hidden` until the thread has a message, so the first screen is
@@ -356,8 +359,12 @@ such as keyboard operation, ARIA and form association, are this port's own):
   gone after the linger. Size by `diameter` or by `font-size` + `padding` (CSS px); `shape`;
   `text-color`/`fill-color`/`outline-color`, `no-fill`, `outline`; dot and line take the outline
   colour when there is one, else the fill colour, drawn or not (`scrubTetherColor`). A tap (under
-  `SCRUB_SLOP_PX`), Enter or `edit()` opens an `<input inputmode="decimal">`; Enter or blur
-  commits, Escape cancels, text it cannot take plays one `refuse` shake and the number stays. The
+  `SCRUB_SLOP_PX`), Enter, `edit()` or a click with no pointer behind it (`click()`, assistive
+  technology: `detail` 0) opens an `<input inputmode="decimal">`; Enter or blur commits (a blur
+  leaves focus where it went, Enter and Escape return it to the field), Escape cancels, text it
+  cannot take plays one `refuse` shake and the number stays. Values snap to the `min + n * step`
+  grid at its own precision (`scrubGridDecimals`: a `min` of 0.5 with a step of 1 keeps the half),
+  which is also the default format's. A drag cut off by a disconnect is forgotten. The
   host is a `role="spinbutton"`; arrows along the allowed axes, Page Up/Down ten steps. Controlled
   like the other controls (`convey-change`, `convey-change-end`), `auto` sets its own `value`.
   `touch-action` leaves the page its scroll on the unused axis. Jobs: report, confirm, invite,
@@ -522,7 +529,9 @@ document-wide Summons shortcut and no automatic network detection):
   tall (40 px + 4 px per further item, at most 15 further: 100 px), drawing one hairline per item
   under "Undo · N". Restore (click, Enter, Space) un-hides the items and asks to reselect them
   (`reason: 'restore'`); the window (`window-ms`, written from the act by the offer, default 30 s)
-  holds while the Ghost has focus and its end fires `convey-commit` with `{ ids }` (the items stay
+  holds while the Ghost has focus (a destroy from the keyboard with focus in the batch or the
+  acts moves focus to the Ghost; one from a pointer does not, since a click focuses the offer it
+  lands on and the Ghost would then hold its window open) and its end fires `convey-commit` with `{ ids }` (the items stay
   hidden by `data-convey-ghosted` until the caller removes them). The shoal writes `role`,
   `aria-selected`, `tabindex`, inline `transform` and, under a Ghost, inline `order` onto its
   items. Jobs: group, identify, invite, report, receive. Tests: `test/shoal.test.ts`,
@@ -540,8 +549,10 @@ document-wide Summons shortcut and no automatic network detection):
   there is no transform: a match gets a 1px `currentColor` outline and the rest fade, at once. The
   active match carries a 2px outline under every policy (focus stays in the field). ArrowDown/Up
   move between matches in page order (scrolled into view), Enter chooses, Escape clears. An offer
-  that is not on the page to be seen (under `hidden` or `inert`, or not rendered, by
-  `checkVisibility()` where it exists) is not matched, since there is nowhere to lift it. A polite
+  that is not on the page to be seen (`hidden` or `inert` on any ancestor in the flat tree, across
+  slots and shadow hosts, or, by `checkVisibility()` where it exists, not rendered, `visibility:
+  hidden` or `opacity: 0`) is not matched, since there is nowhere to lift it; a match that leaves
+  the page after it was found is dropped before the arrow keys move or anything is chosen. A polite
   live region gives the count and the first three names, the active match ("2 of 3: ..."), and "No
   act matches “...”"; with no match nothing on the page changes and the field plays one Refuse
   shake. Choosing (`choose(entry?)`) fires a cancelable `convey-summon` (`{ act, element, mode,
@@ -552,7 +563,7 @@ document-wide Summons shortcut and no automatic network detection):
   `ConveyPracticeRegistry`, its own by default); pressing a lifted control directly also clears
   the summons. Unknown words (3+ letters) go to an optional `resolver(word, knownTerms)` (sync or
   async; answers outside the known terms, throws and rejections count as none; cached until the
-  registry changes); while one is pending nothing is announced. `convey-summons-change` carries
+  registry or the set of visible acts' terms changes); while one is pending nothing is announced. `convey-summons-change` carries
   `{ query, matches, resolved }`. Writes inline `transform`/`opacity`/`outline`/`outline-offset`
   and `data-convey-summons` on the offers it touches and restores them (also on disconnect).
   `matches` is `Element.matches`, so the results property is `results`. Jobs: locate, identify,
@@ -562,12 +573,12 @@ document-wide Summons shortcut and no automatic network detection):
   `test/kinetic-summons-resolver.test.ts`. Opening it: `shortcut` (default `/`, `none` for none)
   is a space-separated list in `aria-keyshortcuts` syntax (`/ Control+K Meta+K`), matched by the
   exported `summonsShortcutMatches` (Control, Meta and Alt exactly; Shift exactly for letters and
-  named keys, ignored for a symbol unless declared). A press anywhere in the document calls
+  named keys, ignored for a symbol unless declared; ARIA's `Space` is the space bar). A press anywhere in the document calls
   `open()` (bring into view, focus, select the text); a combination without Control, Meta or Alt is
-  left alone while the person types in an editable element, a `hidden`/`inert` summons does not
-  answer, and a `defaultPrevented` key is left alone, so two summonses take one press once. The
+  left alone while the person types in an editable element, a summons not on the page (the same
+  test as an offer's) does not answer, and a `defaultPrevented` key is left alone, so two summonses take one press once. The
   field carries the combinations as `aria-keyshortcuts`. Escape on an empty field the shortcut
-  opened returns focus to where it was. Tests: the same three files (a real `/` from the page in
+  opened returns focus to where it was, inside another component's shadow root too. Tests: the same three files (a real `/` from the page in
   Chromium, a typed slash staying a slash). Not done: the summons does not restore on blur, and
   only light-DOM `invite` text and `purpose` are searched.
 - `tether.ts` — `<convey-tether>`/`tetherGeometry`/`PULL_BACK_PX`/`ConveyTetherJobs`: replaces

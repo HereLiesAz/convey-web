@@ -14,6 +14,7 @@ import {
   scrubKeySteps,
   scrubMetrics,
   scrubParse,
+  scrubGridDecimals,
   scrubResolve,
   scrubTetherColor,
   scrubTravel,
@@ -108,6 +109,16 @@ describe('value', () => {
     expect(scrubResolve(12.4, 10, 20, 2.5)).toBe(12.5)
     expect(scrubResolve(0.31, 0, 1, 0.1)).toBe(0.3)
     expect(scrubResolve(Number.NaN, 10, 20, 1)).toBe(10)
+  })
+
+  it("keeps the grid on the range start's decimals when they outnumber the step's", () => {
+    expect(scrubResolve(1.5, 0.5, 10.5, 1)).toBe(1.5)
+    // Stepping down from 1.5 reaches 0.5 instead of sticking.
+    expect(scrubResolve(1.5 - 1, 0.5, 10.5, 1)).toBe(0.5)
+    expect(scrubResolve(0.35 + 0.1 * 3, 0.05, 1, 0.1)).toBe(0.65)
+    expect(scrubGridDecimals(0.5, 1)).toBe(1)
+    expect(scrubGridDecimals(0, 0.25)).toBe(2)
+    expect(scrubGridDecimals(-2.125, 1)).toBe(3)
   })
 
   it('a single direction only moves the value one way', () => {
@@ -330,6 +341,31 @@ describe('<convey-scrub-field>', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a click with no pointer behind it opens typing; a pointer click does not open it twice', () => {
+    const el = mount('auto')
+    el.click()
+    expect(el.editing).toBe(true)
+    key(input(el), 'Escape')
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(el.editing).toBe(false)
+  })
+
+  it('forgets a drag the disconnect cut off, so a reconnected field takes a new pointer', () => {
+    const el = mount('auto')
+    const f = field(el)
+    const pointer = (type: string, id: number, x: number) =>
+      f.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, bubbles: true, cancelable: true }), { pointerId: id }))
+    pointer('pointerdown', 1, 0)
+    pointer('pointermove', 1, 40)
+    expect(el.hasAttribute('data-dragging')).toBe(true)
+    el.remove()
+    expect(el.hasAttribute('data-dragging')).toBe(false)
+    document.body.append(el)
+    pointer('pointerdown', 2, 0)
+    pointer('pointermove', 2, 20)
+    expect(el.value).toBe(80)
   })
 
   it('takes a custom format and parse', () => {

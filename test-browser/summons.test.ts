@@ -120,3 +120,29 @@ it('an offer inside a display:none container is not matched', () => {
   type(input, 'delete')
   expect(summons.results.map((m) => m.element)).toEqual([del])
 })
+
+it('an offer with visibility: hidden or opacity: 0 is not matched', () => {
+  const { summons, del, inv, input } = mount()
+  inv.style.visibility = 'hidden'
+  type(input, 'send')
+  expect(summons.results).toEqual([])
+  del.style.opacity = '0'
+  type(input, 'delete')
+  expect(summons.results).toEqual([])
+})
+
+it('a summons hidden by CSS leaves the shortcut to a visible one', async () => {
+  const { summons, input } = mount()
+  const panel = document.createElement('div')
+  panel.style.display = 'none'
+  const hidden = document.createElement('convey-summons') as ConveySummonsElement
+  panel.append(hidden)
+  // Listening first: the hidden summons sees the press before the visible one.
+  summons.remove()
+  document.querySelector('convey-system')!.prepend(panel)
+  document.querySelector('convey-system')!.append(summons)
+  document.body.focus()
+  await userEvent.keyboard('/')
+  expect(summons.shadowRoot!.activeElement).toBe(input)
+  expect(hidden.shadowRoot!.activeElement).toBe(null)
+})

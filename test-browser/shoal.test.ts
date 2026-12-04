@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import '../src/shoal.js'
 import '../src/offer.js'
 import { ConveyAct } from '../src/act.js'
@@ -154,4 +155,40 @@ it('keyboard: arrows move real focus between options and Space selects', () => {
   expect(shoal.selected).toEqual(['b'])
   expect(b.getAttribute('aria-selected')).toBe('true')
   expect(getComputedStyle(b).outlineStyle).toBe('solid')
+})
+
+it('a pointer delete leaves the Ghost unfocused so its window runs out; a keyboard delete focuses it', async () => {
+  for (const viaKeyboard of [false, true]) {
+    const shoal = mount(['a', 'b', 'c'])
+    shoal.setAttribute('window-ms', '200')
+    const offer = shoal.querySelector('convey-offer') as HTMLElement & { act: ConveyAct | null }
+    offer.act = ConveyAct.destroy({
+      id: 'messages.delete',
+      subject: 'selection',
+      target: 'inbox',
+      scope: 'collection',
+      inverse: ConveyAct.create({ id: 'messages.restore', subject: 'selection', into: 'inbox' }),
+    })
+    offer.addEventListener('convey-invoke', (e) => {
+      const host = (e as CustomEvent<ConveyOfferInvokeDetail>).detail.reversal as ConveyShoalElement
+      host.state.destroy(host.item)
+    })
+    const commits: unknown[] = []
+    shoal.addEventListener('convey-commit', (e) => commits.push((e as CustomEvent).detail))
+    shoal.selected = ['a', 'b']
+    await sleep(50)
+    const box = offer.shadowRoot!.querySelector('.box') as HTMLElement
+    if (viaKeyboard) {
+      box.focus()
+      await userEvent.keyboard('{Enter}')
+    } else {
+      await userEvent.click(box)
+    }
+    const ghost = shoal.shadowRoot!.querySelector('.ghost') as HTMLElement
+    expect(ghost.style.display).toBe('flex')
+    expect(shoal.shadowRoot!.activeElement === ghost).toBe(viaKeyboard)
+    await sleep(400)
+    expect(commits.length).toBe(viaKeyboard ? 0 : 1)
+    document.body.innerHTML = ''
+  }
 })

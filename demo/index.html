@@ -365,35 +365,54 @@
   // ── Delivery: each message reaches its recipient through the tether. Online the line goes
   // taut and the message lands; offline it hangs toward the name on a slack line, and goes on
   // when the connection comes back. Pressing a hanging message takes it back to the composer.
-  // There is no server: a delivery takes a moment, and lands unless the connection is gone by then.
+  // There is no server: a delivery takes a moment, and lands unless the connection dropped
+  // meanwhile (a drop that is already over sends it again at once).
   const pending = new Map()
   const refused = new Set()
+  let drops = 0
+  new MutationObserver((records) => {
+    for (const r of records) if (r.oldValue === 'online') drops++
+  }).observe(tether, { attributeFilter: ['connection'], attributeOldValue: true })
   tether.addEventListener('convey-tether-send', (event) => {
     const { id } = event.detail
+    const dropsAtSend = drops
     setTimeout(() => {
-      if (!tether.online) {
+      if (tether.stateOf(id) !== 'flying') return
+      if (!tether.online || drops !== dropsAtSend) {
         refused.add(id)
         tether.refuse(id, 'Not delivered: the connection dropped')
+        if (tether.online) retryRefused()
         return
       }
       tether.land(id)
     }, 650)
   })
-  window.addEventListener('online', () => {
+  const retryRefused = () => {
     for (const id of refused) {
       const entry = pending.get(id)
       if (entry) tether.send(id, entry.deliver)
     }
     refused.clear()
-  })
+  }
+  window.addEventListener('online', retryRefused)
   tether.addEventListener('convey-tether-cancel', (event) => {
     const entry = pending.get(event.detail.id)
     if (!entry) return
-    // It never left: the message is not destroyed, it goes back to being a draft.
+    entry.unsent = true
     entry.state.destroy(entry.message)
+    // A newer draft in the composer is not written over: the message stays a residue, and
+    // restoring it sends it again.
+    if (composerHoldsOther(entry.message)) return
+    // It never left: the message is not destroyed, it goes back to being a draft.
     entry.state.commit()
     restoreDraft(entry.message)
   })
+
+  // Whether the composer holds a draft other than `message`, which taking it back would lose.
+  const composerHoldsOther = (message) => {
+    const text = draft.value.replace(/\s+/g, ' ').trim()
+    return text !== '' && (text !== message.text || to.value.trim() !== message.to)
+  }
 
   // ── Weight: the thread is its own outline. Send claims Heroic in the page's ──────────
   // registry; a pinned message claims it here, and a second pin demotes the whole thread a
@@ -533,13 +552,18 @@
         tether.cancel(itemId)
         return
       }
+      if (tether.stateOf(itemId) === 'refused') entry.unsent = true
       tether.clear(itemId)
       refused.delete(itemId)
       const { reversal: host } = event.detail
-      $('#composer').scrollIntoView({ block: 'start' })
-      system.originRegistry.register('draft', rectOf(article))
+      // A newer draft in the composer stays: the residue alone holds the message.
+      const keepDraft = composerHoldsOther(message)
+      if (!keepDraft) {
+        $('#composer').scrollIntoView({ block: 'start' })
+        system.originRegistry.register('draft', rectOf(article))
+      }
       host.state.destroy(host.item)
-      restoreDraft(message)
+      if (!keepDraft) restoreDraft(message)
     })
 
     let wasPending = false
@@ -559,20 +583,31 @@
           fitDraft()
           syncComposer()
         }
+        // One recalled before it reached its recipient goes now.
+        if (entry.unsent) {
+          entry.unsent = false
+          tether.send(itemId, deliver)
+        }
       }
       wasPending = state.pending !== null
     })
 
     // Only the newest message keeps moving; the ones before it settle.
     for (const older of live) older.sentence.setAttribute('motion', 'off')
-    const entry = { state, sentence, message, deliver }
+    // `unsent`: recalled or taken back before it reached its recipient, so restoring it sends it.
+    const entry = { state, sentence, message, deliver, unsent: false }
     live.push(entry)
     pending.set(itemId, entry)
     thread.prepend(li)
     syncFind()
     // It leaves for its recipient once it has finished growing out of the composer line.
     const { durationMs } = toCss(grammarOf(system).get('navigate'))
-    setTimeout(() => { if (li.isConnected) tether.send(itemId, deliver) }, durationMs)
+    // Recalled before then, it does not leave; restoring it sends it.
+    setTimeout(() => {
+      if (!li.isConnected) return
+      if (state.pending === message) entry.unsent = true
+      else tether.send(itemId, deliver)
+    }, durationMs)
   }
 
   function restoreDraft(message) {

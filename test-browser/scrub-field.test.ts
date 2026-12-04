@@ -118,3 +118,24 @@ it('a tap opens the number for typing with focus in the input', () => {
   expect(el.value).toBe(72)
   expect(document.activeElement).toBe(el)
 })
+
+it('a blur commits and leaves focus where it went; Enter brings focus back to the field', () => {
+  const { el } = mount('')
+  const next = document.createElement('button')
+  next.textContent = 'next'
+  document.body.append(next)
+  const input = el.shadowRoot!.querySelector('input')!
+  el.edit()
+  expect(el.shadowRoot!.activeElement).toBe(input)
+  input.value = '70'
+  next.focus()
+  expect(el.value).toBe(70)
+  expect(el.editing).toBe(false)
+  expect(document.activeElement).toBe(next)
+
+  el.edit()
+  input.value = '80'
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  expect(el.value).toBe(80)
+  expect(document.activeElement).toBe(el)
+})

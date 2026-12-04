@@ -150,6 +150,7 @@ export {
   scrubAllows,
   scrubKeySteps,
   scrubDecimals,
+  scrubGridDecimals,
   scrubFormat,
   scrubParse,
   scrubCommit,
