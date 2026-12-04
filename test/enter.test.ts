@@ -201,3 +201,57 @@ describe('convey-enter', () => {
     }
   })
 })
+
+describe('convey-enter enters once', () => {
+  function frameLoop() {
+    const frames: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frames.push(cb))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      frames[id - 1] = () => {}
+    })
+    return () => frames.splice(0).forEach((cb) => cb())
+  }
+
+  function mountWithOrigin() {
+    const calls: Keyframe[][] = []
+    ;(HTMLElement.prototype as unknown as { animate: unknown }).animate = (keyframes: Keyframe[]) => {
+      calls.push(keyframes)
+      return { addEventListener() {}, cancel() {}, commitStyles() {} }
+    }
+    document.body.innerHTML = '<convey-system><div id="a"></div><div id="b"></div></convey-system>'
+    const system = document.querySelector('convey-system') as HTMLElement & { originRegistry: ConveyOriginRegistry }
+    system.originRegistry.register('m', { x: 50, y: 75, width: 100, height: 50 })
+    const enter = document.createElement('convey-enter')
+    enter.setAttribute('key', 'm')
+    vi.spyOn(enter, 'getBoundingClientRect').mockReturnValue(rect(100, 200, 400, 200))
+    return { calls, enter }
+  }
+
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
+    vi.unstubAllGlobals()
+  })
+
+  it('moving it after it entered does not replay the growth', () => {
+    const flush = frameLoop()
+    const { calls, enter } = mountWithOrigin()
+    document.querySelector('#a')!.appendChild(enter)
+    flush()
+    expect(calls).toHaveLength(1)
+    document.querySelector('#b')!.appendChild(enter)
+    flush()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('removed before its first frame it does not enter, and enters when inserted again', () => {
+    const flush = frameLoop()
+    const { calls, enter } = mountWithOrigin()
+    document.querySelector('#a')!.appendChild(enter)
+    enter.remove()
+    flush()
+    expect(calls).toHaveLength(0)
+    document.querySelector('#b')!.appendChild(enter)
+    flush()
+    expect(calls).toHaveLength(1)
+  })
+})

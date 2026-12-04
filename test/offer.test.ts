@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import '../src/offer.js'
 import '../src/system.js'
-import { ConveyGate } from '../src/escort.js'
+import { ConveyGate, latestAnnouncement } from '../src/escort.js'
 import { ConveyShape } from '../src/tokens/shape.js'
 import type { ConveyOfferElement } from '../src/offer.js'
 import type { ConveyEscortRegistry } from '../src/escort.js'
@@ -227,13 +227,13 @@ describe('convey-offer accessibility', () => {
     expect(status.getAttribute('role')).toBe('status')
     expect(status.textContent).toBe('')
     el.setAttribute('phase', 'progress')
-    expect(status.textContent).toBe('Send message: in progress')
+    expect(latestAnnouncement(status)).toBe('Send message: in progress')
     el.setAttribute('phase', 'success')
-    expect(status.textContent).toBe('Send message: done')
+    expect(latestAnnouncement(status)).toBe('Send message: done')
     el.setAttribute('phase', 'failure')
-    expect(status.textContent).toBe('Send message: failed')
+    expect(latestAnnouncement(status)).toBe('Send message: failed')
     el.setAttribute('phase', 'interrupted')
-    expect(status.textContent).toBe('Send message: interrupted')
+    expect(latestAnnouncement(status)).toBe('Send message: interrupted')
     el.setAttribute('phase', 'invite')
     expect(status.textContent).toBe('')
   })

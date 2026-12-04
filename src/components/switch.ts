@@ -3,6 +3,14 @@ import { upgradeProperties } from '../upgrade.js'
 import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColor } from '../tokens/color.js'
 import { grammarOf } from '../system.js'
+import {
+  announceRefusal,
+  documentAnnouncer,
+  nearestEscortRegistry,
+  playRefuseShake,
+  refusalReason,
+  type ConveyGate,
+} from '../escort.js'
 
 /**
  * A toggle — the web port of convey's `ConveySwitch`. The thumb is one persistent element
@@ -29,6 +37,14 @@ import { grammarOf } from '../system.js'
  * `checked` is both an attribute and a settable property (setting it writes the attribute, the
  * single source of truth).
  *
+ * `gate` (a JS property, a `ConveyGate`, as on `<convey-escorted>`) is the Conveyance way to say
+ * "not yet": while it is unmet the switch looks and stays exactly as it is, focusable and
+ * operable, and a toggle refuses instead (the track shakes on the grammar's `refuse`, a polite
+ * live region in the document says `reason` or `needs <identity>`, and the surface is escorted to the gate's
+ * `<convey-gate-location>`); nothing changes and no `convey-change` fires. `disabled` remains for
+ * a switch that genuinely cannot be used (and for `<fieldset disabled>`): it is dimmed and leaves
+ * the tab order, the one state that should not be reached for to say "not yet".
+ *
  * Fires a `convey-change` event with `detail: { checked: boolean }` when the person toggles.
  * By default it does not change its own `checked` — the same contract as a controlled input:
  * listen for `convey-change` and set `checked` yourself, keeping one source of truth for the
@@ -44,6 +60,7 @@ export class ConveySwitchElement extends ConveyElementBase {
 
   #track!: HTMLElement
   #thumb!: HTMLElement
+  #gate: ConveyGate | null = null
   #internals: ElementInternals | undefined
   #defaultChecked: boolean | undefined
   #formDisabled = false
@@ -85,7 +102,7 @@ export class ConveySwitchElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    upgradeProperties(this, ['checked', 'value'])
+    upgradeProperties(this, ['checked', 'value', 'gate'])
     // Once: a reset restores the state the switch started with, not the one it had when moved.
     this.#defaultChecked ??= this.checked
     if (!this.hasAttribute('role')) this.setAttribute('role', 'switch')
@@ -116,6 +133,14 @@ export class ConveySwitchElement extends ConveyElementBase {
 
   set value(value: string) {
     this.setAttribute('value', value)
+  }
+
+  get gate(): ConveyGate | null {
+    return this.#gate
+  }
+
+  set gate(value: ConveyGate | null) {
+    this.#gate = value ?? null
   }
 
   formResetCallback(): void {
@@ -191,6 +216,11 @@ export class ConveySwitchElement extends ConveyElementBase {
 
   #toggle(): void {
     if (this.#disabled()) return
+    const gate = this.#gate
+    if (gate !== null && !gate.isSatisfied()) {
+      void this.#refuseAndEscort(gate.identity)
+      return
+    }
     const next = !this.checked
     if (this.hasAttribute('auto')) this.checked = next
     this.dispatchEvent(new CustomEvent('convey-change', { detail: { checked: next } }))
@@ -198,6 +228,12 @@ export class ConveySwitchElement extends ConveyElementBase {
       this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
       this.dispatchEvent(new Event('change', { bubbles: true }))
     }
+  }
+
+  async #refuseAndEscort(identity: string): Promise<void> {
+    announceRefusal(documentAnnouncer(), refusalReason(this.getAttribute('reason'), identity))
+    await playRefuseShake(this.#track, grammarOf(this))
+    await nearestEscortRegistry(this)?.escortTo(identity)
   }
 }
 

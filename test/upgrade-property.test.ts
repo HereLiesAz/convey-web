@@ -142,4 +142,13 @@ describe('properties set before upgrade reach the accessor', () => {
     expect(el.getAttribute('aria-checked')).toBe('true')
     expect(el.getAttribute('value')).toBe('yes')
   })
+
+  it('<convey-switch>: a gate set before definition still gates the toggle', () => {
+    const gate = new ConveyGate('plan', () => false)
+    const el = upgradeAfterAssigning(ConveySwitchElement, { gate })
+    expectNoShadowing(el, { gate })
+    el.setAttribute('auto', '')
+    el.click()
+    expect(el.hasAttribute('checked')).toBe(false)
+  })
 })

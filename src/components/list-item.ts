@@ -2,6 +2,7 @@ import { ConveyElementBase } from '../base.js'
 import { ConveyColor } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
 import { ConveyWeightBinding } from '../weight.js'
+import { fromNestedControl } from '../nested-control.js'
 
 /**
  * A single row: the most common visual object in any product — the web port of convey's
@@ -28,7 +29,8 @@ import { ConveyWeightBinding } from '../weight.js'
  *   one rung lower while two visible Heroics contest the slot. Style from this, not `weight`.
  * - `clickable` — presence makes the row a focusable `role="button"` that dispatches a
  *   `convey-click` event on click/Enter/Space. Only keys pressed on the row itself activate it,
- *   so a slotted button or field (a trailing action, an inline input) keeps its own keys.
+ *   and a click on a slotted button, link, field or other control (a trailing action, an inline
+ *   input) belongs to that control and does not also activate the row.
  *   Added or removed live.
  * - `min-height` — CSS length, defaults to `ConveySize.Component.ListItem`.
  *
@@ -72,7 +74,9 @@ export class ConveyListItemElement extends ConveyElementBase {
       </div>
     `
     this.#row = shadow.querySelector('.row')!
-    this.#row.addEventListener('click', () => this.#handleActivate())
+    this.#row.addEventListener('click', (e) => {
+      if (!fromNestedControl(e, this.#row)) this.#handleActivate()
+    })
     this.#row.addEventListener('keydown', (e) => {
       if (e.target !== this.#row || !this.hasAttribute('clickable')) return
       if (e.key === 'Enter' || e.key === ' ') {

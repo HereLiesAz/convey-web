@@ -329,7 +329,13 @@ such as keyboard operation, ARIA and form association, are this port's own):
   equal-width segments, positioned with pure `%`-based CSS transforms (no `ResizeObserver`
   needed — it stays correct across container resizes for free).
 - `switch.ts` — `<convey-switch>`: toggle with one persistent thumb that slides and morphs color
-  rather than being replaced for on/off.
+  rather than being replaced for on/off. `gate` (a `ConveyGate` JS property) is its "not yet":
+  while unmet the switch stays alive and focusable, and a toggle refuses (the track shakes on
+  `refuse`), announces `reason` (else `needs <identity>`) through one document-level polite live
+  region (`documentAnnouncer`, since a `role="switch"` host's contents are presentational), and
+  escorts to the gate; nothing changes and no `convey-change` fires. `disabled` (and a disabled
+  `<fieldset>`) still dims it and drops it from the tab order, for a switch that genuinely
+  cannot be used.
 - `top-bar.ts` — `<convey-top-bar>`: thin structural chrome (leading/title/actions slots); the
   title region registers into the nearest `ConveyWeightRegistry`, defaulting to `primary`.
 - `scrub-field.ts` — `<convey-scrub-field>`: the web port of `convey`'s `ConveyScrubField`, at
@@ -396,6 +402,17 @@ sources:
 - `escort.ts` — `ConveyGate`/`ConveyEscortRegistry`/`<convey-gate-location>`/`<convey-escorted>`:
   a blocked control performs a Refuse shake (timed by the grammar's `refuse`), then
   scrolls/focuses to its gate's registered location, instead of doing nothing or looking disabled.
+  The refusal is also spoken: `<convey-escorted>` announces its `reason` attribute (default
+  `needs <gate identity>`, Kotlin `ConveyEscorted`'s default `blockedDescription`) in its own polite
+  live region, and `<convey-offer>` announces "<purpose>: <reason>" in its status region; the
+  helpers are `escort.ts`'s internal `refusalReason`/`announce`. An announcement is a new `<span>`
+  appended to the region at once, its text set with `textContent` (a reason or identity is never
+  parsed as markup, and no shadow template interpolates a value), and the region keeps the last
+  three: the same refusal twice is spoken twice, a refusal never overwrites a later phase
+  announcement, and two switches sharing `documentAnnouncer()` both speak. Every such region sets
+  `aria-atomic="false"` and `aria-relevant="additions"` (`role="status"` implies atomic, which
+  would re-read the kept history), so only the new span is read. `latestAnnouncement` reads the
+  newest. `test/refusal.test.ts`.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
   dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
@@ -408,7 +425,12 @@ sources:
   separate spinner/progress-bar object appearing beside it. The indeterminate loop is a plain
   WAAPI keyframe animation (`iterations: Infinity`, `direction: 'alternate'`) — no manual loop.
   Its period and easing are the grammar's `yield` unless a `period` attribute is set (a snap
-  `yield` keeps the 1100 ms loop, as Kotlin's `yieldPeriodMillis` does).
+  `yield` keeps the 1100 ms loop, as Kotlin's `yieldPeriodMillis` does). The fill is anchored at
+  the trailing edge with the fraction as its width, as Kotlin's `drawYieldFill` (it grew from the
+  leading edge before, which reads as a download), and its default colour is the content colour
+  at 25% (`color-mix(in srgb, currentColor 25%, transparent)`, Kotlin's `yieldFillColor`; a fixed
+  12% black wash was invisible on a dark surface). `test-browser/yield-body.test.ts` measures both
+  directions.
 - `migration.ts` — `<convey-migration empty corner="bottom-end">`: an empty collection's creation
   control sits full-size and centered, then relocates to its permanent corner and shrinks on
   first use, instead of an empty-state illustration and paragraph. Ports `BiasAlignment`'s own
@@ -446,7 +468,10 @@ sources:
   Chromium (`test-browser/layout.test.ts`: the origin records its child's box, the transform
   starts on the origin's rectangle and ends on the destination's own box); how the motion feels on
   a real display has not been judged. Both hosts are `display: contents`, so they measure and move
-  their first element child.
+  their first element child. A `<convey-enter>` enters once: moving it, or a framework
+  re-inserting the same node, does not replay the growth, and one removed before its first frame
+  cancels it and enters when inserted again (`test/enter.test.ts`). The origin registry keeps
+  bounds after an origin leaves on purpose: the row is usually gone by the time its detail enters.
 
 Six mechanisms invented here. Four are ported to `convey` as `ConveyFuse`, `ConveyShoal`,
 `ConveySummons` and `ConveyTether` (same rules and words; `convey`'s AGENTS.md lists the differences,
@@ -741,7 +766,10 @@ And the remaining supporting primitives, completing `convey`'s enforcement/motio
 - Form and keyboard semantics are part of each component's contract, not decoration:
   `<convey-switch>` is a form-associated `role="switch"` (`auto` makes it toggle itself for plain
   forms); clickable cards, list items and chips activate only on keys pressed on the surface
-  itself; segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
+  itself, and a clickable card or list item does not also activate for a click on a control
+  slotted inside it (a button, link, label, field, editable region, an element with an
+  interactive role such as `radio`, or a clickable `<convey-chip>` and a chip's remove button; a
+  chip that is only a label does not count; internal `nested-control.ts`); segmented controls are a `radiogroup` with arrow keys; the reversal residue, offer box
   and act text are focusable buttons. `<convey-escorted>` blocks in the capture phase, so a
   blocked act (click, Enter in a field, programmatic `click()`) never reaches its handler or
   form. `requestSubmit(submitter)` does not click the submitter, so it bypasses an escort.
@@ -822,7 +850,11 @@ data — same discipline `convey`'s own Kotlin data follows).
   enter as they come into view: scroll-linked through `ConveyScrollParallaxController` when the
   element is its own scroll container (given a CSS height smaller than its text), otherwise a
   one-shot entrance per line, and a block that does not scroll never clips a held line, which
-  would keep it out of the observer's sight. `load` is `connect` (default), `visible` or
+  would keep it out of the observer's sight. A resize re-measures a scroll-linked entrance and
+  leaves a flow entrance alone, so lines already seen do not hide and replay; a resize that makes
+  the block start or stop scrolling switches entrance for the lines that have not entered yet
+  (rows that entered are remembered per row; `test-browser/yield-body.test.ts`).
+  `load` is `connect` (default), `visible` or
   `manual`; `retry()` tries a failed load again, `convey-lexicon-error` fires on failure, and
   `data-lexicon` reads `idle | loading | ready | failed`. It renders plain text first and
   re-renders when data arrives. It lives in the `kinetic/` entry point because classification
@@ -879,7 +911,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 921 unit tests (the kinetic ones included) and 115 real-Chromium tests across
+`npm test` passes: 945 unit tests (the kinetic ones included) and 120 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

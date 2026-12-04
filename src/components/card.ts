@@ -3,6 +3,7 @@ import { ConveyColor } from '../tokens/color.js'
 import { ConveyShape, applyShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { ConveyWeightBinding } from '../weight.js'
+import { fromNestedControl } from '../nested-control.js'
 
 /**
  * A weight-aware container surface — the web port of convey's `ConveyCard`.
@@ -33,7 +34,8 @@ import { ConveyWeightBinding } from '../weight.js'
  * - `clickable` — presence makes the card a focusable `role="button"` that dispatches a
  *   `convey-click` event on click/Enter/Space. Only keys pressed on the card itself activate
  *   it: typing in a field inside a card, or pressing Enter on a button inside it, is left
- *   alone, so a card can wrap a form. Added or removed live.
+ *   alone, so a card can wrap a form, and a click on a button, link, field or other control
+ *   inside it belongs to that control and does not also activate the card. Added or removed live.
  */
 export class ConveyCardElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
@@ -62,7 +64,9 @@ export class ConveyCardElement extends ConveyElementBase {
     `
     this.#surface = shadow.querySelector('.surface')!
     applyShape(this.#surface, ConveyShape.Medium)
-    this.#surface.addEventListener('click', () => this.#handleActivate())
+    this.#surface.addEventListener('click', (e) => {
+      if (!fromNestedControl(e, this.#surface)) this.#handleActivate()
+    })
     this.#surface.addEventListener('keydown', (e) => {
       if (e.target !== this.#surface || !this.hasAttribute('clickable')) return
       if (e.key === 'Enter' || e.key === ' ') {
