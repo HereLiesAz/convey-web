@@ -10,9 +10,11 @@ import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
  *
  * A `ConveyGate` is a condition standing between a person and an act, and — the part a plain
  * `disabled` boolean cannot express — it knows where it lives. Clicking a blocked
- * `<convey-escorted>` does not do nothing, and does not show a message. The element resists
+ * `<convey-escorted>` does not do nothing, and draws no message on screen. The element resists
  * at the point of contact (a small Refuse shake) and then carries the person to the gate: the
- * element registered at that gate's location is scrolled into view and focused.
+ * element registered at that gate's location is scrolled into view and focused. It also says,
+ * in words, what the act is waiting on, through a polite live region (see `reason` below), for
+ * anyone who cannot see the shake.
  *
  * Two conventional constructs collapse into this one mechanism: the disabled control and the
  * "jump to first error" affordance. And the emotional register changes with it. A greyed-out
@@ -170,10 +172,16 @@ export function bringIntoView(el: Element): void {
  * Slotted content stays visually identical either way — an escorted control stays visually
  * alive, never greyed out, because a genuinely dead control and a gated one are different
  * things (see `ConveyWeight`'s `'supporting'` for the former).
+ *
+ * The refusal is also spoken: a polite live region announces `reason` (an attribute, the words
+ * for what the act is waiting on), or `needs <gate identity>` when none is given, as Kotlin's
+ * `ConveyEscorted` describes a block. Give `reason` whenever the identity is not a word a person
+ * would recognise.
  */
 export class ConveyEscortedElement extends ConveyElementBase {
   #shadow: ShadowRoot
   #box: HTMLElement
+  #status: HTMLElement
   #gate: ConveyGate | null = null
 
   constructor() {
@@ -183,10 +191,13 @@ export class ConveyEscortedElement extends ConveyElementBase {
       <style>
         :host { display: inline-block; }
         .box { cursor: pointer; }
+        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
       <div class="box" part="box"><slot></slot></div>
+      <div class="status" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
+    this.#status = this.#shadow.querySelector('.status')!
     // Capture phase on the host: it runs before the slotted control's own handlers (and before
     // any form submission the click would trigger), so a blocked act never starts. A listener
     // on the wrapper's bubble phase could only comment on the act after it had already happened.
@@ -216,10 +227,74 @@ export class ConveyEscortedElement extends ConveyElementBase {
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
+    announceRefusal(this.#status, refusalReason(this.getAttribute('reason'), identity))
     await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
 }
+
+/** @internal The style that keeps a live region out of sight but in the accessibility tree. */
+export const VISUALLY_HIDDEN =
+  'position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;'
+
+/**
+ * @internal What a refused act says it is waiting on: the caller's `reason`, else
+ * `needs <identity>` (Kotlin's `ConveyEscorted` default `blockedDescription`).
+ */
+export function refusalReason(reason: string | null, identity: string): string {
+  return reason !== null && reason.trim() !== '' ? reason : `needs ${identity}`
+}
+
+/**
+ * @internal One polite live region in the document, created on first use, for controls whose own
+ * role makes their contents presentational (a `role="switch"` host), where a region inside them
+ * would not be heard.
+ */
+export function documentAnnouncer(): HTMLElement {
+  const existing = document.querySelector<HTMLElement>('[data-convey-announcer]')
+  if (existing !== null) return existing
+  const region = document.createElement('div')
+  region.dataset.conveyAnnouncer = ''
+  region.setAttribute('role', 'status')
+  region.setAttribute('aria-live', 'polite')
+  // Each announcement is appended and the last three kept: only the new one may be read.
+  region.setAttribute('aria-atomic', 'false')
+  region.setAttribute('aria-relevant', 'additions')
+  region.setAttribute('style', VISUALLY_HIDDEN)
+  document.body.appendChild(region)
+  return region
+}
+
+/** How many recent announcements a region keeps; older ones are removed as new ones arrive. */
+const ANNOUNCEMENTS_KEPT = 3
+
+/**
+ * @internal Speaks `text` through the polite live region `region`, at once and in call order.
+ * Each announcement is a new child node holding the text (set with `textContent`, never parsed
+ * as markup), appended after the earlier ones, so a polite region reads every one as an addition:
+ * the same refusal twice in one frame is spoken twice, a refusal and a phase change in the same
+ * region never overwrite each other, and two controls sharing `documentAnnouncer()` both speak.
+ * The region keeps the last `ANNOUNCEMENTS_KEPT`; `latestAnnouncement` reads the newest.
+ */
+export function announce(region: HTMLElement, text: string): void {
+  const entry = region.ownerDocument.createElement('span')
+  entry.textContent = text
+  region.appendChild(entry)
+  while (region.childNodes.length > ANNOUNCEMENTS_KEPT) region.firstChild!.remove()
+}
+
+/** @internal Empties `region`, so nothing it said before is left to be read. */
+export function clearAnnouncements(region: HTMLElement): void {
+  region.replaceChildren()
+}
+
+/** @internal The newest announcement in `region`, or `''`. */
+export function latestAnnouncement(region: Element): string {
+  return region.lastElementChild?.textContent ?? region.textContent ?? ''
+}
+
+/** @internal A refusal is an ordinary announcement; the name says why it is being made. */
+export const announceRefusal = announce
 
 /**
  * @internal The Refuse signature's resistance at the point of contact: one short shake of `box`,

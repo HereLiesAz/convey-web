@@ -37,9 +37,13 @@ import { ConveyMotion, ConveyMotionPolicy, animateChange, safeAnimate, toCss } f
  *   are the nearest `<convey-system>` grammar's `yield` meaning (1100 ms in the default grammar;
  *   a grammar that omits `yield` uses the default's, and a snap `yield` keeps the 1100 ms loop,
  *   as Kotlin's `yieldPeriodMillis` does, since reduced motion stops the loop anyway).
- * - `fill-color` — the deformation's fill color, any CSS color. Defaults to a low-alpha
- *   overlay so it reads against any content color without callers needing to match their
- *   own palette.
+ * - `fill-color` — the deformation's fill color, any CSS color. Defaults to the content
+ *   colour (`currentColor`) at 25%, as convey's `ConveyYield` does, so it reads against
+ *   whatever surface the element sits on without callers needing to match their own palette.
+ *
+ * The fill is anchored at the trailing edge (right in a left-to-right page) and its width is
+ * the fraction done, so it grows toward the leading edge, as convey's `drawYieldFill` draws it:
+ * a fill growing from the leading edge reads as a download.
  * - `label` — the accessible name of the progress indication (default `Progress`).
  *
  * While not idle the host carries `aria-busy="true"` and the fill is exposed as a
@@ -69,7 +73,9 @@ export class ConveyYieldElement extends ConveyElementBase {
       <style>
         :host { display: inline-block; }
         .wrapper { position: relative; overflow: hidden; }
-        .fill { position: absolute; inset: 0 auto 0 0; width: 0; pointer-events: none; }
+        /* Anchored at the trailing edge, receding toward the leading edge as the work completes:
+           a fill growing from the leading edge reads as a download (convey's drawYieldFill). */
+        .fill { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 0; pointer-events: none; }
       </style>
       <div class="wrapper" part="wrapper">
         <slot></slot>
@@ -81,7 +87,7 @@ export class ConveyYieldElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? 'rgba(0, 0, 0, 0.12)'
+    this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? YIELD_DEFAULT_FILL
     this.#unsubscribePolicy = ConveyMotionPolicy.subscribe(() => this.#apply(false))
     this.#apply(false)
   }
@@ -95,7 +101,7 @@ export class ConveyYieldElement extends ConveyElementBase {
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
     if (name === 'fill-color') {
-      this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? 'rgba(0, 0, 0, 0.12)'
+      this.#fill.style.backgroundColor = this.getAttribute('fill-color') ?? YIELD_DEFAULT_FILL
       return
     }
     if (name === 'label') {
@@ -200,6 +206,12 @@ export class ConveyYieldElement extends ConveyElementBase {
     })
   }
 }
+
+/**
+ * The fill when none is given: the content colour at a quarter strength, as convey's
+ * `yieldFillColor`. The fixed 12% black wash it replaces was invisible on a dark surface.
+ */
+const YIELD_DEFAULT_FILL = 'color-mix(in srgb, currentColor 25%, transparent)'
 
 /** The loop period when the grammar's `yield` is a snap: Kotlin's `yieldPeriodMillis` fallback. */
 const YIELD_SNAP_PERIOD_MS = 1100

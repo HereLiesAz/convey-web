@@ -157,14 +157,38 @@ export class ConveyOriginElement extends ConveyElementBase {
  * the surface) to its own layout position and size. No recorded origin (e.g. a deep link
  * straight to this destination) means nothing to grow from — it just appears, honestly,
  * rather than faking a grow-from-nowhere animation.
+ *
+ * It enters once per element: moving it in the DOM, or a framework re-inserting the same node,
+ * does not replay the growth. Removed before its first frame, it does not enter at all; inserted
+ * again, it enters then. To grow again, render a new `<convey-enter>`.
  */
 export class ConveyEnterElement extends ConveyElementBase {
+  /** Set once the entrance has been attempted: a move or re-insertion is not an arrival. */
+  #entered = false
+  #frame: number | undefined
+  #cancelPending: (() => void) | undefined
+
   connectedCallback(): void {
     this.style.display ||= 'block'
+    if (this.#entered) return
     // Wait a frame so this element has its own final layout bounds before measuring --
     // getBoundingClientRect() immediately in connectedCallback can still reflect a pre-layout
     // (often zero-sized) box.
-    requestAnimationFrame(() => whenContextReady(this, () => this.#animateIn()))
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = undefined
+      this.#cancelPending = whenContextReady(this, () => {
+        this.#cancelPending = undefined
+        this.#entered = true
+        this.#animateIn()
+      })
+    })
+  }
+
+  disconnectedCallback(): void {
+    if (this.#frame !== undefined) cancelAnimationFrame(this.#frame)
+    this.#frame = undefined
+    this.#cancelPending?.()
+    this.#cancelPending = undefined
   }
 
   #animateIn(): void {
