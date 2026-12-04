@@ -713,8 +713,49 @@ Palimpsest have no Kotlin counterpart yet:
   and separation offsets, a drag into register, the Ghost's ink), `test-browser/palimpsest.reduced.test.ts`.
   Not done: inputs and rich text as fields, more than two versions, and separated impressions
   overlap whatever is half a line above and below the field until the pointer leaves.
+- `aperture.ts` — `<convey-aperture>`/`apertureOpening`/`APERTURE_ANGLES`/`ConveyApertureRequesters`/
+  `ConveyApertureJobs`: replaces permission pre-prompts ("We need your camera"). What needs the
+  permission sits shut behind a six-blade iris (two SVG layers: opaque blades in
+  `--convey-aperture-blade`, default `#262626` (neutral grey, no hue), then hairline edges in `currentColor`); pressing
+  it (click, Enter, Space, `engage()`) is the ask, nothing is asked on load. `request` (JS property,
+  returns the grant) or the built-in `permission` requesters (`camera`, `microphone`, `geolocation`,
+  `notifications`) do the asking; `state` (`closed|asking|open|refused`) is reflected. Blades turn
+  0° closed, 4° on the hover/focus tell (skipped under `rest`), 9° while asking, 92° open (the
+  opening clears the box); a blade is a half-plane hinged on a pin at radius 1.5, so the opening
+  is a regular hexagon of inradius `1.5 sin γ`. A grant fires `convey-aperture-open` with the value
+  and the content is no longer inert; closing (`close()`) stops any tracks of the value. A denial
+  (`isPermissionDenial`) shuts it again with one Refuse shake and says why in its label
+  (`apertureReason`: "Camera blocked. Allow it in this site's settings", "No camera found", "Camera
+  unavailable"), fires `convey-aperture-refuse`, and the aperture becomes an escort: pressing it
+  fires a cancelable `convey-aperture-escort` and travels to the `<convey-gate-location>` named by
+  `gate`. It is itself a `ConveyActGate` (`gate`, satisfied while open, `livesAt` its `identity`),
+  so an act can `requires` it. The Permissions API is read without asking: denied at connect, it
+  starts refused; allowed later in settings, it re-asks and opens by itself; revoked while open, it
+  shuts. Jobs: invite, locate, warn, report, receive. Tests: `test/aperture.test.ts`,
+  `test-browser/aperture.test.ts` (hit-testing the blades: asking leaves a pinhole, open nothing),
+  `test-browser/aperture.reduced.test.ts`. Not done: no sound or haptics, and one permission per
+  aperture.
+- `understudy.ts` — `<convey-understudy>`/`growFrom`/`understudyReading`/`UNDERSTUDY_GHOST_PX`/
+  `ConveyUnderstudyJobs`: replaces onboarding carousels and empty-state tours. A collection that
+  starts empty shows one example of itself (the child marked `data-understudy`; real items are
+  `[data-id]`), performs it once when first seen (IntersectionObserver, immediately without one),
+  and rests. The performance: the example grows out of the create control (`origin`, an id) on
+  `tell`, each `[data-understudy-step]` pulses once, then it settles to a resting 55 % opacity with
+  a dashed edge on `dismiss`; it is `inert` throughout and read aloud as "Example note: Groceries.
+  Swipe to archive" in a polite live region. The first real item folds it to a 28 px strip on
+  `dismiss` and the shadow `.ghost` button lays over it ("Example note · bring back"); the button
+  reaches the 44 px touch size through an invisible `::before`, not by growing the strip; the folded example
+  is clipped to exactly the strip (`box-sizing`, `padding-block`, `visibility` are set and given back), so a
+  padded example never peeks out or makes the strip taller. Pressing
+  it (`restore()`) brings the example back, focus on it holds the window (`window-ms`, default 10 s),
+  and its end hides the example for good (`convey-understudy-dismiss`), giving back every style,
+  `inert` and `hidden` the caller had. A collection that already has items, or that empties again,
+  never shows it. `replay()` and `dismiss()` are for the app's own flows. Jobs: invite, identify,
+  locate, report. Tests: `test/understudy.test.ts`, `test-browser/understudy.test.ts`,
+  `test-browser/understudy.reduced.test.ts`. Design: the canvas the two were built to (Claude Design, neutral
+greys from the Conveyance demo, Azrienoch type, no hue).
 
-Summons and Tether are in `demo/index.html`, and all six are on `demo/mechanisms.html` (see "Demo / repo
+Summons and Tether are in `demo/index.html`, and all of them (six, plus Aperture and Understudy) are on `demo/mechanisms.html` (see "Demo / repo
 page"). All six were looked at in headless Chromium screenshots (dsf 2): the
 burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
 Ghosts of 3 and 6; "delete" lifting two Delete offers among eight, "erase" finding the same two
@@ -958,10 +999,9 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
-`<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 945 unit tests (the kinetic ones included) and 120 real-Chromium tests across
-the browser and reduced-motion projects, then the
-package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+`<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
+`npm test` passes: 1108 tests (jsdom, real-Chromium and reduced-motion projects together, the
+kinetic ones included), then the package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
 the emitted types pass the package check). The CI workflow runs the same commands.

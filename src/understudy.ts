@@ -72,7 +72,7 @@ export const UNDERSTUDY_GHOST_PX = 28
 export const UNDERSTUDY_REST_OPACITY = 0.55
 
 const MAX_TIMER_MS = 2 ** 31 - 1
-const TOUCHED = ['opacity', 'outline', 'outline-offset', 'height', 'overflow', 'transform', 'transform-origin', 'box-shadow'] as const
+const TOUCHED = ['opacity', 'outline', 'outline-offset', 'height', 'overflow', 'box-sizing', 'padding-block', 'visibility', 'transform', 'transform-origin', 'box-shadow'] as const
 
 /**
  * The transform that puts a box of `to`'s size and place onto `from`'s (origin top left): the
@@ -132,6 +132,7 @@ export class ConveyUnderstudyElement extends ConveyElementBase {
           cursor: pointer; opacity: 0.6;
         }
         :host([state="ghost"]) .ghost { display: block; }
+        .ghost::before { content: ''; position: absolute; inset: -8px 0; }
         .ghost:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
         .status { ${VISUALLY_HIDDEN} }
       </style>
@@ -214,6 +215,9 @@ export class ConveyUnderstudyElement extends ConveyElementBase {
     animateChange(example, ['height', 'opacity'], () => {
       this.#setStyle(example, 'height', null)
       this.#setStyle(example, 'overflow', null)
+      this.#setStyle(example, 'box-sizing', null)
+      this.#setStyle(example, 'padding-block', null)
+      this.#setStyle(example, 'visibility', null)
       this.#rest(example)
     }, { duration: durationMs, easing })
     this.#setState('resting')
@@ -348,6 +352,10 @@ export class ConveyUnderstudyElement extends ConveyElementBase {
     const { durationMs, easing } = toCss(grammarOf(this).get('dismiss'))
     animateChange(example, ['height', 'opacity'], () => {
       this.#setStyle(example, 'overflow', 'hidden')
+      // The strip is exactly the Ghost's height whatever padding the example carries, and shows none of its content.
+      this.#setStyle(example, 'box-sizing', 'border-box')
+      this.#setStyle(example, 'padding-block', '0')
+      this.#setStyle(example, 'visibility', 'hidden')
       this.#setStyle(example, 'height', `${UNDERSTUDY_GHOST_PX}px`)
       this.#setStyle(example, 'opacity', '0.22')
     }, { duration: durationMs, easing })

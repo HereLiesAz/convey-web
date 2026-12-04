@@ -211,7 +211,7 @@ export class ConveyApertureElement extends ConveyElementBase {
         .content { position: absolute; inset: 0; }
         .content ::slotted(*) { width: 100%; height: 100%; display: block; object-fit: cover; }
         svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
-        rect { fill: var(--convey-aperture-blade, #0b0b0b); stroke: none; }
+        rect { fill: var(--convey-aperture-blade, #262626); stroke: none; }
         line { stroke: currentColor; stroke-opacity: 0.5; stroke-width: 1px; vector-effect: non-scaling-stroke; }
         .label {
           position: absolute; left: 0.75em; bottom: 0.6em; right: 0.75em; pointer-events: none;
