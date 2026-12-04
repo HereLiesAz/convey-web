@@ -10,7 +10,7 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
  * The framework's replacement for confirm-before-send dialogs and "undo" snackbars, for an Act
  * that cannot be taken back once it reaches the world but whose real commit can be held for a
  * moment: a send, a post, an account deletion, a submission. Invented in this library; `convey`
- * has no counterpart yet.
+ * ports it as `ConveyFuse`.
  *
  * `<convey-reversal>` (the Ghost) needs an inverse, and an irreversible act has none
  * (`reversibility.irreversible-opt-out`). Canon then lets a product "reach for whatever friction
