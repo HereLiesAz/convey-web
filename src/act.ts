@@ -20,9 +20,9 @@ import { ConveyViolationError, demoteConveyWeight, isConveyWeight, type ConveyWe
  * - `reversalWindowMillis(act)` — how long a destruction stays recoverable
  *   (`behavior.ghost-window`).
  *
- * One fact is this port's own, not core's: `crossesNetwork`, whether the act is only complete once
- * a remote party has it (default `true` for `send`, `false` otherwise; every factory takes it as
- * an option). `<convey-tether>` reads it.
+ * `crossesNetwork`: whether the act is only complete once a remote party has it (default `true`
+ * for `send`, `false` otherwise; every factory takes it as an option), core's `Act.crossesNetwork`
+ * since conveyance-core 0.5.6. `<convey-tether>` reads it.
  *
  * There is no public constructor. Acts are made through the factories, each taking what its
  * verb needs and nothing else: `reveal`, `enter`, `create`, `destroy`, `destroyIrreversibly`,
@@ -315,8 +315,8 @@ interface ActOptions {
   readonly emphasis?: ConveyActEmphasis
   /**
    * Whether completing the act crosses the network: its consequence is only true once a remote
-   * party has it. Default: `true` for `send`, `false` for every other verb. This port's own
-   * addition, not one of core's facts; `<convey-tether>` is what reads it.
+   * party has it. Default: `true` for `send`, `false` for every other verb, as core's
+   * `Act.crossesNetwork` (conveyance-core 0.5.6). `<convey-tether>` is what reads it.
    */
   readonly crossesNetwork?: boolean
 }
@@ -335,8 +335,8 @@ export class ConveyAct<out K extends ConveyConsequenceKind = ConveyConsequenceKi
   /**
    * True when completing the act needs the network (a remote party must receive it): declared
    * with the factories' `crossesNetwork` option, defaulting to `true` for a `send` and `false`
-   * otherwise. Not one of core's facts: added in this port for `<convey-tether>`, which holds a
-   * network act that is accepted while offline.
+   * otherwise, as core's `Act.crossesNetwork` (conveyance-core 0.5.6). `<convey-tether>` reads
+   * it: it holds a network act that is accepted while offline.
    */
   readonly crossesNetwork: boolean
 

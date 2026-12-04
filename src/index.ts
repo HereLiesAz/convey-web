@@ -112,13 +112,22 @@ export type {
 export { ConveyActRegistry, provideActRegistry, nearestActRegistry } from './act-registry.js'
 export type { ConveyActEntry } from './act-registry.js'
 
-export { ConveySummonsElement, ConveySummonsJobs, summonsMatch, summonsTermsOf, summonsWords } from './summons.js'
+export {
+  ConveySummonsElement,
+  ConveySummonsJobs,
+  SUMMONS_DEFAULT_SHORTCUT,
+  summonsMatch,
+  summonsShortcutMatches,
+  summonsTermsOf,
+  summonsWords,
+} from './summons.js'
 export type {
   ConveySummonsResolver,
   ConveySummonsChangeDetail,
   ConveySummonEventDetail,
   ConveySummonsCandidate,
   ConveySummonsMatch,
+  ConveySummonsKey,
 } from './summons.js'
 
 export { ConveyTetherElement, ConveyTetherJobs, tetherGeometry, PULL_BACK_PX } from './tether.js'
