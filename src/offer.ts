@@ -179,7 +179,7 @@ export class ConveyOfferElement extends ConveyElementBase {
         <slot name="failure"></slot>
         <slot name="interrupted"></slot>
       </div>
-      <div class="status" role="status" aria-live="polite"></div>
+      <div class="status" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
     this.#status = this.#shadow.querySelector('.status')!

@@ -236,3 +236,24 @@ describe('reason and identity are text, never markup', () => {
     for (const match of source.matchAll(/innerHTML\s*=\s*`([\s\S]*?)`/g)) expect(match[1]).not.toContain('${')
   })
 })
+
+describe('appending live regions read only the new announcement', () => {
+  it('the offer status, the escorted region and the document announcer are not atomic', async () => {
+    document.body.innerHTML = `
+      <convey-system>
+        <convey-escorted><button>Go</button></convey-escorted>
+        <convey-offer purpose="Send"><span slot="invite">Send</span></convey-offer>
+      </convey-system>`
+    await settle()
+    const regions = [
+      document.querySelector('convey-offer')!.shadowRoot!.querySelector('[role="status"]')!,
+      document.querySelector('convey-escorted')!.shadowRoot!.querySelector('[role="status"]')!,
+      documentAnnouncer(),
+    ]
+    for (const region of regions) {
+      // role="status" implies aria-atomic="true", which would re-read the kept history.
+      expect(region.getAttribute('aria-atomic')).toBe('false')
+      expect(region.getAttribute('aria-relevant')).toBe('additions')
+    }
+  })
+})

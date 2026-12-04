@@ -409,8 +409,10 @@ sources:
   appended to the region at once, its text set with `textContent` (a reason or identity is never
   parsed as markup, and no shadow template interpolates a value), and the region keeps the last
   three: the same refusal twice is spoken twice, a refusal never overwrites a later phase
-  announcement, and two switches sharing `documentAnnouncer()` both speak. `latestAnnouncement`
-  reads the newest. `test/refusal.test.ts`.
+  announcement, and two switches sharing `documentAnnouncer()` both speak. Every such region sets
+  `aria-atomic="false"` and `aria-relevant="additions"` (`role="status"` implies atomic, which
+  would re-read the kept history), so only the new span is read. `latestAnnouncement` reads the
+  newest. `test/refusal.test.ts`.
 - `reversal.ts` — `ConveyReversalState`/`<convey-reversal>`: a destroyed item collapses to a
   compact, clickable "undo" residue in place for a configurable window, instead of a confirm
   dialog or a toast that steals space and leaves. Focus follows the subject: destroying while
@@ -835,7 +837,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
-`npm test` passes: 895 unit tests (the kinetic ones included) and 100 real-Chromium tests across
+`npm test` passes: 896 unit tests (the kinetic ones included) and 100 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

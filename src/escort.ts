@@ -194,7 +194,7 @@ export class ConveyEscortedElement extends ConveyElementBase {
         .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       </style>
       <div class="box" part="box"><slot></slot></div>
-      <div class="status" role="status" aria-live="polite"></div>
+      <div class="status" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
     this.#status = this.#shadow.querySelector('.status')!
@@ -257,6 +257,9 @@ export function documentAnnouncer(): HTMLElement {
   region.dataset.conveyAnnouncer = ''
   region.setAttribute('role', 'status')
   region.setAttribute('aria-live', 'polite')
+  // Each announcement is appended and the last three kept: only the new one may be read.
+  region.setAttribute('aria-atomic', 'false')
+  region.setAttribute('aria-relevant', 'additions')
   region.setAttribute('style', VISUALLY_HIDDEN)
   document.body.appendChild(region)
   return region
