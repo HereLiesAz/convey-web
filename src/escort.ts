@@ -170,10 +170,16 @@ export function bringIntoView(el: Element): void {
  * Slotted content stays visually identical either way — an escorted control stays visually
  * alive, never greyed out, because a genuinely dead control and a gated one are different
  * things (see `ConveyWeight`'s `'supporting'` for the former).
+ *
+ * The refusal is also spoken: a polite live region announces `reason` (an attribute, the words
+ * for what the act is waiting on), or `needs <gate identity>` when none is given, as Kotlin's
+ * `ConveyEscorted` describes a block. Give `reason` whenever the identity is not a word a person
+ * would recognise.
  */
 export class ConveyEscortedElement extends ConveyElementBase {
   #shadow: ShadowRoot
   #box: HTMLElement
+  #status: HTMLElement
   #gate: ConveyGate | null = null
 
   constructor() {
@@ -183,10 +189,13 @@ export class ConveyEscortedElement extends ConveyElementBase {
       <style>
         :host { display: inline-block; }
         .box { cursor: pointer; }
+        .status { ${VISUALLY_HIDDEN} }
       </style>
       <div class="box" part="box"><slot></slot></div>
+      <div class="status" role="status" aria-live="polite"></div>
     `
     this.#box = this.#shadow.querySelector('.box')!
+    this.#status = this.#shadow.querySelector('.status')!
     // Capture phase on the host: it runs before the slotted control's own handlers (and before
     // any form submission the click would trigger), so a blocked act never starts. A listener
     // on the wrapper's bubble phase could only comment on the act after it had already happened.
@@ -216,9 +225,50 @@ export class ConveyEscortedElement extends ConveyElementBase {
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
+    announceRefusal(this.#status, refusalReason(this.getAttribute('reason'), identity))
     await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
+}
+
+/** @internal The style that keeps a live region out of sight but in the accessibility tree. */
+export const VISUALLY_HIDDEN =
+  'position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;'
+
+/**
+ * @internal What a refused act says it is waiting on: the caller's `reason`, else
+ * `needs <identity>` (Kotlin's `ConveyEscorted` default `blockedDescription`).
+ */
+export function refusalReason(reason: string | null, identity: string): string {
+  return reason !== null && reason.trim() !== '' ? reason : `needs ${identity}`
+}
+
+/**
+ * @internal One polite live region in the document, created on first use, for controls whose own
+ * role makes their contents presentational (a `role="switch"` host), where a region inside them
+ * would not be heard.
+ */
+export function documentAnnouncer(): HTMLElement {
+  const existing = document.querySelector<HTMLElement>('[data-convey-announcer]')
+  if (existing !== null) return existing
+  const region = document.createElement('div')
+  region.dataset.conveyAnnouncer = ''
+  region.setAttribute('role', 'status')
+  region.setAttribute('aria-live', 'polite')
+  region.setAttribute('style', VISUALLY_HIDDEN)
+  document.body.appendChild(region)
+  return region
+}
+
+/**
+ * @internal Speaks `text` through the polite live region `status`. The region is emptied first
+ * and refilled on the next frame, so refusing twice in a row is announced twice.
+ */
+export function announceRefusal(status: HTMLElement, text: string): void {
+  status.textContent = ''
+  const fill = () => (status.textContent = text)
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fill)
+  else fill()
 }
 
 /**

@@ -42,7 +42,9 @@ import { toCss } from '../tokens/motion.js'
  * they are type, not movement. Lines enter as they come into view: scroll-linked when the
  * component is its own scroll container (give `<convey-body>` a CSS height smaller than its
  * text), a one-shot entrance as each line scrolls into the page otherwise. Role sets the
- * direction: `paragraph` horizontal, `quote` vertical.
+ * direction: `paragraph` horizontal, `quote` vertical. Resizing does not replay a line that
+ * has already entered; only a resize that makes the block start or stop scrolling changes
+ * which kind of entrance it uses.
  *
  * **Data.** The component loads the lexicons itself on connect (`load="connect"`, the
  * default), when it first scrolls into view (`load="visible"`), or not at all (`load="manual"`,
@@ -194,7 +196,7 @@ export class ConveyBodyElement extends ConveyElementBase {
     })
     this.#lightObserver.observe(this, { childList: true, characterData: true, subtree: true })
     if (typeof ResizeObserver !== 'undefined') {
-      this.#resizeObserver = new ResizeObserver(() => this.#syncEntrance())
+      this.#resizeObserver = new ResizeObserver(() => this.#onResize())
       this.#resizeObserver.observe(this.#viewport)
       this.#resizeObserver.observe(this.#column)
     }
@@ -361,6 +363,21 @@ export class ConveyBodyElement extends ConveyElementBase {
     }
 
     this.#syncEntrance()
+  }
+
+  /**
+   * A resize changes the entrance only when it changes whether the viewport scrolls. Otherwise a
+   * scroll-linked entrance re-measures and a flow entrance is left alone: tearing it down and
+   * rebuilding it would hide and replay lines the reader has already seen.
+   */
+  #onResize(): void {
+    if (this.#rows.length === 0 || motionRested(this)) return
+    const mode = this.#viewport.scrollHeight > this.#viewport.clientHeight + 1 ? 'scroll' : 'flow'
+    if (mode !== this.#viewport.dataset.entrance) {
+      this.#syncEntrance()
+      return
+    }
+    this.#parallax?.recompute()
   }
 
   #teardownEntrance(): void {

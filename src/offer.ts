@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { ConveyShape, applyShape, type ConveyShapeToken } from './tokens/shape.js'
 import { grammarOf } from './system.js'
-import { nearestEscortRegistry, playRefuseShake } from './escort.js'
+import { announceRefusal, nearestEscortRegistry, playRefuseShake, refusalReason } from './escort.js'
 import type { ConveyGate } from './escort.js'
 import { ConveyViolationError, ConveyWeightBinding, type ConveyWeight } from './weight.js'
 import { composedClosest, composedParent, whenContextReady } from './context.js'
@@ -128,7 +128,9 @@ export interface ConveyOfferInvokeDetail {
  * `progress`, and a polite live region announces each phase change after the first ("<purpose>:
  * in progress / done / failed / interrupted"), so a person who cannot see the morph still
  * learns how the act went. A gated act stays focusable, because blocked is a state to be
- * escorted out of, not a reason to hide the control.
+ * escorted out of, not a reason to hide the control; a refused press is announced in the same
+ * region as "<purpose>: <reason>", where `reason` is an attribute (the words for what the act is
+ * waiting on) and defaults to `needs <gate identity>`, the `livesAt` of an act's unmet gate.
  */
 export class ConveyOfferElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
@@ -446,6 +448,9 @@ export class ConveyOfferElement extends ConveyElementBase {
   }
 
   async #refuseAndEscort(identity: string): Promise<void> {
+    const purpose = this.getAttribute('purpose')
+    const reason = refusalReason(this.getAttribute('reason'), identity)
+    announceRefusal(this.#status, purpose !== null && purpose !== '' ? `${purpose}: ${reason}` : reason)
     await playRefuseShake(this.#box, grammarOf(this))
     await nearestEscortRegistry(this)?.escortTo(identity)
   }
