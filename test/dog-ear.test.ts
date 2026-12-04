@@ -240,6 +240,18 @@ describe('<convey-dog-ear>', () => {
     expect(events.map((e) => e.type)).toEqual(['convey-dog-ear-discard'])
   })
 
+  it('drafts assigned before the element upgrades still fold', () => {
+    const tag = 'x-dog-ear-upgrade'
+    const el = document.createElement(tag) as ConveyDogEarElement
+    el.innerHTML = '<a data-id="n1" href="#1">Groceries</a>'
+    ;(el as unknown as { drafts: unknown }).drafts = { n1: 'eggs' }
+    document.body.append(el)
+    customElements.define(tag, class extends ConveyDogEarElement {})
+    expect(Object.prototype.hasOwnProperty.call(el, 'drafts')).toBe(false)
+    expect(el.stateOf('n1')).toBe('folded')
+    expect(el.resume('n1')).toBe('eggs')
+  })
+
   it('registers its four jobs into the surface employment registry', () => {
     document.body.innerHTML = '<convey-system><convey-dog-ear><p data-id="a">x</p></convey-dog-ear></convey-system>'
     const system = document.querySelector('convey-system') as ConveySystemElement

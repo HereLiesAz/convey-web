@@ -109,3 +109,22 @@ it('pressing it flat shrinks it into the corner and returns focus to the row', a
   await sleep(800)
   expect(corner.isConnected).toBe(false)
 })
+
+it('inside a host that scrolls, a fold stays on its row', async () => {
+  document.body.innerHTML = `
+    <convey-dog-ear style="width:320px;height:100px;overflow:auto;border:3px solid #fff">
+      <a data-id="n1" href="#1" style="display:block;height:60px">One</a>
+      <a data-id="n2" href="#2" style="display:block;height:60px">Two</a>
+      <a data-id="n3" href="#3" style="display:block;height:60px">Three</a>
+    </convey-dog-ear>`
+  const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+  const row = document.querySelector('[data-id="n3"]') as HTMLElement
+  el.fold('n3', 'x')
+  await sleep(800)
+  el.scrollTop = 60
+  await sleep(100)
+  const c = cornerOf(el).getBoundingClientRect()
+  const r = row.getBoundingClientRect()
+  expect(c.top).toBeCloseTo(r.top, 1)
+  expect(c.right).toBeCloseTo(r.right, 1)
+})

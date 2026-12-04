@@ -589,7 +589,9 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   and refuses functions, DOM nodes and `undefined` with `ConveyViolationError`. A draft does not
   need its row: one whose row is not in the DOM is kept and drawn when the row appears. `drafts`
   (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
-  app's own persistence. The folds are buttons after the rows in tab order ("Draft kept for
+  app's own persistence (assigned before the element upgrades, it is replayed through the setter).
+  Folds are placed from `overlayOrigin` (`overlay.ts`), so they stay on their rows inside a host that
+  scrolls. The folds are buttons after the rows in tab order ("Draft kept for
   “Groceries”. Press to save it, Delete to discard it"); a polite live region says "Draft kept for
   …", "Draft saved", "Draft discarded", "Draft back". Disconnecting with a torn corner lets its
   discard stand (a move does not). Jobs: report, locate, confirm, receive. Tests:
@@ -861,7 +863,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 900 unit tests (the kinetic ones included) and 105 real-Chromium tests across
+`npm test` passes: 901 unit tests (the kinetic ones included) and 108 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

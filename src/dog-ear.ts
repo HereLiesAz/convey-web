@@ -1,4 +1,6 @@
 import { ConveyElementBase } from './base.js'
+import { upgradeProperty } from './upgrade.js'
+import { overlayOrigin } from './overlay.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyAct, defaultReversalWindows, type ConveyActVerb } from './act.js'
@@ -196,6 +198,8 @@ export class ConveyDogEarElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    // `drafts` assigned before the upgrade would shadow the accessor and never fold.
+    upgradeProperty(this, 'drafts')
     this.#cancelPending = whenContextReady(this, () => {
       this.#employment = nearestEmploymentRegistry(this)
       this.#employment?.register(this, new Set(ConveyDogEarJobs))
@@ -424,7 +428,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
 
   /** Places every fold on its row's corner; hides one whose row is not in the DOM. */
   #draw(): void {
-    const host = this.getBoundingClientRect()
+    const origin = overlayOrigin(this)
     for (const fold of this.#folds.values()) {
       const corner = fold.corner ?? this.#makeCorner(fold)
       const row = this.#rowOf(fold.id)
@@ -436,8 +440,8 @@ export class ConveyDogEarElement extends ConveyElementBase {
       corner.hidden = false
       const b = row.getBoundingClientRect()
       const size = dogEarSize(b)
-      corner.style.left = `${Math.round((b.right - host.left - size) * 10) / 10}px`
-      corner.style.top = `${Math.round((b.top - host.top) * 10) / 10}px`
+      corner.style.left = `${Math.round((b.right - origin.x - size) * 10) / 10}px`
+      corner.style.top = `${Math.round((b.top - origin.y) * 10) / 10}px`
       corner.style.width = `${size}px`
       corner.style.height = `${size}px`
       const what = this.#quoted(fold.id)

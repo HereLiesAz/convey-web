@@ -2,6 +2,7 @@ import { ConveyElementBase } from './base.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { defaultReversalWindows } from './act.js'
+import { overlayOrigin } from './overlay.js'
 import { ConveyViolationError } from './weight.js'
 import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
 
@@ -320,7 +321,8 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     loser.setAttribute('data-ghost', '')
     loser.setAttribute('aria-label', `${this.#labels[other]}: ${c.values[other]}, not kept. Press to show both again`)
     const finish = () => {
-      if (c.state !== 'chosen' || c.chosen !== side) return
+      // A later compare() may have cleared this conflict (and opened a new one on the same field).
+      if (this.#conflicts.get(c.key) !== c || c.state !== 'chosen' || c.chosen !== side) return
       c.field.textContent = c.values[side]
       c.field.style.visibility = c.savedVisibility
       winner.hidden = true
@@ -535,12 +537,12 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
 
   /** Lays each field's impressions over it, in its own type. */
   #draw(): void {
-    const host = this.getBoundingClientRect()
+    const origin = overlayOrigin(this)
     for (const c of this.#conflicts.values()) {
       const b = c.field.getBoundingClientRect()
       const layer = c.layer
-      layer.style.left = `${r(b.left - host.left)}px`
-      layer.style.top = `${r(b.top - host.top)}px`
+      layer.style.left = `${r(b.left - origin.x)}px`
+      layer.style.top = `${r(b.top - origin.y)}px`
       layer.style.width = `${r(b.width)}px`
       const m = this.#metrics(c.field)
       // The layer reaches half a line past the field so separated impressions stay under the pointer.

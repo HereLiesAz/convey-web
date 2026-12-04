@@ -96,3 +96,28 @@ it('the impressions are reached with Tab and kept with Enter', () => {
   // Focus moves to the Ghost, which is the undo.
   expect(el.shadowRoot!.activeElement).toBe(impression(el, 'theirs'))
 })
+
+it('comparing again mid-registration leaves the new double hidden underneath', async () => {
+  const { el, time } = mount()
+  el.choose('time', 'theirs')
+  el.compare({ label: 'Yours', values: { time: '7 pm' } }, { label: 'Ada’s', values: { time: '9 pm' } })
+  await sleep(1000)
+  expect(el.stateOf('time')).toBe('doubled')
+  expect(getComputedStyle(time).visibility).toBe('hidden')
+})
+
+it('inside a host that scrolls, the impressions stay on their field', async () => {
+  document.body.innerHTML = `
+    <convey-palimpsest style="width:320px;height:60px;overflow:auto;font:20px/30px serif;border:2px solid">
+      <p style="margin:0;height:60px">Header</p>
+      <p data-field="time" style="margin:0;font:inherit">7 pm</p>
+      <p style="margin:0;height:60px">Footer</p>
+    </convey-palimpsest>`
+  const el = document.querySelector('convey-palimpsest') as ConveyPalimpsestElement
+  const time = document.querySelector('[data-field="time"]') as HTMLElement
+  el.compare({ label: 'A', values: { time: '7 pm' } }, { label: 'B', values: { time: '8 pm' } })
+  el.scrollTop = 40
+  await sleep(100)
+  const t = impression(el, 'theirs').getBoundingClientRect()
+  expect(t.top - time.getBoundingClientRect().top).toBeCloseTo(1.6, 0)
+})
