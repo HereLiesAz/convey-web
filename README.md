@@ -178,7 +178,7 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
 `scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
-that `<convey-offer act>` builds from. `npm test` runs 873 unit tests, 97 tests in headless Chromium
+that `<convey-offer act>` builds from. `npm test` runs 883 unit tests, 99 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

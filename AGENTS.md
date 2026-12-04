@@ -98,6 +98,28 @@ the policy is `rest` and no animations run; with the lexicon chunks blocked, sen
 pinning all still work. A very long single word is clipped at the message's edge at 390px, since
 kinetic words do not break.
 
+Each message reaches its recipient through a `<convey-tether label="Message">` around the thread:
+the message text is the item (`data-id`) and the recipient's name at the card's top right its
+destination, one `ConveyAct.send` per message (`crossesNetwork` by default), sent once the message
+has finished growing out of the composer (the grammar's `navigate` duration). Online the line goes
+taut and the message lands after 650 ms (there is no server); offline it hangs toward the name on
+a slack line, and the lines tighten and the messages land when the connection returns. A delivery
+the connection drops in the meantime is refused with its reason and sent again on the window's
+next `online` event. Pressing a hanging message, or its Recall, takes it back: the message is
+removed (it never left, so there is no residue) and its draft and recipient return to the composer
+line. `?network=offline` (or `online`) overrides `navigator.onLine`, a checking hook with no control
+on the page. Between the composer and the thread, a `<convey-summons label="Find an act"
+shortcut="/ Control+K Meta+K">` with `conveyVerbResolver` finds the page's acts (Send, and each
+message's Pin and Recall); it is `hidden` until the thread has a message, so the first screen is
+still the line alone, and since the draft is focused there, Ctrl+K or Cmd+K opens it from the
+line. Checked by hand in headless Chromium the same way: Send with a recipient hangs both messages
+offline with two slack lines (`translate(16px, -1px)` at 760px, `(15.3px, -4.6px)` at 390px),
+online they land; taking back the newest restores its draft and recipient and leaves one message;
+going online lands the rest; `/` in the draft types a slash and Ctrl+K focuses the summons; "pin"
+lifts both Pin offers, "ruin" and "remove" find Recall and "fasten" Pin through WordNet, and Send,
+hidden once the composer is empty, is not matched; Escape
+twice returns focus to the draft; no horizontal overflow at 390px and 1440px; no page errors.
+
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
 with any static file server — opening it via `file://` won't work, since module scripts require
@@ -178,10 +200,11 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   it (`ConveyActMeanings`): `reveal`→`reveal`, `enter`/`return`→`navigate`, `refuse`→`refuse`,
   `yield`→`yield`; `create`, `destroy`, `alter` and `send` have none here and are `undefined`,
   not approximated. Not ported: `perform`/`engage()`/`ActState`, `Route`,
-  `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`. One fact
-  is this port's own, not core's: `crossesNetwork` (a factory option, default `true` for `send`
-  and `false` otherwise; a non-boolean throws), which says the act is only complete once a remote
-  party has it. `<convey-tether>` reads it.
+  `Practice`, Conscience; the caller still owns an act's work and the offer's `phase`.
+  `crossesNetwork` (a factory option, default `true` for `send` and `false` otherwise; a
+  non-boolean throws) says the act is only complete once a remote party has it. It began as this
+  port's own fact and is core's `Act.crossesNetwork` since conveyance-core 0.5.6, with the same
+  defaults. `<convey-tether>` reads it.
 - `grammar.ts` — `ConveyGrammar`: the meaning→spec vocabulary contract, `ConveyGrammar.Default`
   with eleven meanings, the same as `convey`'s `ConveyGrammar.kt` (`navigate`/`reveal`/`confirm`/
   `dismiss`/`morph`/`load`/`error`/`delight`, plus `refuse` 260 ms emphasized, `yield` 1100 ms and
@@ -507,7 +530,9 @@ Four mechanisms invented here (no Kotlin counterpart yet; `convey` would need th
   acts (`scale(0.97)`, opacity 0.35, on `dismiss`); clearing returns them on `morph`. Under `rest`
   there is no transform: a match gets a 1px `currentColor` outline and the rest fade, at once. The
   active match carries a 2px outline under every policy (focus stays in the field). ArrowDown/Up
-  move between matches in page order (scrolled into view), Enter chooses, Escape clears. A polite
+  move between matches in page order (scrolled into view), Enter chooses, Escape clears. An offer
+  that is not on the page to be seen (under `hidden` or `inert`, or not rendered, by
+  `checkVisibility()` where it exists) is not matched, since there is nowhere to lift it. A polite
   live region gives the count and the first three names, the active match ("2 of 3: ..."), and "No
   act matches “...”"; with no match nothing on the page changes and the field plays one Refuse
   shake. Choosing (`choose(entry?)`) fires a cancelable `convey-summon` (`{ act, element, mode,
@@ -525,9 +550,17 @@ Four mechanisms invented here (no Kotlin counterpart yet; `convey` would need th
   separate, navigate, report. Tests: `test/summons.test.ts`, `test-browser/summons.test.ts` (the
   match really rises, the rest shrink and fade, escort scrolls/focuses/tells),
   `test-browser/summons.reduced.test.ts`; the WordNet resolver in
-  `test/kinetic-summons-resolver.test.ts`. Not done: no global shortcut opens the field (the page
-  places it), the summons does not restore on blur, and only light-DOM `invite` text and `purpose`
-  are searched.
+  `test/kinetic-summons-resolver.test.ts`. Opening it: `shortcut` (default `/`, `none` for none)
+  is a space-separated list in `aria-keyshortcuts` syntax (`/ Control+K Meta+K`), matched by the
+  exported `summonsShortcutMatches` (Control, Meta and Alt exactly; Shift exactly for letters and
+  named keys, ignored for a symbol unless declared). A press anywhere in the document calls
+  `open()` (bring into view, focus, select the text); a combination without Control, Meta or Alt is
+  left alone while the person types in an editable element, a `hidden`/`inert` summons does not
+  answer, and a `defaultPrevented` key is left alone, so two summonses take one press once. The
+  field carries the combinations as `aria-keyshortcuts`. Escape on an empty field the shortcut
+  opened returns focus to where it was. Tests: the same three files (a real `/` from the page in
+  Chromium, a typed slash staying a slash). Not done: the summons does not restore on blur, and
+  only light-DOM `invite` text and `purpose` are searched.
 - `tether.ts` — `<convey-tether>`/`tetherGeometry`/`PULL_BACK_PX`/`ConveyTetherJobs`: replaces
   offline banners and retry toasts. Items are descendants with `data-id`, destinations
   descendants with `data-destination` (an item goes to the one equal to its act's consequence
@@ -557,7 +590,7 @@ Four mechanisms invented here (no Kotlin counterpart yet; `convey` would need th
   the draft goes), a flight the network drops mid-way is the caller's to `refuse` or `send` again,
   and the reason overlays whatever is under the item.
 
-None is in the demo page. All four were looked at in headless Chromium screenshots (dsf 2): the
+Summons and Tether are in the demo page (see "Demo / repo page"); Fuse and Shoal are not. All four were looked at in headless Chromium screenshots (dsf 2): the
 burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
 Ghosts of 3 and 6; "delete" lifting two Delete offers among eight, "erase" finding the same two
 through WordNet, the escort's focus ring, the reduced-motion outlines; two messages hanging on slack
@@ -794,7 +827,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
-`npm test` passes: 873 unit tests (the kinetic ones included) and 97 real-Chromium tests across
+`npm test` passes: 883 unit tests (the kinetic ones included) and 99 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import '../src/system.js'
 import '../src/offer.js'
 import '../src/summons.js'
@@ -90,4 +91,32 @@ it('arrow keys move the outline between matches while focus stays in the field',
   expect(getComputedStyle(del).outlineStyle).toBe('none')
   expect(document.activeElement?.localName).toBe('convey-summons')
   expect(document.activeElement?.shadowRoot?.activeElement).toBe(input)
+})
+
+it('a real / keypress from the page focuses the field and scrolls it into view; a typed slash stays a slash', async () => {
+  const { summons, inv, input } = mount()
+  window.scrollTo(0, document.documentElement.scrollHeight)
+  inv.focus()
+  await userEvent.keyboard('/')
+  expect(summons.shadowRoot!.activeElement).toBe(input)
+  await sleep(600)
+  expect(input.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+  expect(input.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+  await userEvent.keyboard('a/b')
+  expect(input.value).toBe('a/b')
+  await userEvent.keyboard('{Escape}')
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(inv)
+})
+
+it('an offer inside a display:none container is not matched', () => {
+  const { summons, del, inv, input } = mount()
+  const box = document.createElement('div')
+  box.style.display = 'none'
+  inv.before(box)
+  box.append(inv)
+  type(input, 'send')
+  expect(summons.results).toEqual([])
+  type(input, 'delete')
+  expect(summons.results.map((m) => m.element)).toEqual([del])
 })
