@@ -123,6 +123,43 @@ lifts both Pin offers, "ruin" and "remove" find Recall and "fasten" Pin through 
 hidden once the composer is empty, is not matched; Escape
 twice returns focus to the draft; no horizontal overflow at 390px and 1440px; no page errors.
 
+[`demo/mechanisms.html`](demo/mechanisms.html) is the second page, and it is deliberately the catalogue
+`index.html` is not: one plain heading per invented mechanism, named for what it replaces ("Confirm
+dialogs" `<convey-fuse>`, "Checkboxes" `<convey-shoal>`, "Command palettes" `<convey-summons>`,
+"Offline banners" `<convey-tether>`, "Discard dialogs" `<convey-dog-ear>`, "Conflict modals"
+`<convey-palimpsest>`) and one minimal live example under each, in the same black-on-black Azrienoch
+language (no colour marks, no weight between 260 and 390, no captions), each section in its own
+`<convey-system>` so the summons only finds its own section's acts. State is the page's own and
+controlled: Send adds a message whose `<convey-fuse length-ms="6000">` (shorter than the 10 s an
+item act would get, to keep the page quick) burns while the bubble reads "Sending", touching it
+reverts ("Not sent") and burning out reads "Sent"; the shoal's rows start a selection on
+Ctrl/Cmd-click or a long press, Delete is a collection-scope `destroy` whose Ghost (`window-ms` 8 s)
+commits by removing the rows, and the rows come back when none are left; the summons uses
+`conveyVerbResolver` over four acts (so "mail" finds Send); the tether's `Online`/`Offline` button
+sets `network` (a page control standing in for the browser's connection, as `?network=` does on
+`index.html`) and each sent note lands 650 ms after it flies (no server); the dog-ear's notes open
+into one large line and leaving one with edits (another note, or Escape) folds its corner, re-entering
+resumes the draft, pressing the fold flat saves it and tearing it off leaves the torn corner; the
+palimpsest's event record is compared with a second copy on load and on each Sync, the time and
+place printing twice while the title reads once, and keeping an impression rewrites the field.
+`pages.yml` copies it beside `index.html` (that workflow carries no central-management header, unlike
+`build.yml`, so it is edited by hand). Checked by hand with a Playwright script in headless Chromium
+against a build, not by a test that ships here: at 1440 and 390 px, and with
+`prefers-reduced-motion: reduce` (policy `rest`), each primary interaction ran (two sends, the newest
+reverted by a touch and the other committed; three rows selected, Delete leaving the Ghost and the
+rows removed after its window; "delete" and "mail" lifting a match and Archive recording its press;
+two notes hanging offline on slack lines and landing on reconnect, a hanging one taken back; a
+note's edits folding, resuming, saving and a corner torn; the event's time and place doubled, an
+impression kept, Sync doubling them again), with no console errors or page errors and no horizontal
+overflow, and dsf-2 screenshots of each section were looked at (the fuse burning, the leaning rows,
+the lifted Delete, the slack lines, the folds, the separated impressions); the sealed fuse and the
+Ghost states are covered by the library's own browser tests rather than rechecked here. Not checked:
+a real touch long press for the shoal (Ctrl-click was used), a real pointer drag of a fold or an
+impression (the click/keyboard paths and the programmatic `tear` were used), a real display or
+screen reader. Known rough edges that are the library's: the shoal's Delete sits over the row below
+the selection (the page gives it a black ground so it reads), and a separated palimpsest overlaps the
+fields above and below until the pointer leaves.
+
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
 with any static file server — opening it via `file://` won't work, since module scripts require
@@ -677,8 +714,8 @@ Palimpsest have no Kotlin counterpart yet:
   Not done: inputs and rich text as fields, more than two versions, and separated impressions
   overlap whatever is half a line above and below the field until the pointer leaves.
 
-Summons and Tether are in the demo page (see "Demo / repo page"); Fuse, Shoal, Dog-ear and Palimpsest
-are not. All six were looked at in headless Chromium screenshots (dsf 2): the
+Summons and Tether are in `demo/index.html`, and all six are on `demo/mechanisms.html` (see "Demo / repo
+page"). All six were looked at in headless Chromium screenshots (dsf 2): the
 burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
 Ghosts of 3 and 6; "delete" lifting two Delete offers among eight, "erase" finding the same two
 through WordNet, the escort's focus ring, the reduced-motion outlines; two messages hanging on slack
