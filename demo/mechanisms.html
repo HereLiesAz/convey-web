@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web mechanisms</title>
+<meta name="description" content="Six convey-web mechanisms, each one live: fuse, shoal, summons, tether, dog-ear and palimpsest." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 180 900;
+    font-stretch: 75% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* Black on black, as index.html: one ink, no colour marks, rank carried by size, wght and wdth.
+     No weight sits between 260 and 390, where Azrienoch's x renders as a broken shape. */
+  :root {
+    --black: #000;
+    --surface: #0b0b0b;
+    --surface-raised: #161616;
+    --hairline: #242424;
+    --ink: #ececec;
+    --gutter: 16px;
+    --measure: 960px;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  ::selection { background: var(--ink); color: var(--black); }
+  a { color: inherit; }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  convey-system { display: block; }
+
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  header a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  h1 {
+    margin: 12px 0 0;
+    font-size: clamp(2.6rem, 9vw, 5.5rem);
+    font-weight: 880;
+    font-stretch: 75%;
+    line-height: 1;
+    letter-spacing: -0.012em;
+    overflow-wrap: anywhere;
+  }
+
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 {
+    margin: 0 0 32px;
+    font-size: clamp(1.7rem, 4.4vw, 2.6rem);
+    font-weight: 660;
+    font-stretch: 84%;
+    line-height: 1.1;
+    letter-spacing: -0.006em;
+    overflow-wrap: anywhere;
+  }
+
+  .act::part(box) { min-height: 44px; padding: 0 2px; }
+  .act-label { font-size: 1.3rem; font-weight: 600; font-stretch: 90%; letter-spacing: 0.005em; }
+  .small { font-size: 0.92rem; font-weight: 240; font-stretch: 100%; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; min-width: 0; }
+
+  /* ── Fuse ─────────────────────────────────────────────────────────── */
+  #sent { display: grid; gap: 14px; margin-top: 24px; }
+  #sent > li { min-width: 0; }
+  convey-fuse { display: block; width: fit-content; max-width: 100%; border-radius: 20px; }
+  .bubble {
+    margin: 0;
+    padding: 16px 22px;
+    border-radius: 20px;
+    background: var(--surface);
+    font-size: 1.4rem;
+    font-weight: 560;
+    font-stretch: 90%;
+    overflow-wrap: anywhere;
+  }
+  .state { margin: 8px 0 0 22px; }
+  li[data-state="reverted"] .bubble { font-weight: 240; text-decoration: line-through; text-decoration-thickness: 1px; }
+
+  /* ── Shoal ────────────────────────────────────────────────────────── */
+  convey-shoal { display: block; max-width: 36rem; }
+  convey-shoal::part(mass) { gap: 8px; }
+  convey-shoal [data-id] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    background: var(--surface);
+    min-width: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* The shared act sits over the row below the selection, so it carries its own ground. */
+  #del { background: var(--black); padding: 0 10px; border-radius: 10px; }
+  .from { font-size: 1.15rem; font-weight: 560; font-stretch: 90%; flex: none; }
+  .subject { font-size: 1rem; font-weight: 240; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+
+  /* ── Summons ──────────────────────────────────────────────────────── */
+  #find { max-width: 22rem; font-size: 1rem; font-weight: 240; margin-bottom: 40px; }
+  #find::part(input) { border-bottom-color: var(--hairline); height: 44px; }
+  #find::part(input):focus { border-bottom-color: var(--ink); }
+  #find::part(input):focus-visible { outline: none; }
+  #found { margin: 36px 0 0; min-height: 1.4em; }
+
+  /* ── Tether ───────────────────────────────────────────────────────── */
+  #tether { display: block; max-width: 36rem; margin-top: 28px; }
+  #tether::part(lines) { color: var(--ink); }
+  #tether::part(reason) { font-weight: 240; }
+  .addressee {
+    margin: 0 0 56px auto;
+    width: fit-content;
+    font-size: 1.15rem;
+    font-weight: 560;
+    font-stretch: 90%;
+  }
+  #notes { display: grid; gap: 14px; }
+  #notes > li { min-width: 0; }
+  .note-text {
+    width: fit-content;
+    max-width: 100%;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: var(--surface);
+    font-size: 1.15rem;
+    font-weight: 480;
+    overflow-wrap: anywhere;
+  }
+  .note-text[data-convey-tether="hanging"] { cursor: pointer; }
+  #net {
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font-size: 1.3rem;
+    font-weight: 240;
+    font-stretch: 100%;
+  }
+  #net[aria-pressed="true"] { font-weight: 700; font-stretch: 80%; }
+
+  /* ── Dog-ear ──────────────────────────────────────────────────────── */
+  #notebook { display: block; max-width: 36rem; --convey-dog-ear-ground: #000; --convey-dog-ear-flap: var(--surface-raised); color: var(--ink); }
+  #notebook > button {
+    display: block;
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 18px 56px 18px 22px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--surface);
+    text-align: left;
+    cursor: pointer;
+    font-size: 1.15rem;
+    font-weight: 560;
+    font-stretch: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #editor { display: block; margin: 28px 0 0; max-width: 36rem; }
+  #editor-text {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 0.12em;
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    background: transparent;
+    resize: none;
+    overflow: hidden;
+    caret-color: var(--ink);
+    font-size: clamp(1.8rem, 6vw, 3rem);
+    font-weight: 240;
+    font-stretch: 88%;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  #editor-text:focus { outline: none; border-bottom-color: var(--ink); }
+
+  /* ── Palimpsest ───────────────────────────────────────────────────── */
+  #event { display: block; max-width: 36rem; margin-bottom: 36px; }
+  #event [data-field] { margin: 0; overflow-wrap: anywhere; }
+  #event [data-field="title"] { font-size: clamp(2rem, 6.4vw, 3.4rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; margin-bottom: 40px; }
+  #event [data-field="time"], #event [data-field="place"] { font-size: clamp(1.4rem, 3.6vw, 1.9rem); font-weight: 480; line-height: 1.3; margin-bottom: 40px; }
+  #event::part(layers) { color: var(--ink); }
+
+  html[data-motion="rest"] *, html[data-motion="rest"] *::before, html[data-motion="rest"] *::after { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Mechanisms</h1>
+  </header>
+
+  <!-- Fuse -->
+  <convey-system>
+    <section id="fuse-section" aria-labelledby="h-fuse">
+      <h2 id="h-fuse">Confirm dialogs</h2>
+      <div class="row">
+        <convey-offer id="post" class="act" purpose="Send message" phase="invite"><span slot="invite" class="act-label">Send</span></convey-offer>
+      </div>
+      <ol id="sent" aria-label="Sent"></ol>
+    </section>
+  </convey-system>
+
+  <!-- Shoal -->
+  <convey-system>
+    <section id="shoal-section" aria-labelledby="h-shoal">
+      <h2 id="h-shoal">Checkboxes</h2>
+      <convey-shoal id="inbox" label="Messages" window-ms="8000">
+        <convey-offer id="del" slot="acts" class="act" purpose="Delete selected" phase="invite"><span slot="invite" class="act-label">Delete</span></convey-offer>
+      </convey-shoal>
+    </section>
+  </convey-system>
+
+  <!-- Summons -->
+  <convey-system id="palette">
+    <section id="summons-section" aria-labelledby="h-summons">
+      <h2 id="h-summons">Command palettes</h2>
+      <convey-summons id="find" label="Find an act"></convey-summons>
+      <div class="row">
+        <convey-offer class="act" data-act="archive" purpose="Archive thread" phase="invite"><span slot="invite" class="act-label">Archive</span></convey-offer>
+        <convey-offer class="act" data-act="delete" purpose="Delete thread" phase="invite"><span slot="invite" class="act-label">Delete</span></convey-offer>
+        <convey-offer class="act" data-act="send" purpose="Send reply" phase="invite"><span slot="invite" class="act-label">Send</span></convey-offer>
+        <convey-offer class="act" data-act="export" purpose="Export thread" phase="invite"><span slot="invite" class="act-label">Export</span></convey-offer>
+      </div>
+      <p id="found" class="small" role="status"></p>
+    </section>
+  </convey-system>
+
+  <!-- Tether -->
+  <convey-system>
+    <section id="tether-section" aria-labelledby="h-tether">
+      <h2 id="h-tether">Offline banners</h2>
+      <div class="row">
+        <convey-offer id="note-send" class="act" purpose="Send note" phase="invite"><span slot="invite" class="act-label">Send</span></convey-offer>
+        <button id="net" type="button" aria-pressed="false" aria-label="Connection">Online</button>
+      </div>
+      <convey-tether id="tether" label="Message" network="online">
+        <p class="addressee" data-destination="thread">Ada</p>
+        <ol id="notes" aria-label="Notes"></ol>
+      </convey-tether>
+    </section>
+  </convey-system>
+
+  <!-- Dog-ear -->
+  <convey-system>
+    <section id="dogear-section" aria-labelledby="h-dogear">
+      <h2 id="h-dogear">Discard dialogs</h2>
+      <convey-dog-ear id="notebook" label="Draft">
+        <button type="button" data-id="n1"></button>
+        <button type="button" data-id="n2"></button>
+        <button type="button" data-id="n3"></button>
+      </convey-dog-ear>
+      <div id="editor" hidden>
+        <label class="sr" for="editor-text" hidden>Note</label>
+        <textarea id="editor-text" rows="1" autocomplete="off" aria-label="Note"></textarea>
+      </div>
+    </section>
+  </convey-system>
+
+  <!-- Palimpsest -->
+  <convey-system>
+    <section id="palimpsest-section" aria-labelledby="h-palimpsest">
+      <h2 id="h-palimpsest">Conflict modals</h2>
+      <convey-palimpsest id="event" window-ms="8000">
+        <p data-field="title" data-label="Title">Dinner with Ada</p>
+        <p data-field="time" data-label="Time">7 pm</p>
+        <p data-field="place" data-label="Place">Corner table</p>
+      </convey-palimpsest>
+      <div class="row">
+        <convey-offer id="sync" class="act" purpose="Sync event" phase="invite"><span slot="invite" class="act-label">Sync</span></convey-offer>
+      </div>
+    </section>
+  </convey-system>
+</main>
+
+<script type="module">
+  import { ConveyAct, ConveyMotionPolicy } from './convey-web.js'
+  import { conveyVerbResolver } from './kinetic.js'
+
+  const $ = (sel, root = document) => root.querySelector(sel)
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const html = document.documentElement
+  const mirror = () => { html.dataset.motion = ConveyMotionPolicy.current }
+  ConveyMotionPolicy.subscribe(mirror)
+  mirror()
+
+  // A press on an offer: the offer reports it, the page does the work.
+  const pressed = (offer, run) => offer.addEventListener('convey-invoke', run)
+
+  // ── Fuse: the send settles on screen at once; the commit waits on a burning edge ──────
+  {
+    const phrases = ['See you at six', 'Running late', 'On my way', 'Table is booked', 'Call me']
+    const list = $('#sent')
+    let serial = 0
+    pressed($('#post'), () => {
+      const n = serial++
+      const text = phrases[n % phrases.length]
+      const li = document.createElement('li')
+      li.dataset.state = 'burning'
+      li.innerHTML = '<convey-fuse label="Message" length-ms="6000"><p class="bubble"></p></convey-fuse><p class="state small" role="status"></p>'
+      $('.bubble', li).textContent = text
+      const fuse = $('convey-fuse', li)
+      const state = $('.state', li)
+      state.textContent = 'Sending'
+      fuse.addEventListener('convey-commit', () => { li.dataset.state = 'committed'; state.textContent = 'Sent' })
+      fuse.addEventListener('convey-fuse-revert', () => { li.dataset.state = 'reverted'; state.textContent = 'Not sent' })
+      list.prepend(li)
+      fuse.start(ConveyAct.send({ id: `message.${n}.send`, subject: `message.${n}`, to: 'thread' }))
+    })
+  }
+
+  // ── Shoal: the rows are the selection; Delete leaves one Ghost, thick by the count ────
+  {
+    const shoal = $('#inbox')
+    const seed = [
+      ['Ada', 'Lunch on Friday?'],
+      ['Ben', 'Invoice 41 is attached'],
+      ['Cho', 'Notes from the call'],
+      ['Dee', 'Moving the standup'],
+      ['Eli', 'Photos from the weekend'],
+      ['Fay', 'Your parcel has shipped'],
+    ]
+    let serial = 0
+    const fill = () => {
+      for (const [from, subject] of seed) {
+        const row = document.createElement('div')
+        row.dataset.id = `m${++serial}`
+        row.innerHTML = '<span class="from"></span><span class="subject"></span>'
+        $('.from', row).textContent = from
+        $('.subject', row).textContent = subject
+        shoal.insertBefore(row, $('#del'))
+      }
+    }
+    fill()
+    shoal.addEventListener('convey-select', (e) => { shoal.selected = e.detail.selected })
+    const del = $('#del')
+    del.act = ConveyAct.destroy({
+      id: 'messages.delete',
+      subject: 'selection',
+      target: 'inbox',
+      scope: 'collection',
+      inverse: ConveyAct.create({ id: 'messages.restore', subject: 'selection', into: 'inbox' }),
+    })
+    pressed(del, (e) => e.detail.reversal.state.destroy(e.detail.reversal.item))
+    // The Ghost's window ran out: the caller deletes for real.
+    shoal.addEventListener('convey-commit', (e) => {
+      for (const id of e.detail.ids) shoal.querySelector(`[data-id="${id}"]`)?.remove()
+      shoal.selected = shoal.selected.filter((id) => !e.detail.ids.includes(id))
+      if (!shoal.querySelector('[data-id]')) fill()
+    })
+  }
+
+  // ── Summons: the acts are on the page already; typing lifts the ones that match ───────
+  {
+    const find = $('#find')
+    find.resolver = conveyVerbResolver
+    const out = $('#found')
+    const verbs = {
+      archive: ['Archived', ConveyAct.alter({ id: 'thread.archive', subject: 'thread', property: 'archived', target: 'thread' })],
+      delete: ['Deleted', ConveyAct.destroyIrreversibly({ id: 'thread.delete', subject: 'thread', target: 'inbox' })],
+      send: ['Sent', ConveyAct.send({ id: 'reply.send', subject: 'reply', to: 'thread' })],
+      export: ['Exported', ConveyAct.create({ id: 'thread.export', subject: 'thread', into: 'file' })],
+    }
+    for (const offer of document.querySelectorAll('#palette convey-offer')) {
+      const [word, act] = verbs[offer.dataset.act]
+      offer.act = act
+      pressed(offer, () => { out.textContent = word })
+    }
+  }
+
+  // ── Tether: a message offline hangs on a slack line toward its recipient ─────────────
+  {
+    const tether = $('#tether')
+    const list = $('#notes')
+    const net = $('#net')
+    const phrases = ['Are you there?', 'Left the keys at the desk', 'Lunch is on me', 'Landing at nine', 'See the doc']
+    let serial = 0
+    const apply = () => {
+      const offline = net.getAttribute('aria-pressed') === 'true'
+      net.textContent = offline ? 'Offline' : 'Online'
+      tether.setAttribute('network', offline ? 'offline' : 'online')
+    }
+    net.addEventListener('click', () => {
+      net.setAttribute('aria-pressed', String(net.getAttribute('aria-pressed') !== 'true'))
+      apply()
+    })
+    // There is no server: a delivery takes a moment and lands.
+    tether.addEventListener('convey-tether-send', (e) => {
+      const { id } = e.detail
+      setTimeout(() => { if (tether.stateOf(id) === 'flying') tether.land(id) }, 650)
+    })
+    // Taken back: it never left, so it goes.
+    tether.addEventListener('convey-tether-cancel', (e) => {
+      tether.querySelector(`[data-id="${e.detail.id}"]`)?.closest('li')?.remove()
+    })
+    pressed($('#note-send'), () => {
+      const n = serial++
+      const id = `note-${n}`
+      const li = document.createElement('li')
+      li.innerHTML = '<div class="note-text"></div>'
+      const item = $('.note-text', li)
+      item.dataset.id = id
+      item.textContent = phrases[n % phrases.length]
+      list.prepend(li)
+      tether.send(id, ConveyAct.send({ id: `${id}.send`, subject: id, to: 'thread' }))
+    })
+    apply()
+  }
+
+  // ── Dog-ear: leaving a note with edits keeps them, folded on the note's own corner ───
+  {
+    const book = $('#notebook')
+    const editor = $('#editor')
+    const text = $('#editor-text')
+    const notes = {
+      n1: 'Groceries: eggs, oats, lemons',
+      n2: 'Letter to Ada',
+      n3: 'Ideas for the weekend',
+    }
+    let open = null
+    const row = (id) => book.querySelector(`[data-id="${id}"]`)
+    const paint = () => { for (const id of Object.keys(notes)) row(id).textContent = notes[id] }
+    const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px` }
+    paint()
+
+    // Leave the open note: edits are kept by value and fold its corner; nothing stops the person.
+    const leave = () => {
+      if (open === null) return
+      if (text.value !== notes[open]) book.fold(open, { text: text.value })
+      open = null
+      editor.hidden = true
+    }
+    const enter = (id) => {
+      if (id === open) return
+      leave()
+      const draft = book.resume(id)
+      text.value = draft ? draft.text : notes[id]
+      open = id
+      editor.hidden = false
+      fit()
+      text.focus({ preventScroll: true })
+      text.setSelectionRange(text.value.length, text.value.length)
+    }
+    for (const id of Object.keys(notes)) row(id).addEventListener('click', () => enter(id))
+    text.addEventListener('input', fit)
+    text.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave() })
+    window.addEventListener('resize', () => { if (!editor.hidden) fit() })
+    // Pressed flat: the caller saves it for real.
+    book.addEventListener('convey-commit', (e) => { notes[e.detail.id] = e.detail.draft.text; paint() })
+  }
+
+  // ── Palimpsest: only what disagrees prints twice; drag one back into register ───────
+  {
+    const event = $('#event')
+    const keys = ['time', 'place']
+    const options = { time: ['7 pm', '8 pm', '6:30 pm'], place: ['Corner table', 'Back room', 'Terrace'] }
+    const field = (key) => event.querySelector(`[data-field="${key}"]`)
+    const read = () => Object.fromEntries(['title', ...keys].map((k) => [k, field(k).textContent.trim()]))
+    let round = 0
+    const sync = () => {
+      const ours = read()
+      // The other device's copy: each field moved on to the next value it has not got.
+      const theirs = { ...ours }
+      for (const k of keys) {
+        const list = options[k]
+        theirs[k] = list[(list.indexOf(ours[k]) + 1 + (round % 2)) % list.length]
+      }
+      round++
+      event.compare({ label: 'Yours', values: ours }, { label: 'Ada’s', values: theirs })
+    }
+    pressed($('#sync'), sync)
+    // Once the window passes the caller writes the resolution: the field already reads it.
+    sync()
+  }
+</script>
+</body>
+</html>
