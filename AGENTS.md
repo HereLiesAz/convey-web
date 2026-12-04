@@ -587,7 +587,8 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   `convey-dog-ear-discard`; resuming a torn draft lets the discard stand. Drafts are stored by value
   (the model fact the audit named): `cloneDraft` is `structuredClone` (without it a JSON round trip,
   refusing what JSON would change: a `Date`, a `Map`, an `undefined` property, a non-finite number,
-  a cycle) and refuses functions, DOM nodes and `undefined` with `ConveyViolationError`. A draft does not
+  a cycle) and refuses functions, DOM nodes, `undefined` and any `SharedArrayBuffer` (a clone would
+  share its memory) with `ConveyViolationError`. A draft does not
   need its row: one whose row is not in the DOM is kept and drawn when the row appears. `drafts`
   (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
   app's own persistence (assigned before the element upgrades, it is replayed through the setter; an
@@ -623,7 +624,8 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   pending Ghost first, and clears the other doubles without writing their old text back (the caller
   may have updated it); disconnecting commits too (a move does not). A field the caller replaces
   with a new element of the same key carries its conflict, and a drag begun on a conflict that was
-  compared away chooses nothing. Impressions follow their field through a resize observer on each
+  compared away chooses nothing. A field reused for another key is let go (its visibility given back,
+  nothing written to it) until an element carries the key again. Impressions follow their field through a resize observer on each
   field and a mutation observer, as the dog-ear's folds do, with the same pointer, `window-ms` and
   focus rules. Fields hold plain text. The
   impressions are buttons ("Yours: 7 pm. Press to keep"; the Ghost "Ada’s: 8 pm, not kept. Press to
@@ -873,7 +875,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 917 unit tests (the kinetic ones included) and 111 real-Chromium tests across
+`npm test` passes: 920 unit tests (the kinetic ones included) and 111 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

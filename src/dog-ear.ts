@@ -116,7 +116,8 @@ export function dogEarSize(box: { readonly width: number; readonly height: numbe
 /**
  * A copy of `draft` that shares nothing with it: `structuredClone`, else a JSON round trip.
  * Throws `ConveyViolationError` for what cannot be copied by value (functions, symbols, DOM nodes)
- * and for `undefined`, which is no draft. Without `structuredClone`, a draft JSON would change (a
+ * and for `undefined`, which is no draft, and for a `SharedArrayBuffer` anywhere in it (a clone would
+ * share its memory). Without `structuredClone`, a draft JSON would change (a
  * `Date`, a `Map`, an `undefined` property, a non-finite number) is refused rather than altered.
  */
 export function cloneDraft<T>(draft: T): T {
@@ -125,6 +126,8 @@ export function cloneDraft<T>(draft: T): T {
     throw new ConveyViolationError('A draft is kept by value: a DOM node is not a value. Keep its data instead.')
   }
   try {
+    // structuredClone shares a SharedArrayBuffer's memory instead of copying it: not by value.
+    if (sharesMemory(draft, new Set())) throw new TypeError('it holds a SharedArrayBuffer, whose memory a copy would share')
     if (typeof structuredClone === 'function') return structuredClone(draft)
     assertJsonFaithful(draft, 'draft', new Set())
     const json = JSON.stringify(draft)
@@ -135,6 +138,25 @@ export function cloneDraft<T>(draft: T): T {
       `A draft is kept by value and this one cannot be copied (${error instanceof Error ? error.message : String(error)}).`,
     )
   }
+}
+
+/** Whether `value` holds a `SharedArrayBuffer` (directly, under a view, or anywhere nested). */
+function sharesMemory(value: unknown, seen: Set<object>): boolean {
+  if (typeof SharedArrayBuffer === 'undefined' || value === null || typeof value !== 'object') return false
+  if (seen.has(value)) return false
+  seen.add(value)
+  if (value instanceof SharedArrayBuffer) return true
+  if (ArrayBuffer.isView(value)) return value.buffer instanceof SharedArrayBuffer
+  if (value instanceof Map) {
+    for (const [k, v] of value) if (sharesMemory(k, seen) || sharesMemory(v, seen)) return true
+    return false
+  }
+  if (value instanceof Set) {
+    for (const v of value) if (sharesMemory(v, seen)) return true
+    return false
+  }
+  for (const v of Object.values(value)) if (sharesMemory(v, seen)) return true
+  return false
 }
 
 /** Throws unless a JSON round trip gives `value` back unchanged: plain data only. */

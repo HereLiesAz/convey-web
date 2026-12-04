@@ -64,6 +64,13 @@ describe('cloneDraft', () => {
     expect(cloneDraft(null)).toBeNull()
   })
 
+  it('refuses shared memory, which a clone would share rather than copy', () => {
+    expect(() => cloneDraft(new SharedArrayBuffer(4))).toThrow(ConveyViolationError)
+    expect(() => cloneDraft({ samples: new Uint8Array(new SharedArrayBuffer(4)) })).toThrow(ConveyViolationError)
+    expect(() => cloneDraft({ m: new Map([['k', [new Int16Array(new SharedArrayBuffer(4))]]]) })).toThrow(ConveyViolationError)
+    expect([...cloneDraft({ samples: new Uint8Array([1, 2]) }).samples]).toEqual([1, 2])
+  })
+
   it('without structuredClone, refuses what a JSON round trip would change', () => {
     vi.stubGlobal('structuredClone', undefined)
     try {

@@ -341,7 +341,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
   /** Keeps `side`'s value for `field`: it registers, and the other becomes the Ghost. */
   choose(field: string, side: ConveyPalimpsestSide): void {
     const c = this.#conflicts.get(field)
-    if (c === undefined || c.state !== 'doubled') return
+    if (c === undefined || c.state !== 'doubled' || !this.#bound(c)) return
     if (side !== 'ours' && side !== 'theirs') throw new ConveyViolationError(`A palimpsest has two sides: ours and theirs, not "${side}".`)
     const other: ConveyPalimpsestSide = side === 'ours' ? 'theirs' : 'ours'
     const hadFocus = this.#shadow.activeElement === c.impressions[side]
@@ -356,7 +356,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     loser.setAttribute('aria-label', `${this.#labels[other]}: ${c.values[other]}, not kept. Press to show both again`)
     const finish = () => {
       // A later compare() may have cleared this conflict (and opened a new one on the same field).
-      if (this.#conflicts.get(c.key) !== c || c.state !== 'chosen' || c.chosen !== side) return
+      if (this.#conflicts.get(c.key) !== c || c.state !== 'chosen' || c.chosen !== side || !this.#bound(c)) return
       c.field.textContent = c.values[side]
       c.field.style.visibility = c.savedVisibility
       winner.hidden = true
@@ -369,6 +369,8 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     else anim.finished.then(finish, finish)
     if (hadFocus) loser.focus()
     this.#announce(`${this.#name(field)}: ${this.#labels[side]} kept`)
+    // The Ghost may already have had focus (as the other impression): no focusin will say so.
+    c.held = this.#shadow.activeElement === loser
     if (!c.held) this.#startWindow(c)
     this.dispatchEvent(
       new CustomEvent<ConveyPalimpsestDetail>('convey-palimpsest-choose', { detail: { field, side, value: c.values[side] } }),
@@ -378,7 +380,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
   /** Opens a chosen field's conflict again (its Ghost was pressed). */
   restore(field: string): void {
     const c = this.#conflicts.get(field)
-    if (c === undefined || c.state !== 'chosen' || c.chosen === null) return
+    if (c === undefined || c.state !== 'chosen' || c.chosen === null || !this.#bound(c)) return
     this.#clearWindow(c)
     const other: ConveyPalimpsestSide = c.chosen === 'ours' ? 'theirs' : 'ours'
     const ghostHadFocus = this.#shadow.activeElement === c.impressions[other]
@@ -493,8 +495,11 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     this.#conflicts.delete(c.key)
     // A drag on this conflict's impressions ends with it.
     if (this.#drag?.conflict === c) this.#drag = undefined
-    if (text !== null) c.field.textContent = text
-    c.field.style.visibility = c.savedVisibility
+    // A field that left, or now carries another key, is no longer this conflict's to write.
+    if (this.#bound(c)) {
+      if (text !== null) c.field.textContent = text
+      c.field.style.visibility = c.savedVisibility
+    }
     c.layer.remove()
   }
 
@@ -588,7 +593,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     const fields = new Set<HTMLElement>()
     for (const c of this.#conflicts.values()) {
       this.#rebind(c)
-      c.layer.hidden = !c.field.isConnected || !this.contains(c.field)
+      c.layer.hidden = !this.#bound(c)
       if (c.layer.hidden) continue
       fields.add(c.field)
       const b = c.field.getBoundingClientRect()
@@ -622,13 +627,24 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
    * it (its text hidden while doubled, the chosen value written once chosen).
    */
   #rebind(c: Conflict): void {
-    if (c.field.isConnected && this.contains(c.field) && c.field.dataset.field === c.key) return
+    if (this.#bound(c)) {
+      // Its key came back (the same element reused): hide its text again while doubled.
+      if (c.state === 'doubled') c.field.style.visibility = 'hidden'
+      return
+    }
+    // The old element now carries another key (or left): give it back its own visibility.
+    if (c.state === 'doubled' && c.field.style.visibility === 'hidden') c.field.style.visibility = c.savedVisibility
     const next = this.#fieldOf(c.key)
     if (next === null || next === c.field) return
     c.field = next
     c.savedVisibility = next.style.visibility
     if (c.state === 'doubled') next.style.visibility = 'hidden'
     else if (c.chosen !== null && c.impressions[c.chosen].hidden) next.textContent = c.values[c.chosen]
+  }
+
+  /** Whether the conflict's field is on the page, in this element, still carrying its key. */
+  #bound(c: Conflict): boolean {
+    return c.field.isConnected && this.contains(c.field) && c.field.dataset.field === c.key
   }
 
   /** Keeps the resize observer on exactly the fields that are doubled or chosen. */

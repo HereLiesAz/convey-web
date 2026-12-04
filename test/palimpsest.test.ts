@@ -311,6 +311,34 @@ describe('<convey-palimpsest>', () => {
     expect(el.shadowRoot!.querySelector('.layer[data-field="time"]')!.hasAttribute('data-separated')).toBe(true)
   })
 
+  it('choosing while the other impression has focus holds the window on that Ghost', () => {
+    vi.useFakeTimers()
+    const el = mount('window-ms="1000"')
+    const events = record(el)
+    el.compare(ours, theirs)
+    impression(el, 'time', 'theirs').focus()
+    el.choose('time', 'ours')
+    vi.advanceTimersByTime(5000)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose'])
+    impression(el, 'time', 'theirs').blur()
+    vi.advanceTimersByTime(1000)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose', 'convey-commit'])
+  })
+
+  it('a field reused for another key is let go, and nothing is written to it', async () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    const reused = field('time')
+    reused.dataset.field = 'note'
+    reused.textContent = 'A note'
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(reused.style.visibility).toBe('')
+    expect((el.shadowRoot!.querySelector('.layer[data-field="time"]') as HTMLElement).hidden).toBe(true)
+    el.choose('time', 'theirs')
+    expect(reused.textContent).toBe('A note')
+    expect(el.stateOf('time')).toBe('doubled')
+  })
+
   it('registers its five jobs into the surface employment registry', () => {
     document.body.innerHTML = '<convey-system><convey-palimpsest><p data-field="a">x</p></convey-palimpsest></convey-system>'
     const system = document.querySelector('convey-system') as ConveySystemElement
