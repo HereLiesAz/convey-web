@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
 <title>convey-web mechanisms</title>
-<meta name="description" content="Six convey-web mechanisms, each one live: fuse, shoal, summons, tether, dog-ear and palimpsest." />
+<meta name="description" content="Eight convey-web mechanisms, each one live: fuse, shoal, summons, tether, dog-ear, palimpsest, aperture and understudy." />
 <link rel="stylesheet" href="./convey-web.css" />
 <style>
   @font-face {
@@ -208,6 +208,31 @@
   #event [data-field="time"], #event [data-field="place"] { font-size: clamp(1.4rem, 3.6vw, 1.9rem); font-weight: 480; line-height: 1.3; margin-bottom: 40px; }
   #event::part(layers) { color: var(--ink); }
 
+  /* ── Aperture ─────────────────────────────────────────────────────── */
+  #lens {
+    width: 100%;
+    max-width: 36rem;
+    aspect-ratio: 4 / 3;
+    border-radius: 20px;
+    color: var(--ink);
+    background: var(--black);
+    --convey-aperture-blade: var(--surface);
+    margin-bottom: 28px;
+  }
+  #lens video { background: var(--black); }
+  #lens::part(label) { font-size: 1rem; font-weight: 240; letter-spacing: 0.01em; opacity: 0.7; }
+  #camera-help { display: block; max-width: 36rem; margin-top: 28px; }
+  #camera-help p { margin: 0; font-size: 1.15rem; font-weight: 480; }
+  #stills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  #stills img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; display: block; }
+
+  /* ── Understudy ───────────────────────────────────────────────────── */
+  #shelf { display: grid; gap: 10px; max-width: 36rem; margin-top: 28px; color: var(--ink); }
+  #shelf > article { padding: 18px 22px; border-radius: 14px; background: var(--surface); min-width: 0; }
+  #shelf h3 { margin: 0; font-size: 1.3rem; font-weight: 600; font-stretch: 90%; overflow-wrap: anywhere; }
+  #shelf .lines { margin: 6px 0 0; font-size: 1rem; font-weight: 240; }
+  #shelf::part(ghost) { font-size: 0.92rem; font-weight: 240; }
+
   html[data-motion="rest"] *, html[data-motion="rest"] *::before, html[data-motion="rest"] *::after { transition: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -299,6 +324,39 @@
       <div class="row">
         <convey-offer id="sync" class="act" purpose="Sync event" phase="invite"><span slot="invite" class="act-label">Sync</span></convey-offer>
       </div>
+    </section>
+  </convey-system>
+  <!-- Aperture -->
+  <convey-system>
+    <section id="aperture-section" aria-labelledby="h-aperture">
+      <h2 id="h-aperture">Permission prompts</h2>
+      <convey-aperture id="lens" permission="camera" gate="camera-help">
+        <video autoplay playsinline muted></video>
+      </convey-aperture>
+      <div class="row">
+        <convey-offer id="capture" class="act" purpose="Take a photo" reason="The camera is closed" phase="invite"><span slot="invite" class="act-label">Capture</span></convey-offer>
+        <convey-offer id="lens-close" class="act" purpose="Close the camera" phase="invite" hidden><span slot="invite" class="act-label">Close</span></convey-offer>
+      </div>
+      <ol id="stills" aria-label="Photos"></ol>
+      <convey-gate-location id="camera-help" identity="camera-help" hidden>
+        <p tabindex="-1">The camera is off for this site. Turn it on in the site settings beside the address.</p>
+      </convey-gate-location>
+    </section>
+  </convey-system>
+
+  <!-- Understudy -->
+  <convey-system>
+    <section id="understudy-section" aria-labelledby="h-understudy">
+      <h2 id="h-understudy">Onboarding carousels</h2>
+      <div class="row">
+        <convey-offer id="new-note" class="act" purpose="New note" phase="invite"><span slot="invite" class="act-label">New</span></convey-offer>
+      </div>
+      <convey-understudy id="shelf" label="note" origin="new-note">
+        <article data-understudy>
+          <h3 data-understudy-step="press a note to open it">Groceries</h3>
+          <p class="lines" data-understudy-step="its first line shows here">Eggs, oats, lemons</p>
+        </article>
+      </convey-understudy>
     </section>
   </convey-system>
 </main>
@@ -502,6 +560,52 @@
     pressed($('#sync'), sync)
     // Once the window passes the caller writes the resolution: the field already reads it.
     sync()
+  }
+  // ── Aperture: the iris is the question; Capture needs it open, and escorts to it ─────
+  {
+    const lens = $('#lens')
+    const video = $('video', lens)
+    const help = $('#camera-help')
+    const capture = $('#capture')
+    const close = $('#lens-close')
+    const stills = $('#stills')
+    lens.addEventListener('convey-aperture-open', (e) => { video.srcObject = e.detail.value; help.hidden = true; close.hidden = false })
+    lens.addEventListener('convey-aperture-refuse', () => { help.hidden = false; close.hidden = true })
+    lens.addEventListener('convey-aperture-close', () => { video.srcObject?.getTracks().forEach((t) => t.stop()); video.srcObject = null; close.hidden = true })
+    capture.act = ConveyAct.create({ id: 'photo.capture', subject: 'photo', into: 'stills', requires: [lens.gate] })
+    pressed(capture, () => {
+      if (!video.videoWidth) return
+      const canvas = document.createElement('canvas')
+      canvas.width = 320
+      canvas.height = Math.round((320 * video.videoHeight) / video.videoWidth)
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
+      const li = document.createElement('li')
+      const img = document.createElement('img')
+      img.alt = `Photo ${stills.children.length + 1}`
+      img.src = canvas.toDataURL('image/jpeg', 0.8)
+      li.append(img)
+      stills.prepend(li)
+    })
+    close.act = ConveyAct.alter({ id: 'camera.close', subject: 'camera', property: 'open', target: 'lens' })
+    pressed(close, () => lens.close())
+  }
+
+  // ── Understudy: the empty shelf holds one example; the first New sends it off ────────
+  {
+    const shelf = $('#shelf')
+    const titles = ['Letter to Ada', 'Ideas for the weekend', 'Books to return', 'Questions for Ben']
+    let serial = 0
+    const add = $('#new-note')
+    add.act = ConveyAct.create({ id: 'note.create', subject: 'note', into: 'shelf' })
+    pressed(add, () => {
+      const n = serial++
+      const note = document.createElement('article')
+      note.dataset.id = `note-${n}`
+      note.innerHTML = '<h3></h3><p class="lines"></p>'
+      $('h3', note).textContent = titles[n % titles.length]
+      $('.lines', note).textContent = 'Empty'
+      shelf.append(note)
+    })
   }
 </script>
 </body>
