@@ -480,9 +480,10 @@ sources:
   cancels it and enters when inserted again (`test/enter.test.ts`). The origin registry keeps
   bounds after an origin leaves on purpose: the row is usually gone by the time its detail enters.
 
-Four mechanisms invented here, ported to `convey` as `ConveyFuse`, `ConveyShoal`, `ConveySummons` and
-`ConveyTether` (same rules and words; `convey`'s AGENTS.md lists the differences, such as no
-document-wide Summons shortcut and no automatic network detection):
+Six mechanisms invented here. Four are ported to `convey` as `ConveyFuse`, `ConveyShoal`,
+`ConveySummons` and `ConveyTether` (same rules and words; `convey`'s AGENTS.md lists the differences,
+such as no document-wide Summons shortcut and no automatic network detection); Dog-ear and
+Palimpsest have no Kotlin counterpart yet:
 
 - `fuse.ts` — `<convey-fuse>`/`fuseLengthMillis`/`nearestFuse`/`ConveyFuseJobs`: replaces
   confirm-before-send dialogs and undo snackbars for an irreversible act whose commit can wait
@@ -610,11 +611,81 @@ document-wide Summons shortcut and no automatic network detection):
   the draft goes), a flight the network drops mid-way is the caller's to `refuse` or `send` again,
   and the reason overlays whatever is under the item.
 
-Summons and Tether are in the demo page (see "Demo / repo page"); Fuse and Shoal are not. All four were looked at in headless Chromium screenshots (dsf 2): the
+- `dog-ear.ts` — `<convey-dog-ear>`/`dogEarSize`/`cloneDraft`/`TEAR_PX`/`ConveyDogEarJobs`: replaces
+  "Discard unsaved changes?". Leaving an editor with edits never stops the person: the caller calls
+  `fold(id, draft, { act? })` and the top-right corner of the row with that `data-id` folds over
+  (`reveal`), drawn in the shadow tree over the row (`dogEarSize`: 30 % of the row's shorter side,
+  12 to 28 px; the cut corner painted `--convey-dog-ear-ground`, default `Canvas`, the flap
+  `--convey-dog-ear-flap`, outlined in `currentColor`). `resume(id)` (the person re-entered the row)
+  hands the draft back and opens the fold (`navigate`). Pressing the fold (click, Enter, Space) presses
+  it flat (`confirm`) and fires `convey-commit` with `{ id, draft, act }`; the act (an `alter`,
+  `create` or `send`; any other verb throws) only words it ("Draft sent"). Dragging the flap past
+  `TEAR_PX` (40), or Delete/Backspace, tears it off (`dismiss`, a copy of the flap falls away): the
+  torn corner, with a dashed torn edge, is the Ghost for `window-ms` (default 10 s, the item scope),
+  pressing it restores the fold, focus on it holds the window, and its end fires
+  `convey-dog-ear-discard`; resuming a torn draft lets the discard stand. Drafts are stored by value
+  (the model fact the audit named): `cloneDraft` is `structuredClone` (without it a JSON round trip,
+  refusing what JSON would change: a `Date`, a `Map`, an `undefined` property, a non-finite number,
+  a cycle) and refuses functions, DOM nodes, `undefined` and any `SharedArrayBuffer` (a clone would
+  share its memory) with `ConveyViolationError`. A draft does not
+  need its row: one whose row is not in the DOM, or not rendered (`hidden`, `display: none`), is kept
+  and drawn when the row appears (a doubled palimpsest field that is not rendered shows no impressions). `drafts`
+  (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
+  app's own persistence (assigned before the element upgrades, it is replayed through the setter; an
+  id of `__proto__` is an own property). Folds are placed through `overlayLocal` (`overlay.ts`, which also divides out a scale transform), so they
+  stay on their rows inside a host that scrolls; a resize observer on each folded row and a mutation
+  observer (children, text, `data-id`, `style`, `class`, `hidden`) redraw them. `window-ms` is held
+  to `setTimeout`'s limit (2^31 − 1). One pointer drags at a time, captured from the press; a
+  cancelled drag does not swallow the next press. Focus returns to the row, which is given
+  `tabindex="-1"` when it is not focusable. The folds are buttons after the rows in tab order ("Draft kept for
+  “Groceries”. Press to save it, Delete to discard it"); a polite live region says "Draft kept for
+  …", "Draft saved", "Draft discarded", "Draft back". Disconnecting with a torn corner lets its
+  discard stand (a move does not). Jobs: report, locate, confirm, receive. Tests:
+  `test/dog-ear.test.ts`, `test-browser/dog-ear.test.ts` (the fold on the row's real corner and its
+  origin, the flap following a drag, tearing past the mark, the focus-held window, focus back to the
+  row on commit), `test-browser/dog-ear.reduced.test.ts`. Not done: nothing folds by itself on
+  navigation (the caller knows when its editor leaves with edits), and the folds' tab order is
+  after all the rows rather than beside each.
+- `palimpsest.ts` — `<convey-palimpsest>`/`palimpsestDiff`/`palimpsestOffsets`/`REGISTER_FRACTION`/
+  `ConveyPalimpsestJobs`: replaces sync-conflict modals. `compare(ours, theirs)` (each
+  `{ label, values }`) doubles only the `data-field` descendants whose values differ once whitespace
+  is collapsed (`palimpsestDiff`; a key that is not an own property is empty) and returns their keys: the field's own
+  text is hidden (`visibility`) and both values are printed over it in its own type (font, axes,
+  spacing, padding copied from its computed style), out of register like a second pass through the
+  press (`palimpsestOffsets`: ours 0.12em left and 0.08em up, theirs the same right and down at 55 %
+  ink). Hovering, focusing or pressing the field pulls the impressions a line apart (`reveal`, half
+  a line each way, each showing its version's label); leaving settles them (`dismiss`). Dragging an
+  impression back over the field at least `REGISTER_FRACTION` (0.75) of the way, or a click, Enter
+  or Space on it, keeps it: it registers (`confirm`), the field's `textContent` becomes its value,
+  and `convey-palimpsest-choose` fires. The other impression stays as a Ghost (22 % ink, out of
+  register) for `window-ms` (default 10 s); pressing it opens the conflict again with the text the
+  field had, focus on it holds the window, and its end fires `convey-commit` with
+  `{ field, side, value }`, the caller's signal to write the resolution. Comparing again commits any
+  pending Ghost first, and clears the other doubles without writing their old text back (the caller
+  may have updated it); disconnecting commits too (a move does not). A field the caller replaces
+  with a new element of the same key carries its conflict, and a drag begun on a conflict that was
+  compared away chooses nothing. A field reused for another key is let go (its visibility given back,
+  nothing written to it) until an element carries the key again. Impressions follow their field through a resize observer on each
+  field and a mutation observer, as the dog-ear's folds do, with the same pointer, `window-ms` and
+  focus rules. Fields hold plain text. The
+  impressions are buttons ("Yours: 7 pm. Press to keep"; the Ghost "Ada’s: 8 pm, not kept. Press to
+  show both again") in a `role="group"` per field, after the fields in tab order; a polite live
+  region says "2 fields differ: Time, Place", "Time: Ada’s kept", "Time: both versions shown".
+  Jobs: separate, identify, confirm, report, locate. Tests: `test/palimpsest.test.ts`,
+  `test-browser/palimpsest.test.ts` (same type and advance as the field, the real misregistration
+  and separation offsets, a drag into register, the Ghost's ink), `test-browser/palimpsest.reduced.test.ts`.
+  Not done: inputs and rich text as fields, more than two versions, and separated impressions
+  overlap whatever is half a line above and below the field until the pointer leaves.
+
+Summons and Tether are in the demo page (see "Demo / repo page"); Fuse, Shoal, Dog-ear and Palimpsest
+are not. All six were looked at in headless Chromium screenshots (dsf 2): the
 burn at 25 %/65 %, the stepped reduced-motion edge, the seal, the leaning mass with its acts and
 Ghosts of 3 and 6; "delete" lifting two Delete offers among eight, "erase" finding the same two
 through WordNet, the escort's focus ring, the reduced-motion outlines; two messages hanging on slack
-lines, the lines tightening on reconnect, and a refusal's reason under its message.
+lines, the lines tightening on reconnect, and a refusal's reason under its message; three notes
+folded at the corner, a flap mid-tear and the torn corner left behind; an event whose time and place
+print twice out of register while its title reads once, a field pulled a line apart with both
+labels, and a registered value over its faint Ghost.
 
 Plus two enforcement/audit primitives from convey's top-level package:
 
@@ -848,9 +919,10 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `<convey-body>` (`kinetic/body.ts`), the real M3 Expressive shape vocabulary
 (`tokens/expressive-shape.ts`) and type scale (`tokens/expressive-type.ts`), and the rest of
 `conveyance-expressive`'s own composable gamut (`components/expressive-badge.ts`,
-`components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the four
-invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>` and `<convey-tether>` —
-`npm test` passes: 896 unit tests (the kinetic ones included) and 100 real-Chromium tests across
+`components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
+invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
+`<convey-dog-ear>` and `<convey-palimpsest>` —
+`npm test` passes: 945 unit tests (the kinetic ones included) and 120 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

@@ -14,6 +14,7 @@ describe('package entry point (src/index.ts)', () => {
       'convey-expressive-badge', 'convey-expressive-compound-badge', 'convey-expressive-tile',
       'convey-expressive-offer', 'convey-fuse', 'convey-shoal', 'convey-summons', 'convey-tether',
       'convey-scrub-field',
+      'convey-dog-ear', 'convey-palimpsest',
     ]
     for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
   })
@@ -28,6 +29,8 @@ describe('package entry point (src/index.ts)', () => {
     expect(customElements.get('convey-summons')).toBe(api.ConveySummonsElement)
     expect(customElements.get('convey-tether')).toBe(api.ConveyTetherElement)
     expect(customElements.get('convey-scrub-field')).toBe(api.ConveyScrubFieldElement)
+    expect(customElements.get('convey-dog-ear')).toBe(api.ConveyDogEarElement)
+    expect(customElements.get('convey-palimpsest')).toBe(api.ConveyPalimpsestElement)
   })
 
   it('exports the runtime vocabulary a consumer is told about', () => {
@@ -43,6 +46,8 @@ describe('package entry point (src/index.ts)', () => {
       'fuseLengthMillis', 'ConveyFuseJobs', 'nearestFuse', 'shoalLean', 'ghostThickness', 'ConveyShoalJobs',
       'ConveyActRegistry', 'nearestActRegistry', 'summonsMatch', 'summonsTermsOf', 'ConveySummonsJobs',
       'tetherGeometry', 'ConveyTetherJobs', 'PULL_BACK_PX',
+      'dogEarSize', 'cloneDraft', 'ConveyDogEarJobs', 'TEAR_PX',
+      'palimpsestDiff', 'palimpsestOffsets', 'ConveyPalimpsestJobs', 'REGISTER_FRACTION',
     ]
     for (const name of names) expect((api as Record<string, unknown>)[name], name).toBeDefined()
   })
