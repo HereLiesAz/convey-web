@@ -63,6 +63,22 @@ describe('cloneDraft', () => {
     expect(cloneDraft('')).toBe('')
     expect(cloneDraft(null)).toBeNull()
   })
+
+  it('without structuredClone, refuses what a JSON round trip would change', () => {
+    vi.stubGlobal('structuredClone', undefined)
+    try {
+      expect(cloneDraft({ title: 'a', items: [1, 'b', null, { ok: true }] })).toEqual({ title: 'a', items: [1, 'b', null, { ok: true }] })
+      expect(() => cloneDraft({ when: new Date(0) })).toThrow(ConveyViolationError)
+      expect(() => cloneDraft({ gone: undefined })).toThrow(ConveyViolationError)
+      expect(() => cloneDraft({ n: Number.NaN })).toThrow(ConveyViolationError)
+      expect(() => cloneDraft(new Map())).toThrow(ConveyViolationError)
+      const loop: Record<string, unknown> = {}
+      loop.self = loop
+      expect(() => cloneDraft(loop)).toThrow(ConveyViolationError)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('<convey-dog-ear>', () => {
@@ -92,6 +108,10 @@ describe('<convey-dog-ear>', () => {
     })
     expect(() => el.fold('n1', 'x', { act: destroy })).toThrow(ConveyViolationError)
     expect(() => el.fold('n1', 'x', { act: {} as ConveyAct })).toThrow(ConveyViolationError)
+    // Only acts with words for pressing a draft flat: alter, create, send.
+    expect(() => el.fold('n1', 'x', { act: ConveyAct.reveal({ id: 'n1.open', subject: 'n1', target: 'notes' }) })).toThrow(
+      ConveyViolationError,
+    )
     expect(el.stateOf('n1')).toBe('flat')
   })
 
@@ -212,6 +232,79 @@ describe('<convey-dog-ear>', () => {
     expect(next.draftOf('n2')).toEqual({ b: 1 })
     expect(statusOf(next)).toBe('')
     expect(changes).toEqual([{ n1: 'a' }, { n1: 'a', n2: { b: 1 } }])
+  })
+
+  it('drafts keeps a row whose id is __proto__ as its own property', () => {
+    document.body.innerHTML = '<convey-dog-ear><p data-id="__proto__">odd</p></convey-dog-ear>'
+    const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+    const changes: Array<Readonly<Record<string, unknown>>> = []
+    el.addEventListener('convey-dog-ear-change', (e) => changes.push((e as CustomEvent<ConveyDogEarChangeDetail>).detail.drafts))
+    el.fold('__proto__', 'x')
+    expect(Object.keys(el.drafts)).toEqual(['__proto__'])
+    expect(Object.getPrototypeOf(el.drafts)).toBe(Object.prototype)
+    expect(Object.keys(changes[0]!)).toEqual(['__proto__'])
+    const next = mount()
+    next.drafts = el.drafts
+    expect(next.stateOf('__proto__')).toBe('folded')
+  })
+
+  it('a window-ms past the timer limit is held to it, not fired at once', () => {
+    vi.useFakeTimers()
+    const el = mount(`window-ms="${2 ** 40}"`)
+    const events = record(el)
+    el.fold('n1', 'eggs')
+    el.tear('n1')
+    vi.advanceTimersByTime(1000)
+    expect(events).toEqual([])
+    vi.advanceTimersByTime(2 ** 31 - 1)
+    expect(events.map((e) => e.type)).toEqual(['convey-dog-ear-discard'])
+  })
+
+  it('a torn corner moved while focused starts its window again', async () => {
+    vi.useFakeTimers()
+    const el = mount('window-ms="1000"')
+    const events = record(el)
+    el.fold('n1', 'eggs')
+    cornerOf(el, 'n1')!.focus()
+    el.tear('n1')
+    document.body.append(el) // a move: focus is lost without a blur
+    await Promise.resolve()
+    vi.advanceTimersByTime(1000)
+    expect(events.map((e) => e.type)).toEqual(['convey-dog-ear-discard'])
+  })
+
+  it('a cancelled drag does not swallow the next press; a second pointer does not take the drag', () => {
+    const el = mount()
+    const events = record(el)
+    el.fold('n1', 'eggs')
+    const corner = cornerOf(el, 'n1')!
+    const pointer = (type: string, id: number, x: number, y: number) =>
+      corner.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }), { pointerId: id }))
+    pointer('pointerdown', 1, 0, 0)
+    pointer('pointermove', 2, 0, 0)
+    pointer('pointerdown', 2, 100, 100) // ignored: the first pointer still drags
+    pointer('pointermove', 1, TEAR_PX, -10)
+    pointer('pointerup', 1, TEAR_PX, -10)
+    expect(el.stateOf('n1')).toBe('torn')
+    el.restore('n1')
+    pointer('pointerdown', 3, 0, 0)
+    pointer('pointermove', 3, 10, -10)
+    pointer('pointercancel', 3, 10, -10)
+    corner.click() // Enter or Space on the button
+    expect(el.stateOf('n1')).toBe('flat')
+    expect(events.map((e) => e.type)).toEqual(['convey-commit'])
+  })
+
+  it('pressing a fold flat focuses its row even when the row is not focusable', () => {
+    document.body.innerHTML = '<convey-dog-ear><div data-id="n1">Groceries</div></convey-dog-ear>'
+    const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+    el.fold('n1', 'eggs')
+    const corner = cornerOf(el, 'n1')!
+    corner.focus()
+    corner.click()
+    const row = document.querySelector('[data-id="n1"]') as HTMLElement
+    expect(document.activeElement).toBe(row)
+    expect(row.getAttribute('tabindex')).toBe('-1')
   })
 
   it('keeps a draft whose row is not in the DOM, and draws it when the row comes', async () => {

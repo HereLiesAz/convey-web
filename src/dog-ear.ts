@@ -31,7 +31,8 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
  *
  * **Drafts are stored by value.** `fold` keeps a structured clone of the draft (`cloneDraft`), so
  * the editor's later mutations do not reach it, and a draft that cannot be cloned (a function, a
- * DOM node) is refused with `ConveyViolationError`. A draft does not need its row: one whose row is
+ * DOM node), or without `structuredClone` one JSON would change, is refused with
+ * `ConveyViolationError`. A draft does not need its row: one whose row is
  * not in the DOM (virtualized, re-rendered, not loaded yet) is kept and drawn when the row comes
  * back. `drafts` is every kept draft as a plain record, for an app's own persistence, and setting it
  * folds each one without announcing. `convey-dog-ear-change` fires whenever the kept drafts change.
@@ -99,6 +100,8 @@ export interface ConveyDogEarFoldOptions {
   readonly quiet?: boolean
 }
 
+/** The longest delay `setTimeout` keeps; past it the timer fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1
 /** How far a fold must be dragged before letting go tears it off. */
 export const TEAR_PX = 40
 /** Pointer travel before a press on a fold is a drag. */
@@ -113,7 +116,8 @@ export function dogEarSize(box: { readonly width: number; readonly height: numbe
 /**
  * A copy of `draft` that shares nothing with it: `structuredClone`, else a JSON round trip.
  * Throws `ConveyViolationError` for what cannot be copied by value (functions, symbols, DOM nodes)
- * and for `undefined`, which is no draft.
+ * and for `undefined`, which is no draft. Without `structuredClone`, a draft JSON would change (a
+ * `Date`, a `Map`, an `undefined` property, a non-finite number) is refused rather than altered.
  */
 export function cloneDraft<T>(draft: T): T {
   if (draft === undefined) throw new ConveyViolationError('A dog-ear keeps a draft: undefined is not one.')
@@ -122,6 +126,7 @@ export function cloneDraft<T>(draft: T): T {
   }
   try {
     if (typeof structuredClone === 'function') return structuredClone(draft)
+    assertJsonFaithful(draft, 'draft', new Set())
     const json = JSON.stringify(draft)
     if (json === undefined) throw new TypeError('not serializable')
     return JSON.parse(json) as T
@@ -130,6 +135,25 @@ export function cloneDraft<T>(draft: T): T {
       `A draft is kept by value and this one cannot be copied (${error instanceof Error ? error.message : String(error)}).`,
     )
   }
+}
+
+/** Throws unless a JSON round trip gives `value` back unchanged: plain data only. */
+function assertJsonFaithful(value: unknown, path: string, seen: Set<object>): void {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
+  if (typeof value === 'number') {
+    if (Number.isFinite(value)) return
+    throw new TypeError(`${path} is ${value}, which JSON cannot keep`)
+  }
+  if (typeof value !== 'object') throw new TypeError(`${path} is a ${typeof value}`)
+  if (seen.has(value)) throw new TypeError(`${path} refers back to itself`)
+  const proto = Object.getPrototypeOf(value)
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) {
+    throw new TypeError(`${path} is a ${value.constructor?.name ?? 'non-plain object'}, not plain data`)
+  }
+  seen.add(value)
+  if (Object.getOwnPropertySymbols(value).length > 0) throw new TypeError(`${path} has symbol keys`)
+  for (const [key, item] of Object.entries(value)) assertJsonFaithful(item, `${path}.${key}`, seen)
+  seen.delete(value)
 }
 
 const PHRASES: Partial<Record<ConveyActVerb, string>> = { alter: 'saved', create: 'created', send: 'sent' }
@@ -160,6 +184,8 @@ export class ConveyDogEarElement extends ConveyElementBase {
   #mutations: MutationObserver | undefined
   #resize: ResizeObserver | undefined
   #frame: number | undefined
+  /** Rows whose size the resize observer watches, so a fold follows its row. */
+  #observed = new Set<HTMLElement>()
   #drag: { fold: Fold; x: number; y: number; moved: boolean; dx: number; dy: number; pointerId: number } | undefined
   #suppressClick = false
   readonly #onViewport = () => this.#scheduleDraw()
@@ -210,14 +236,25 @@ export class ConveyDogEarElement extends ConveyElementBase {
     }
     if (typeof MutationObserver !== 'undefined') {
       this.#mutations = new MutationObserver(() => this.#scheduleDraw())
-      this.#mutations.observe(this, { childList: true, subtree: true, characterData: true })
+      this.#mutations.observe(this, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['data-id', 'style', 'class', 'hidden'],
+      })
     }
     if (typeof ResizeObserver !== 'undefined') {
       this.#resize = new ResizeObserver(() => this.#scheduleDraw())
       this.#resize.observe(this)
     }
-    for (const fold of this.#folds.values()) if (fold.state === 'torn' && !fold.held) this.#startWindow(fold)
+    this.#observed.clear()
     this.#draw()
+    for (const fold of this.#folds.values()) {
+      // Focus does not survive a move, and a removed button gets no blur: re-read who holds.
+      fold.held = fold.state === 'torn' && this.#hasFocus(fold)
+      if (fold.state === 'torn' && !fold.held) this.#startWindow(fold)
+    }
   }
 
   disconnectedCallback(): void {
@@ -230,6 +267,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
     }
     this.#mutations?.disconnect()
     this.#resize?.disconnect()
+    this.#observed.clear()
     this.#mutations = undefined
     this.#resize = undefined
     if (this.#frame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.#frame)
@@ -250,7 +288,11 @@ export class ConveyDogEarElement extends ConveyElementBase {
   /** Every kept draft (folded, not torn), cloned. Setting it folds each one quietly. */
   get drafts(): Readonly<Record<string, unknown>> {
     const out: Record<string, unknown> = {}
-    for (const fold of this.#folds.values()) if (fold.state === 'folded') out[fold.id] = cloneDraft(fold.draft)
+    for (const fold of this.#folds.values()) {
+      if (fold.state !== 'folded') continue
+      // Defined, not assigned: an id of "__proto__" must be an own property, not the prototype.
+      Object.defineProperty(out, fold.id, { value: cloneDraft(fold.draft), enumerable: true, writable: true, configurable: true })
+    }
     return out
   }
 
@@ -281,6 +323,9 @@ export class ConveyDogEarElement extends ConveyElementBase {
       if (act.verb === 'destroy') {
         throw new ConveyViolationError(`"${act.id}" destroys: pressing a draft flat keeps it. Tearing the fold off is the discard.`)
       }
+      if (PHRASES[act.verb] === undefined) {
+        throw new ConveyViolationError(`"${act.id}" is a ${act.verb}: pressing a draft flat saves, creates or sends it.`)
+      }
     }
     const value = cloneDraft(draft)
     const existing = this.#folds.get(id)
@@ -290,6 +335,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
       existing.act = act
       const wasTorn = existing.state === 'torn'
       existing.state = 'folded'
+      existing.held = false
       this.#draw()
       if (wasTorn && existing.corner !== null) this.#foldIn(existing.corner)
       if (!options.quiet) this.#announce(`${this.#noun()} kept for ${this.#quoted(id)}`)
@@ -329,7 +375,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
     const hadFocus = this.#hasFocus(fold)
     this.#remove(fold, 'confirm')
     if (hadFocus) this.#focusRow(id)
-    this.#announce(`${this.#noun()} ${(fold.act !== null ? PHRASES[fold.act.verb] : undefined) ?? 'saved'}`)
+    this.#announce(`${this.#noun()} ${fold.act !== null ? PHRASES[fold.act.verb] : 'saved'}`)
     this.#emit('convey-commit', fold)
     this.#changed()
   }
@@ -383,7 +429,7 @@ export class ConveyDogEarElement extends ConveyElementBase {
   #windowMs(): number {
     const raw = this.getAttribute('window-ms')
     const n = raw === null ? NaN : Number.parseInt(raw, 10)
-    return Number.isFinite(n) && n > 0 ? n : defaultReversalWindows.item
+    return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_TIMER_MS) : defaultReversalWindows.item
   }
 
   #startWindow(fold: Fold): void {
@@ -429,9 +475,11 @@ export class ConveyDogEarElement extends ConveyElementBase {
   /** Places every fold on its row's corner; hides one whose row is not in the DOM. */
   #draw(): void {
     const origin = overlayOrigin(this)
+    const rows = new Set<HTMLElement>()
     for (const fold of this.#folds.values()) {
       const corner = fold.corner ?? this.#makeCorner(fold)
       const row = this.#rowOf(fold.id)
+      if (row !== null) rows.add(row)
       corner.dataset.state = fold.state
       if (row === null) {
         corner.hidden = true
@@ -452,6 +500,16 @@ export class ConveyDogEarElement extends ConveyElementBase {
           : `${this.#noun()} kept for ${what}. Press to save it, Delete to discard it`,
       )
     }
+    this.#watch(rows)
+  }
+
+  /** Keeps the resize observer on exactly the rows that carry a fold. */
+  #watch(rows: Set<HTMLElement>): void {
+    const resize = this.#resize
+    if (resize === undefined) return
+    for (const row of this.#observed) if (!rows.has(row)) resize.unobserve(row)
+    for (const row of rows) if (!this.#observed.has(row)) resize.observe(row)
+    this.#observed = rows
   }
 
   #makeCorner(fold: Fold): HTMLButtonElement {
@@ -481,7 +539,9 @@ export class ConveyDogEarElement extends ConveyElementBase {
     corner.addEventListener('pointerdown', (e) => this.#onPointerDown(fold, e))
     corner.addEventListener('pointermove', (e) => this.#onPointerMove(e))
     corner.addEventListener('pointerup', (e) => this.#onPointerUp(e))
-    corner.addEventListener('pointercancel', () => this.#endDrag(false))
+    corner.addEventListener('pointercancel', (e) => {
+      if (this.#drag?.pointerId === e.pointerId) this.#endDrag(false, true)
+    })
     corner.addEventListener('focus', () => {
       if (fold.state !== 'torn') return
       fold.held = true
@@ -530,7 +590,10 @@ export class ConveyDogEarElement extends ConveyElementBase {
 
   #focusRow(id: string): void {
     const row = this.#rowOf(id)
-    if (row !== null && row.tabIndex >= 0) row.focus()
+    if (row === null) return
+    // A row that is not focusable becomes programmatically focusable, so focus is not dropped to <body>.
+    if (row.tabIndex < 0 && !row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1')
+    row.focus()
   }
 
   // ── Press, drag, keys ─────────────────────────────────────────────────────
@@ -554,8 +617,16 @@ export class ConveyDogEarElement extends ConveyElementBase {
 
   #onPointerDown(fold: Fold, e: PointerEvent): void {
     if ((e.button !== undefined && e.button !== 0) || fold.state !== 'folded') return
+    // One drag at a time: a second finger does not take over the first one's flap.
+    if (this.#drag !== undefined || e.isPrimary === false) return
     this.#suppressClick = false
     this.#drag = { fold, x: e.clientX, y: e.clientY, moved: false, dx: 0, dy: 0, pointerId: e.pointerId }
+    // Captured from the press, so a quick drag off the corner's edge still reaches it.
+    try {
+      fold.corner?.setPointerCapture?.(e.pointerId)
+    } catch {
+      // No pointer capture (jsdom, or the pointer is gone): the drag still follows corner events.
+    }
   }
 
   #onPointerMove(e: PointerEvent): void {
@@ -566,11 +637,6 @@ export class ConveyDogEarElement extends ConveyElementBase {
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < DRAG_SLOP_PX) return
       drag.moved = true
-      try {
-        drag.fold.corner.setPointerCapture?.(e.pointerId)
-      } catch {
-        // No pointer capture (jsdom, or the pointer is gone): the drag still follows corner events.
-      }
     }
     drag.dx = dx
     drag.dy = dy
@@ -585,11 +651,12 @@ export class ConveyDogEarElement extends ConveyElementBase {
     this.#endDrag(drag.moved && Math.hypot(drag.dx, drag.dy) >= TEAR_PX)
   }
 
-  #endDrag(torn: boolean): void {
+  #endDrag(torn: boolean, cancelled = false): void {
     const drag = this.#drag
     this.#drag = undefined
     if (drag === undefined || !drag.moved) return
-    this.#suppressClick = true
+    // A cancelled pointer produces no click, so there is none to swallow.
+    if (!cancelled) this.#suppressClick = true
     const fold = drag.fold
     if (torn) {
       this.tear(fold.id, { x: drag.dx, y: drag.dy })

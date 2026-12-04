@@ -182,6 +182,114 @@ describe('<convey-palimpsest>', () => {
     expect(field('time').textContent).toBe('8 pm')
   })
 
+  it('comparing again leaves a doubled field\'s newer text alone', () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    field('time').textContent = '9 pm' // the caller updated the record meanwhile
+    expect(el.compare({ label: 'A', values: { time: '9 pm' } }, { label: 'B', values: { time: '9 pm' } })).toEqual([])
+    expect(field('time').textContent).toBe('9 pm')
+    expect(field('time').style.visibility).toBe('')
+  })
+
+  it('a field the caller replaces carries its conflict', async () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    const next = document.createElement('p')
+    next.dataset.field = 'time'
+    next.textContent = '7 pm'
+    field('time').replaceWith(next)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(next.style.visibility).toBe('hidden')
+    el.choose('time', 'theirs')
+    expect(next.textContent).toBe('8 pm')
+    expect(next.style.visibility).toBe('')
+  })
+
+  it('a drag begun on a conflict that was compared away chooses nothing', () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    const old = impression(el, 'time', 'theirs')
+    const pointer = (type: string, y: number) =>
+      old.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 0, clientY: y, button: 0 }), { pointerId: 1 }))
+    pointer('pointerdown', 0)
+    pointer('pointermove', -8)
+    el.compare(ours, theirs)
+    pointer('pointerup', -8)
+    expect(el.stateOf('time')).toBe('doubled')
+    // And the new conflict's own drag still works.
+    const fresh = impression(el, 'time', 'theirs')
+    const press = (type: string, y: number) =>
+      fresh.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 0, clientY: y, button: 0 }), { pointerId: 2 }))
+    press('pointerdown', 0)
+    press('pointermove', -8)
+    press('pointerup', -8)
+    expect(el.stateOf('time')).toBe('chosen')
+  })
+
+  it('a cancelled drag does not swallow the next press; a second pointer does not take the drag', () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    const theirsEl = impression(el, 'time', 'theirs')
+    const oursEl = impression(el, 'time', 'ours')
+    const pointer = (target: HTMLElement, type: string, id: number, y: number) =>
+      target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 0, clientY: y, button: 0 }), { pointerId: id }))
+    pointer(theirsEl, 'pointerdown', 1, 0)
+    pointer(theirsEl, 'pointermove', 1, -5)
+    pointer(theirsEl, 'pointercancel', 1, -5)
+    theirsEl.click() // Enter or Space after the cancelled drag
+    expect(field('time').textContent).toBe('8 pm')
+    el.restore('time')
+    pointer(oursEl, 'pointerdown', 2, 0)
+    pointer(theirsEl, 'pointerdown', 3, 0) // ignored: pointer 2 is dragging ours
+    pointer(oursEl, 'pointermove', 2, 8)
+    pointer(oursEl, 'pointerup', 2, 8)
+    expect(el.stateOf('time')).toBe('chosen')
+    expect(field('time').textContent).toBe('7 pm')
+  })
+
+  it('a window-ms past the timer limit is held to it, not fired at once', () => {
+    vi.useFakeTimers()
+    const el = mount(`window-ms="${2 ** 40}"`)
+    const events = record(el)
+    el.compare(ours, theirs)
+    el.choose('time', 'ours')
+    vi.advanceTimersByTime(1000)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose'])
+    vi.advanceTimersByTime(2 ** 31 - 1)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose', 'convey-commit'])
+  })
+
+  it('a Ghost moved while focused starts its window again, and its commit focuses the field', async () => {
+    vi.useFakeTimers()
+    const el = mount('window-ms="1000"')
+    const events = record(el)
+    el.compare(ours, theirs)
+    el.choose('time', 'ours')
+    impression(el, 'time', 'theirs').focus()
+    document.body.append(el) // a move: focus is lost without a focusout
+    await Promise.resolve()
+    impression(el, 'time', 'theirs').focus()
+    vi.advanceTimersByTime(5000)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose'])
+    impression(el, 'time', 'theirs').blur()
+    impression(el, 'time', 'theirs').focus()
+    document.body.append(el)
+    await Promise.resolve()
+    vi.advanceTimersByTime(1000)
+    expect(events.map((e) => e.type)).toEqual(['convey-palimpsest-choose', 'convey-commit'])
+  })
+
+  it('a committed Ghost that had focus hands it to its field, even one that is not focusable', () => {
+    vi.useFakeTimers()
+    const el = mount('window-ms="1000"')
+    el.compare(ours, theirs)
+    el.choose('time', 'ours')
+    const ghost = impression(el, 'time', 'theirs')
+    ghost.focus()
+    el.compare(ours, ours) // commits the pending Ghost
+    expect(document.activeElement).toBe(field('time'))
+  })
+
   it('registers its five jobs into the surface employment registry', () => {
     document.body.innerHTML = '<convey-system><convey-palimpsest><p data-field="a">x</p></convey-palimpsest></convey-system>'
     const system = document.querySelector('convey-system') as ConveySystemElement

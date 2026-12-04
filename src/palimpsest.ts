@@ -95,6 +95,8 @@ export interface ConveyPalimpsestOffset {
 
 /** How far along the way back to register a drag must carry an impression to keep it. */
 export const REGISTER_FRACTION = 0.75
+/** The longest delay `setTimeout` keeps; past it the timer fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1
 /** Pointer travel before a press on an impression is a drag. */
 const DRAG_SLOP_PX = 4
 
@@ -133,10 +135,11 @@ export function palimpsestOffsets(
 
 interface Conflict {
   readonly key: string
-  readonly field: HTMLElement
+  /** Rebound in `#draw` when the caller replaces the element carrying this key. */
+  field: HTMLElement
   readonly values: Readonly<Record<ConveyPalimpsestSide, string>>
   readonly original: string
-  readonly savedVisibility: string
+  savedVisibility: string
   state: Exclude<ConveyPalimpsestState, 'clear'>
   chosen: ConveyPalimpsestSide | null
   layer: HTMLElement
@@ -181,6 +184,9 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
   #employment: ConveyEmploymentRegistry | undefined
   #cancelPending: (() => void) | undefined
   #resize: ResizeObserver | undefined
+  #mutations: MutationObserver | undefined
+  /** Fields whose size the resize observer watches, so impressions follow their field. */
+  #observed = new Set<HTMLElement>()
   #frame: number | undefined
   #drag:
     | { conflict: Conflict; side: ConveyPalimpsestSide; x: number; y: number; moved: boolean; progress: number; pointerId: number }
@@ -235,8 +241,25 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
       this.#resize = new ResizeObserver(() => this.#scheduleDraw())
       this.#resize.observe(this)
     }
-    for (const c of this.#conflicts.values()) if (c.state === 'chosen' && !c.held) this.#startWindow(c)
+    this.#observed.clear()
+    if (typeof MutationObserver !== 'undefined') {
+      // Fields that move, are replaced or change key (not only the host resizing) redraw.
+      this.#mutations = new MutationObserver(() => this.#scheduleDraw())
+      this.#mutations.observe(this, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['data-field', 'style', 'class', 'hidden'],
+      })
+    }
     this.#draw()
+    for (const c of this.#conflicts.values()) {
+      // Focus does not survive a move, and a removed button gets no focusout: re-read who holds.
+      const ghost = this.#ghostOf(c)
+      c.held = c.state === 'chosen' && ghost !== null && this.#shadow.activeElement === ghost
+      if (c.state === 'chosen' && !c.held) this.#startWindow(c)
+    }
   }
 
   disconnectedCallback(): void {
@@ -249,6 +272,9 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     }
     this.#resize?.disconnect()
     this.#resize = undefined
+    this.#mutations?.disconnect()
+    this.#mutations = undefined
+    this.#observed.clear()
     if (this.#frame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.#frame)
     this.#frame = undefined
     for (const c of this.#conflicts.values()) this.#clearWindow(c)
@@ -284,8 +310,9 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
       }
     }
     for (const c of [...this.#conflicts.values()]) {
+      // A doubled field still holds its own text (perhaps newer than when it opened): leave it.
       if (c.state === 'chosen') this.#commit(c)
-      else this.#clear(c, c.original)
+      else this.#clear(c, null)
     }
     this.#labels = { ours: this.#labelOf(ours, 'Yours'), theirs: this.#labelOf(theirs, 'Theirs') }
     const opened: string[] = []
@@ -445,15 +472,19 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
       b.addEventListener('pointerdown', (e) => this.#onPointerDown(c, side, e))
       b.addEventListener('pointermove', (e) => this.#onPointerMove(e))
       b.addEventListener('pointerup', (e) => this.#onPointerUp(e))
-      b.addEventListener('pointercancel', () => this.#endDrag(false))
+      b.addEventListener('pointercancel', (e) => {
+        if (this.#drag?.pointerId === e.pointerId) this.#endDrag(false, true)
+      })
     }
   }
 
-  /** Puts a field back to one impression, showing `text`, and forgets its conflict. */
-  #clear(c: Conflict, text: string): void {
+  /** Puts a field back to one impression, showing `text` (or its own), and forgets its conflict. */
+  #clear(c: Conflict, text: string | null): void {
     this.#clearWindow(c)
     this.#conflicts.delete(c.key)
-    c.field.textContent = text
+    // A drag on this conflict's impressions ends with it.
+    if (this.#drag?.conflict === c) this.#drag = undefined
+    if (text !== null) c.field.textContent = text
     c.field.style.visibility = c.savedVisibility
     c.layer.remove()
   }
@@ -463,10 +494,17 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     const side = c.chosen
     const ghostHadFocus = this.#shadow.activeElement === this.#ghostOf(c)
     this.#clear(c, c.values[side])
-    if (ghostHadFocus && c.field.tabIndex >= 0) c.field.focus()
+    if (ghostHadFocus) this.#focusField(c.field)
     this.dispatchEvent(
       new CustomEvent<ConveyPalimpsestDetail>('convey-commit', { detail: { field: c.key, side, value: c.values[side] } }),
     )
+  }
+
+  /** Focus back on the field, made programmatically focusable if it is not, never dropped to <body>. */
+  #focusField(field: HTMLElement): void {
+    if (!field.isConnected) return
+    if (field.tabIndex < 0 && !field.hasAttribute('tabindex')) field.setAttribute('tabindex', '-1')
+    field.focus()
   }
 
   #ghostOf(c: Conflict): HTMLButtonElement | null {
@@ -476,7 +514,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
   #windowMs(): number {
     const raw = this.getAttribute('window-ms')
     const n = raw === null ? NaN : Number.parseInt(raw, 10)
-    return Number.isFinite(n) && n > 0 ? n : defaultReversalWindows.item
+    return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_TIMER_MS) : defaultReversalWindows.item
   }
 
   #startWindow(c: Conflict): void {
@@ -538,7 +576,12 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
   /** Lays each field's impressions over it, in its own type. */
   #draw(): void {
     const origin = overlayOrigin(this)
+    const fields = new Set<HTMLElement>()
     for (const c of this.#conflicts.values()) {
+      this.#rebind(c)
+      c.layer.hidden = !c.field.isConnected || !this.contains(c.field)
+      if (c.layer.hidden) continue
+      fields.add(c.field)
       const b = c.field.getBoundingClientRect()
       const layer = c.layer
       layer.style.left = `${r(b.left - origin.x)}px`
@@ -562,6 +605,30 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
         }
       }
     }
+    this.#watch(fields)
+  }
+
+  /**
+   * The caller may re-render a field as a new element with the same key: the conflict moves onto
+   * it (its text hidden while doubled, the chosen value written once chosen).
+   */
+  #rebind(c: Conflict): void {
+    if (c.field.isConnected && this.contains(c.field) && c.field.dataset.field === c.key) return
+    const next = this.#fieldOf(c.key)
+    if (next === null || next === c.field) return
+    c.field = next
+    c.savedVisibility = next.style.visibility
+    if (c.state === 'doubled') next.style.visibility = 'hidden'
+    else if (c.chosen !== null && c.impressions[c.chosen].hidden) next.textContent = c.values[c.chosen]
+  }
+
+  /** Keeps the resize observer on exactly the fields that are doubled or chosen. */
+  #watch(fields: Set<HTMLElement>): void {
+    const resize = this.#resize
+    if (resize === undefined) return
+    for (const f of this.#observed) if (!fields.has(f)) resize.unobserve(f)
+    for (const f of fields) if (!this.#observed.has(f)) resize.observe(f)
+    this.#observed = fields
   }
 
   // ── Press and drag ────────────────────────────────────────────────────────
@@ -578,8 +645,16 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
 
   #onPointerDown(c: Conflict, side: ConveyPalimpsestSide, e: PointerEvent): void {
     if ((e.button !== undefined && e.button !== 0) || c.state !== 'doubled') return
+    // One drag at a time: a second finger does not take over the first one's impression.
+    if (this.#drag !== undefined || e.isPrimary === false) return
     this.#suppressClick = false
     this.#drag = { conflict: c, side, x: e.clientX, y: e.clientY, moved: false, progress: 0, pointerId: e.pointerId }
+    // Captured from the press, so a quick drag off the impression's edge still reaches it.
+    try {
+      c.impressions[side].setPointerCapture?.(e.pointerId)
+    } catch {
+      // No pointer capture (jsdom, or the pointer is gone): the drag still follows button events.
+    }
     // A press pulls the sheets apart, so the drag is measured from where each can be read.
     this.#syncSeparation(c)
   }
@@ -594,11 +669,6 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
       if (Math.hypot(dx, dy) < DRAG_SLOP_PX) return
       drag.moved = true
       el.setAttribute('data-dragging', '')
-      try {
-        el.setPointerCapture?.(e.pointerId)
-      } catch {
-        // No pointer capture (jsdom, or the pointer is gone): the drag still follows button events.
-      }
     }
     const m = this.#metrics(drag.conflict.field)
     const base = palimpsestOffsets(m.fontSize, m.lineHeight, true)[drag.side]
@@ -615,16 +685,19 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     this.#endDrag(drag.moved && drag.progress >= REGISTER_FRACTION)
   }
 
-  #endDrag(registered: boolean): void {
+  #endDrag(registered: boolean, cancelled = false): void {
     const drag = this.#drag
     this.#drag = undefined
     if (drag === undefined) return
     const c = drag.conflict
+    // The conflict this drag began on is gone (compared again): the gesture chooses nothing.
+    if (this.#conflicts.get(c.key) !== c) return
     if (!drag.moved) {
       this.#syncSeparation(c)
       return
     }
-    this.#suppressClick = true
+    // A cancelled pointer produces no click, so there is none to swallow.
+    if (!cancelled) this.#suppressClick = true
     c.impressions[drag.side].removeAttribute('data-dragging')
     if (registered) {
       this.choose(c.key, drag.side)

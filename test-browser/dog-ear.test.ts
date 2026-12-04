@@ -128,3 +128,40 @@ it('inside a host that scrolls, a fold stays on its row', async () => {
   expect(c.top).toBeCloseTo(r.top, 1)
   expect(c.right).toBeCloseTo(r.right, 1)
 })
+
+it('a fold follows its row when the row resizes and nothing in the host changes', async () => {
+  const sheet = document.createElement('style')
+  sheet.textContent = '.narrow { width: 300px }'
+  document.head.append(sheet)
+  try {
+    document.body.innerHTML = `
+      <convey-dog-ear style="display:block;width:320px;height:200px">
+        <a class="narrow" data-id="n1" href="#1" style="display:block;height:60px">One</a>
+      </convey-dog-ear>`
+    const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+    const row = document.querySelector('[data-id="n1"]') as HTMLElement
+    el.fold('n1', 'x')
+    await sleep(800)
+    sheet.textContent = '.narrow { width: 200px }'
+    await sleep(100)
+    expect(cornerOf(el).getBoundingClientRect().right).toBeCloseTo(row.getBoundingClientRect().right, 1)
+  } finally {
+    sheet.remove()
+  }
+})
+
+it('a fold follows when its row\'s data-id moves to another row', async () => {
+  document.body.innerHTML = `
+    <convey-dog-ear style="width:320px">
+      <a data-id="n1" href="#1" style="display:block;height:60px">One</a>
+      <a data-id="n2" href="#2" style="display:block;height:60px">Two</a>
+    </convey-dog-ear>`
+  const el = document.querySelector('convey-dog-ear') as ConveyDogEarElement
+  const [first, second] = [...document.querySelectorAll('a')] as HTMLElement[]
+  el.fold('n1', 'x')
+  await sleep(800)
+  first!.dataset.id = 'n3'
+  second!.dataset.id = 'n1'
+  await sleep(100)
+  expect(cornerOf(el).getBoundingClientRect().top).toBeCloseTo(second!.getBoundingClientRect().top, 1)
+})

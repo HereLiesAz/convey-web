@@ -121,3 +121,26 @@ it('inside a host that scrolls, the impressions stay on their field', async () =
   const t = impression(el, 'theirs').getBoundingClientRect()
   expect(t.top - time.getBoundingClientRect().top).toBeCloseTo(1.6, 0)
 })
+
+it('the impressions follow a field that moves and resizes while the host does not', async () => {
+  const sheet = document.createElement('style')
+  sheet.textContent = '.when { width: 300px; margin-left: 0 }'
+  document.head.append(sheet)
+  try {
+    document.body.innerHTML = `
+      <convey-palimpsest style="display:block;width:320px;height:200px">
+        <p class="when" data-field="time" style="margin-top:0">7 pm</p>
+      </convey-palimpsest>`
+    const el = document.querySelector('convey-palimpsest') as ConveyPalimpsestElement
+    const time = document.querySelector('[data-field="time"]') as HTMLElement
+    el.compare({ label: 'Yours', values: { time: '7 pm' } }, { label: 'Ada’s', values: { time: '8 pm' } })
+    await sleep(100) // past the observers' first report
+    sheet.textContent = '.when { width: 200px; margin-left: 40px }'
+    await sleep(100)
+    const layer = el.shadowRoot!.querySelector('.layer') as HTMLElement
+    expect(layer.getBoundingClientRect().left).toBeCloseTo(time.getBoundingClientRect().left, 1)
+    expect(layer.getBoundingClientRect().width).toBeCloseTo(200, 1)
+  } finally {
+    sheet.remove()
+  }
+})

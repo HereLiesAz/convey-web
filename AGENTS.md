@@ -580,18 +580,23 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   `--convey-dog-ear-flap`, outlined in `currentColor`). `resume(id)` (the person re-entered the row)
   hands the draft back and opens the fold (`navigate`). Pressing the fold (click, Enter, Space) presses
   it flat (`confirm`) and fires `convey-commit` with `{ id, draft, act }`; the act (an `alter`,
-  `create` or `send`; a `destroy` throws) only words it ("Draft sent"). Dragging the flap past
+  `create` or `send`; any other verb throws) only words it ("Draft sent"). Dragging the flap past
   `TEAR_PX` (40), or Delete/Backspace, tears it off (`dismiss`, a copy of the flap falls away): the
   torn corner, with a dashed torn edge, is the Ghost for `window-ms` (default 10 s, the item scope),
   pressing it restores the fold, focus on it holds the window, and its end fires
   `convey-dog-ear-discard`; resuming a torn draft lets the discard stand. Drafts are stored by value
-  (the model fact the audit named): `cloneDraft` is `structuredClone` (JSON round trip without it)
-  and refuses functions, DOM nodes and `undefined` with `ConveyViolationError`. A draft does not
+  (the model fact the audit named): `cloneDraft` is `structuredClone` (without it a JSON round trip,
+  refusing what JSON would change: a `Date`, a `Map`, an `undefined` property, a non-finite number,
+  a cycle) and refuses functions, DOM nodes and `undefined` with `ConveyViolationError`. A draft does not
   need its row: one whose row is not in the DOM is kept and drawn when the row appears. `drafts`
   (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
-  app's own persistence (assigned before the element upgrades, it is replayed through the setter).
-  Folds are placed from `overlayOrigin` (`overlay.ts`), so they stay on their rows inside a host that
-  scrolls. The folds are buttons after the rows in tab order ("Draft kept for
+  app's own persistence (assigned before the element upgrades, it is replayed through the setter; an
+  id of `__proto__` is an own property). Folds are placed from `overlayOrigin` (`overlay.ts`), so they
+  stay on their rows inside a host that scrolls; a resize observer on each folded row and a mutation
+  observer (children, text, `data-id`, `style`, `class`, `hidden`) redraw them. `window-ms` is held
+  to `setTimeout`'s limit (2^31 − 1). One pointer drags at a time, captured from the press; a
+  cancelled drag does not swallow the next press. Focus returns to the row, which is given
+  `tabindex="-1"` when it is not focusable. The folds are buttons after the rows in tab order ("Draft kept for
   “Groceries”. Press to save it, Delete to discard it"); a polite live region says "Draft kept for
   …", "Draft saved", "Draft discarded", "Draft back". Disconnecting with a torn corner lets its
   discard stand (a move does not). Jobs: report, locate, confirm, receive. Tests:
@@ -615,7 +620,12 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
   register) for `window-ms` (default 10 s); pressing it opens the conflict again with the text the
   field had, focus on it holds the window, and its end fires `convey-commit` with
   `{ field, side, value }`, the caller's signal to write the resolution. Comparing again commits any
-  pending Ghost first; disconnecting does too (a move does not). Fields hold plain text. The
+  pending Ghost first, and clears the other doubles without writing their old text back (the caller
+  may have updated it); disconnecting commits too (a move does not). A field the caller replaces
+  with a new element of the same key carries its conflict, and a drag begun on a conflict that was
+  compared away chooses nothing. Impressions follow their field through a resize observer on each
+  field and a mutation observer, as the dog-ear's folds do, with the same pointer, `window-ms` and
+  focus rules. Fields hold plain text. The
   impressions are buttons ("Yours: 7 pm. Press to keep"; the Ghost "Ada’s: 8 pm, not kept. Press to
   show both again") in a `role="group"` per field, after the fields in tab order; a polite live
   region says "2 fields differ: Time, Place", "Time: Ada’s kept", "Time: both versions shown".
@@ -863,7 +873,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 901 unit tests (the kinetic ones included) and 108 real-Chromium tests across
+`npm test` passes: 914 unit tests (the kinetic ones included) and 111 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
