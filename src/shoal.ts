@@ -8,7 +8,7 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
 
 /**
  * The framework's replacement for checkboxes and bulk-confirm dialogs. Invented in this library;
- * `convey` has no counterpart yet.
+ * `convey` ports it as `ConveyShoal`.
  *
  * A checkbox is a second control standing beside every row, there only to say "this one too",
  * and the bulk act it feeds usually ends in "Delete 12 items?". In a shoal the rows themselves are

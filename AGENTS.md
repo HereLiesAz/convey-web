@@ -448,7 +448,9 @@ sources:
   a real display has not been judged. Both hosts are `display: contents`, so they measure and move
   their first element child.
 
-Four mechanisms invented here (no Kotlin counterpart yet; `convey` would need the same):
+Four mechanisms invented here, ported to `convey` as `ConveyFuse`, `ConveyShoal`, `ConveySummons` and
+`ConveyTether` (same rules and words; `convey`'s AGENTS.md lists the differences, such as no
+document-wide Summons shortcut and no automatic network detection):
 
 - `fuse.ts` — `<convey-fuse>`/`fuseLengthMillis`/`nearestFuse`/`ConveyFuseJobs`: replaces
   confirm-before-send dialogs and undo snackbars for an irreversible act whose commit can wait

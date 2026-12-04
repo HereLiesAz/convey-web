@@ -10,7 +10,7 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
 
 /**
  * The framework's replacement for the command palette, the help centre and "No results".
- * Invented in this library; `convey` has no counterpart yet.
+ * Invented in this library; `convey` ports it as `ConveySummons`.
  *
  * A command palette is a second, floating copy of the page's acts, in a list that stands in front
  * of the page and teaches nothing about where those acts live. A help article describes the
