@@ -129,10 +129,16 @@
     letter-spacing: -0.01em;
   }
 
+  /* ── Finding an act: a quiet line, there only once there is something to find ── */
+  #find { margin-top: 56px; max-width: 22rem; font-size: 1rem; font-weight: 240; }
+  #find::part(input) { border-bottom-color: var(--hairline); height: 44px; }
+  #find::part(input):focus { border-bottom-color: var(--ink); }
+  #find::part(input):focus-visible { outline: none; }
+
   /* ── The thread ───────────────────────────────────────────────────── */
   #thread {
     list-style: none;
-    margin: 56px 0 0;
+    margin: 28px 0 0;
     padding: 0;
     display: grid;
     gap: 14px;
@@ -159,8 +165,13 @@
     padding: 20px 20px 8px;
     min-width: 0;
   }
+  .msg-head { display: flex; justify-content: flex-end; margin: -6px 0 6px; font-size: 0.92rem; font-weight: 240; }
+  .msg-to { overflow-wrap: anywhere; min-width: 0; max-width: 60%; text-align: right; }
   .msg-text {
     display: block;
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 4px;
     overflow: hidden;
     overflow-wrap: anywhere;
     padding-bottom: 0.06em;
@@ -194,6 +205,7 @@
 
   .msg-foot {
     display: flex;
+    justify-content: flex-end;
     align-items: center;
     gap: 4px 18px;
     flex-wrap: wrap;
@@ -201,9 +213,13 @@
     font-size: 0.92rem;
     font-weight: 240;
   }
-  .msg-to { margin-right: auto; overflow-wrap: anywhere; min-width: 0; }
   .act::part(box) { min-height: 44px; padding: 0 2px; }
   .act-label { font-weight: 560; font-stretch: 90%; letter-spacing: 0.01em; }
+
+  /* A message that has not reached its recipient hangs toward the name on a slack line. */
+  #tether::part(lines) { color: var(--ink); }
+  #tether::part(reason) { font-weight: 240; }
+  .msg-text[data-convey-tether="hanging"] { cursor: pointer; }
 
   /* ── Motion pause ─────────────────────────────────────────────────── */
   #pause {
@@ -253,7 +269,11 @@
       </form>
     </section>
 
-    <ol id="thread" aria-label="Thread"></ol>
+    <convey-summons id="find" label="Find an act" shortcut="/ Control+K Meta+K" hidden></convey-summons>
+
+    <convey-tether id="tether" label="Message">
+      <ol id="thread" aria-label="Thread"></ol>
+    </convey-tether>
   </main>
 </convey-system>
 
@@ -267,11 +287,11 @@
     <convey-enter>
       <convey-reversal residue-height="56px">
         <article slot="content" class="msg">
+          <div class="msg-head"><span class="msg-to"></span></div>
           <convey-weight weight="secondary">
             <div class="msg-text"><convey-kinetic-sentence word-spacing="0.26em" stagger-ms="70"></convey-kinetic-sentence></div>
           </convey-weight>
           <div class="msg-foot">
-            <span class="msg-to"></span>
             <convey-offer class="act pin" phase="invite"><span slot="invite" class="act-label">Pin</span></convey-offer>
             <convey-offer class="act recall" purpose="Recall message" phase="invite"><span slot="invite" class="act-label">Recall</span></convey-offer>
           </div>
@@ -294,7 +314,7 @@
     toCss,
     grammarOf,
   } from './convey-web.js'
-  import { loadConveyVerbData } from './kinetic.js'
+  import { loadConveyVerbData, conveyVerbResolver } from './kinetic.js'
 
   const $ = (sel, root = document) => root.querySelector(sel)
   const system = $('#system')
@@ -303,6 +323,12 @@
   const addressing = $('#addressing')
   const send = $('#send')
   const thread = $('#thread')
+  const tether = $('#tether')
+  const find = $('#find')
+
+  // A checking hook, not a control: ?network=offline (or online) overrides navigator.onLine.
+  const network = new URLSearchParams(location.search).get('network')
+  if (network === 'offline' || network === 'online') tether.setAttribute('network', network)
 
   // ── Motion: the pause rides the same policy prefers-reduced-motion feeds ─────────────
   const html = document.documentElement
@@ -326,6 +352,48 @@
     if (lexicon) return
     lexicon = loadConveyVerbData().catch(() => { lexicon = null })
   }
+
+  // ── Finding an act: the summons searches the offers on the page, and WordNet resolves a
+  // word the page does not use to the nearest verb it does. It is there once there are
+  // messages to act on; /, Ctrl+K or Cmd+K opens it from anywhere outside a text field.
+  find.resolver = conveyVerbResolver
+  const syncFind = () => {
+    find.hidden = thread.children.length === 0
+    if (find.hidden && find.query !== '') find.clear()
+  }
+
+  // ── Delivery: each message reaches its recipient through the tether. Online the line goes
+  // taut and the message lands; offline it hangs toward the name on a slack line, and goes on
+  // when the connection comes back. Pressing a hanging message takes it back to the composer.
+  // There is no server: a delivery takes a moment, and lands unless the connection is gone by then.
+  const pending = new Map()
+  const refused = new Set()
+  tether.addEventListener('convey-tether-send', (event) => {
+    const { id } = event.detail
+    setTimeout(() => {
+      if (!tether.online) {
+        refused.add(id)
+        tether.refuse(id, 'Not delivered: the connection dropped')
+        return
+      }
+      tether.land(id)
+    }, 650)
+  })
+  window.addEventListener('online', () => {
+    for (const id of refused) {
+      const entry = pending.get(id)
+      if (entry) tether.send(id, entry.deliver)
+    }
+    refused.clear()
+  })
+  tether.addEventListener('convey-tether-cancel', (event) => {
+    const entry = pending.get(event.detail.id)
+    if (!entry) return
+    // It never left: the message is not destroyed, it goes back to being a draft.
+    entry.state.destroy(entry.message)
+    entry.state.commit()
+    restoreDraft(entry.message)
+  })
 
   // ── Weight: the thread is its own outline. Send claims Heroic in the page's ──────────
   // registry; a pinned message claims it here, and a second pin demotes the whole thread a
@@ -416,13 +484,20 @@
     const article = $('article', li)
     const weight = $('convey-weight', li)
     const sentence = $('convey-kinetic-sentence', li)
+    const text = $('.msg-text', li)
+    const recipientMark = $('.msg-to', li)
     const pin = $('.pin', li)
     const recall = $('.recall', li)
     const subject = `message.${message.id}`
 
     enter.setAttribute('key', `message-${message.id}`)
     sentence.setAttribute('text', message.text)
-    $('.msg-to', li).textContent = message.to
+    recipientMark.textContent = message.to
+    // The message is the tether's item and its recipient's name the destination it reaches for.
+    const itemId = `message-${message.id}`
+    text.dataset.id = itemId
+    recipientMark.dataset.destination = `${itemId}.recipient`
+    const deliver = ConveyAct.send({ id: `${subject}.deliver`, subject, to: `${itemId}.recipient` })
     $('.residue-text', li).textContent = message.text
     reversal.setAttribute('label', 'Message')
     article.setAttribute('aria-label', `To ${message.to}`)
@@ -453,6 +528,13 @@
       inverse: ConveyAct.create({ id: `${subject}.resend`, subject, into: 'thread' }),
     })
     recall.addEventListener('convey-invoke', (event) => {
+      // Recalling a message that has not arrived is taking it back: there is nothing to undo.
+      if (tether.stateOf(itemId) === 'hanging') {
+        tether.cancel(itemId)
+        return
+      }
+      tether.clear(itemId)
+      refused.delete(itemId)
       const { reversal: host } = event.detail
       $('#composer').scrollIntoView({ block: 'start' })
       system.originRegistry.register('draft', rectOf(article))
@@ -465,6 +547,9 @@
       if (state.items.length === 0) {
         li.remove()
         live.splice(live.indexOf(entry), 1)
+        pending.delete(itemId)
+        refused.delete(itemId)
+        syncFind()
         return
       }
       if (wasPending && state.pending === null) {
@@ -480,9 +565,14 @@
 
     // Only the newest message keeps moving; the ones before it settle.
     for (const older of live) older.sentence.setAttribute('motion', 'off')
-    const entry = { state, sentence }
+    const entry = { state, sentence, message, deliver }
     live.push(entry)
+    pending.set(itemId, entry)
     thread.prepend(li)
+    syncFind()
+    // It leaves for its recipient once it has finished growing out of the composer line.
+    const { durationMs } = toCss(grammarOf(system).get('navigate'))
+    setTimeout(() => { if (li.isConnected) tether.send(itemId, deliver) }, durationMs)
   }
 
   function restoreDraft(message) {
