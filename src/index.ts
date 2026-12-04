@@ -170,6 +170,29 @@ export type {
   ConveyScrubCommit,
 } from './components/scrub-field.js'
 
+export {
+  ConveyApertureElement,
+  ConveyApertureJobs,
+  ConveyApertureRequesters,
+  APERTURE_ANGLES,
+  APERTURE_PIN,
+  apertureOpening,
+  apertureLabel,
+  apertureReason,
+  isPermissionDenial,
+} from './aperture.js'
+export type { ConveyApertureState, ConveyApertureRefuseDetail } from './aperture.js'
+
+export {
+  ConveyUnderstudyElement,
+  ConveyUnderstudyJobs,
+  UNDERSTUDY_GHOST_PX,
+  UNDERSTUDY_REST_OPACITY,
+  growFrom,
+  understudyReading,
+} from './understudy.js'
+export type { ConveyUnderstudyState } from './understudy.js'
+
 export { ConveyDogEarElement, ConveyDogEarJobs, dogEarSize, cloneDraft, TEAR_PX } from './dog-ear.js'
 export type { ConveyDogEarState, ConveyDogEarDetail, ConveyDogEarChangeDetail, ConveyDogEarFoldOptions } from './dog-ear.js'
 
