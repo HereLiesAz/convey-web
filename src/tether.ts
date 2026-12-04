@@ -8,7 +8,7 @@ import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJo
 
 /**
  * The framework's replacement for offline banners and retry toasts. Invented in this library;
- * `convey` has no counterpart yet.
+ * `convey` ports it as `ConveyTether`.
  *
  * A banner says "You are offline" somewhere else on the screen, about everything at once; a toast
  * says "Couldn't send. Retry?" and leaves. Neither is drawn on the thing that did not arrive. In a
