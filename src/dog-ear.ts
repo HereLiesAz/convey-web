@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperty } from './upgrade.js'
-import { overlayLocal } from './overlay.js'
+import { notRendered, overlayLocal } from './overlay.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { ConveyAct, defaultReversalWindows, type ConveyActVerb } from './act.js'
@@ -503,7 +503,8 @@ export class ConveyDogEarElement extends ConveyElementBase {
       const row = this.#rowOf(fold.id)
       if (row !== null) rows.add(row)
       corner.dataset.state = fold.state
-      if (row === null) {
+      // A row that is not in the DOM, or filtered out of view, keeps its draft but shows no fold.
+      if (row === null || notRendered(row)) {
         corner.hidden = true
         continue
       }

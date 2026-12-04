@@ -592,7 +592,8 @@ Palimpsest have no Kotlin counterpart yet:
   refusing what JSON would change: a `Date`, a `Map`, an `undefined` property, a non-finite number,
   a cycle) and refuses functions, DOM nodes, `undefined` and any `SharedArrayBuffer` (a clone would
   share its memory) with `ConveyViolationError`. A draft does not
-  need its row: one whose row is not in the DOM is kept and drawn when the row appears. `drafts`
+  need its row: one whose row is not in the DOM, or not rendered (`hidden`, `display: none`), is kept
+  and drawn when the row appears (a doubled palimpsest field that is not rendered shows no impressions). `drafts`
   (get: a record of folded drafts; set: folds each quietly) and `convey-dog-ear-change` are for an
   app's own persistence (assigned before the element upgrades, it is replayed through the setter; an
   id of `__proto__` is an own property). Folds are placed through `overlayLocal` (`overlay.ts`, which also divides out a scale transform), so they
@@ -878,7 +879,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 920 unit tests (the kinetic ones included) and 114 real-Chromium tests across
+`npm test` passes: 921 unit tests (the kinetic ones included) and 115 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in

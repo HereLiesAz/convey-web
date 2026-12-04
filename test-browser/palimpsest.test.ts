@@ -173,3 +173,13 @@ it('removed mid-registration, the field is finished: it reads the kept value and
   expect(time.textContent).toBe('8 pm')
   expect(time.style.visibility).toBe('')
 })
+
+it('a field hidden with display: none shows no impressions', async () => {
+  const { el, time } = mount()
+  time.style.display = 'none'
+  await sleep(100)
+  expect((el.shadowRoot!.querySelector('.layer[data-field="time"]') as HTMLElement).hidden).toBe(true)
+  time.style.display = ''
+  await sleep(100)
+  expect((el.shadowRoot!.querySelector('.layer[data-field="time"]') as HTMLElement).hidden).toBe(false)
+})

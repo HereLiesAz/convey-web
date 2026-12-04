@@ -327,6 +327,19 @@ describe('<convey-dog-ear>', () => {
     expect(cornerOf(el, 'n3')!.hidden).toBe(false)
   })
 
+  it('a row filtered out with hidden keeps its draft but shows no fold until it is back', async () => {
+    const el = mount()
+    el.fold('n1', 'eggs')
+    const row = document.querySelector('[data-id="n1"]') as HTMLElement
+    row.hidden = true
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(cornerOf(el, 'n1')!.hidden).toBe(true)
+    expect(el.draftOf('n1')).toBe('eggs')
+    row.hidden = false
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(cornerOf(el, 'n1')!.hidden).toBe(false)
+  })
+
   it('leaving the page lets a torn draft\'s discard stand; a move does not', async () => {
     const el = mount()
     const events = record(el)

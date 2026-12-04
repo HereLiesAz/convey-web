@@ -28,3 +28,13 @@ export function overlayLocal(host: HTMLElement): (rect: DOMRectReadOnly) => Over
     height: rect.height / sy,
   })
 }
+
+/**
+ * Whether `el` is not rendered (`hidden`, `display: none`, or under either): an overlay control
+ * for it would be an invisible tab stop. Uses `checkVisibility()` where it exists, else the
+ * `hidden` attribute on it or an ancestor.
+ */
+export function notRendered(el: Element): boolean {
+  if (typeof (el as Element & { checkVisibility?: unknown }).checkVisibility === 'function') return !el.checkVisibility()
+  return el.closest('[hidden]') !== null
+}

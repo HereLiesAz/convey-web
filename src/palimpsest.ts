@@ -2,7 +2,7 @@ import { ConveyElementBase } from './base.js'
 import { grammarOf, whenContextReady } from './context.js'
 import { animateChange, toCss } from './tokens/motion.js'
 import { defaultReversalWindows } from './act.js'
-import { overlayLocal } from './overlay.js'
+import { notRendered, overlayLocal } from './overlay.js'
 import { ConveyViolationError } from './weight.js'
 import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
 
@@ -594,7 +594,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     const fields = new Set<HTMLElement>()
     for (const c of this.#conflicts.values()) {
       this.#rebind(c)
-      c.layer.hidden = !this.#bound(c)
+      c.layer.hidden = !this.#bound(c) || notRendered(c.field)
       if (c.layer.hidden) continue
       fields.add(c.field)
       const b = local(c.field.getBoundingClientRect())
