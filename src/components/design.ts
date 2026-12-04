@@ -270,7 +270,8 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
 
   /**
    * Solves an entire block: the first line is the defining line (hierarchy-balance mode,
-   * nominal axes, carves the column grid from its own natural width + alignment); every other
+   * nominal axes, carves the column grid from its own natural width + alignment, or takes its
+   * `explicitColumn`); every other
    * line without its own `explicitColumn` inherits a target column from it (`design.column-inheritance`) and either
    * fills it (column-fill mode) or, if too narrow even at every lever's extreme, mirrors the
    * defining line's whole shape to the opposite edge (`design.mirror-fallback`). [measure] defaults to
@@ -298,7 +299,7 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
     const definingLine = lines[0]!
     const definingWidth = naturalWidths[0]!
     const definingNominal = nominals[0]!
-    const definingColumn = carveDefiningColumn(definingLine, definingWidth, fullWidth)
+    const definingColumn = definingLine.explicitColumn ?? carveDefiningColumn(definingLine, definingWidth, fullWidth)
     const mirroredDefiningColumn: ConveyDesignColumn = { start: fullWidth - definingColumn.end, end: fullWidth - definingColumn.start }
 
     const solved: ConveyDesignSolvedLine[] = [
@@ -313,6 +314,21 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
 
       if (target === null) {
         solved.push({ line, axes: nominal, naturalWidth: naturalW, column: { start: 0, end: fullWidth }, mirrored: false })
+        continue
+      }
+
+      if (line.explicitColumn) {
+        // Rule 1: an explicit column always wins, so the mirror fallback never moves it. The
+        // line fills the column when it can and otherwise keeps its nominal axes there.
+        const fit = ConveyDesignSolver.solveToWidth(line.text, nominal, columnWidth(target), { measure })
+        const axes = fit ?? nominal
+        solved.push({
+          line,
+          axes,
+          naturalWidth: fit ? measure(line.text, fit.fontSizeSp, fit.condensation, fit.trackingSp, fit.weight) : naturalW,
+          column: target,
+          mirrored: false,
+        })
         continue
       }
 

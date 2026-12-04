@@ -350,8 +350,12 @@ such as keyboard operation, ARIA and form association, are this port's own):
   gone after the linger. Size by `diameter` or by `font-size` + `padding` (CSS px); `shape`;
   `text-color`/`fill-color`/`outline-color`, `no-fill`, `outline`; dot and line take the outline
   colour when there is one, else the fill colour, drawn or not (`scrubTetherColor`). A tap (under
-  `SCRUB_SLOP_PX`), Enter or `edit()` opens an `<input inputmode="decimal">`; Enter or blur
-  commits, Escape cancels, text it cannot take plays one `refuse` shake and the number stays. The
+  `SCRUB_SLOP_PX`), Enter, `edit()` or a click with no pointer behind it (`click()`, assistive
+  technology: `detail` 0) opens an `<input inputmode="decimal">`; Enter or blur commits (a blur
+  leaves focus where it went, Enter and Escape return it to the field), Escape cancels, text it
+  cannot take plays one `refuse` shake and the number stays. Values snap to the `min + n * step`
+  grid at its own precision (`scrubGridDecimals`: a `min` of 0.5 with a step of 1 keeps the half),
+  which is also the default format's. A drag cut off by a disconnect is forgotten. The
   host is a `role="spinbutton"`; arrows along the allowed axes, Page Up/Down ten steps. Controlled
   like the other controls (`convey-change`, `convey-change-end`), `auto` sets its own `value`.
   `touch-action` leaves the page its scroll on the unused axis. Jobs: report, confirm, invite,

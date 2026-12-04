@@ -150,6 +150,23 @@ describe('solveBlock', () => {
       expect(solved[1].column).toEqual(explicit)
     }
   })
+
+  it("uses the defining line's explicit column instead of carving one", () => {
+    const explicit = { start: 120, end: 380 }
+    const solved = ConveyDesignSolver.solveBlock([{ text: 'Tag', level: 'header1', alignment: 'left', explicitColumn: explicit }], 400)
+    expect(solved[0]!.column).toEqual(explicit)
+  })
+
+  it('never mirrors a later line away from its explicit column, even one too narrow to fill', () => {
+    const explicit = { start: 10, end: 14 }
+    const lines: ConveyDesignLine[] = [
+      { text: 'Tag', level: 'header1', alignment: 'left' },
+      { text: 'A sentence far too long for four pixels', level: 'body', alignment: 'left', explicitColumn: explicit },
+    ]
+    const solved = ConveyDesignSolver.solveBlock(lines, 400)
+    expect(solved[1]!.mirrored).toBe(false)
+    expect(solved[1]!.column).toEqual(explicit)
+  })
 })
 
 describe('columnWidth', () => {

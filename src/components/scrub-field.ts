@@ -138,8 +138,9 @@ export function scrubResolve(raw: number, min: number, max: number, step: number
   if (!(step > 0)) return clamped
   const n = Math.round((clamped - min) / step)
   const snapped = min + n * step
-  // Strip float noise from the multiplication (0.1 * 3).
-  const decimals = scrubDecimals(step)
+  // Strip float noise from the multiplication (0.1 * 3), at the grid's own precision: a `min`
+  // with more decimals than `step` (1.5 with a step of 1) puts the grid on those decimals.
+  const decimals = scrubGridDecimals(min, step)
   return Math.min(max, Math.max(min, Number(snapped.toFixed(Math.max(decimals, 0)))))
 }
 
@@ -182,6 +183,16 @@ export function scrubDecimals(step: number): number {
     if (Math.abs(scaled - Math.round(scaled)) < 1e-3) return d
   }
   return 6
+}
+
+/**
+ * How many decimals the `min + n * step` grid needs: the more precise of `step`'s
+ * (`scrubDecimals`) and `min`'s own (at most 6).
+ */
+export function scrubGridDecimals(min: number, step: number): number {
+  const origin = Math.abs(min)
+  if (!Number.isFinite(origin) || origin === 0) return scrubDecimals(step)
+  return Math.max(scrubDecimals(step), scrubDecimals(origin))
 }
 
 /** `value` with `decimals` places, trailing zeros (and a bare point) removed, and no "-0". */
@@ -389,7 +400,14 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
         e.stopPropagation()
       }
     })
-    this.#input.addEventListener('blur', () => this.#finishEditing(true))
+    // A blur commits but leaves focus where it went (Tab, a click elsewhere, a script's focus()).
+    this.#input.addEventListener('blur', () => this.#finishEditing(true, false))
+    // A click with no pointer sequence behind it (`el.click()`, assistive technology: `detail`
+    // is 0) opens the editor as a tap does. A pointer's own click (`detail` >= 1) is ignored:
+    // its pointerup has already opened the editor, or ended a drag.
+    this.addEventListener('click', (e) => {
+      if (e.detail === 0 && !this.#editing && this.#drag === null) this.#startEditing()
+    })
   }
 
   connectedCallback(): void {
@@ -406,6 +424,10 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
     this.#employment = undefined
     this.#cancelFlight()
     this.#home()
+    // A drag cut off by the disconnect never gets its pointerup here; forget it, or a
+    // reconnected field would refuse every new pointer.
+    this.#drag = null
+    this.removeAttribute('data-dragging')
   }
 
   attributeChangedCallback(): void {
@@ -422,9 +444,9 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
     this.setAttribute('value', String(v))
   }
 
-  /** Writes a value for display and the screen reader. Default: `scrubFormat` at the step's decimals. */
+  /** Writes a value for display and the screen reader. Default: `scrubFormat` at the grid's decimals (`scrubGridDecimals`). */
   get format(): (value: number) => string {
-    return this.#format ?? ((v: number) => scrubFormat(v, scrubDecimals(this.#step())))
+    return this.#format ?? ((v: number) => scrubFormat(v, scrubGridDecimals(this.#range().min, this.#step())))
   }
 
   set format(fn: ((value: number) => string) | null) {
@@ -714,7 +736,7 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
     this.#input.select()
   }
 
-  #finishEditing(commit: boolean): void {
+  #finishEditing(commit: boolean, refocus = true): void {
     if (!this.#editing) return
     this.#editing = false
     this.removeAttribute('data-editing')
@@ -729,7 +751,7 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
       }
     }
     this.#render()
-    if (this.isConnected) this.focus({ preventScroll: true })
+    if (refocus && this.isConnected) this.focus({ preventScroll: true })
   }
 }
 
