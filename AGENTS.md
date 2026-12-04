@@ -504,7 +504,9 @@ document-wide Summons shortcut and no automatic network detection):
   tall (40 px + 4 px per further item, at most 15 further: 100 px), drawing one hairline per item
   under "Undo · N". Restore (click, Enter, Space) un-hides the items and asks to reselect them
   (`reason: 'restore'`); the window (`window-ms`, written from the act by the offer, default 30 s)
-  holds while the Ghost has focus and its end fires `convey-commit` with `{ ids }` (the items stay
+  holds while the Ghost has focus (a destroy from the keyboard with focus in the batch or the
+  acts moves focus to the Ghost; one from a pointer does not, since a click focuses the offer it
+  lands on and the Ghost would then hold its window open) and its end fires `convey-commit` with `{ ids }` (the items stay
   hidden by `data-convey-ghosted` until the caller removes them). The shoal writes `role`,
   `aria-selected`, `tabindex`, inline `transform` and, under a Ghost, inline `order` onto its
   items. Jobs: group, identify, invite, report, receive. Tests: `test/shoal.test.ts`,
