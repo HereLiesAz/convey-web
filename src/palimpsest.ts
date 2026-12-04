@@ -100,7 +100,14 @@ const MAX_TIMER_MS = 2 ** 31 - 1
 /** Pointer travel before a press on an impression is a drag. */
 const DRAG_SLOP_PX = 4
 
-const normalize = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
+const normalize = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** `record[key]` when it is an own string property, else empty: `constructor` is not a value. */
+const valueOf = (record: Readonly<Record<string, string>>, key: string): string => {
+  if (!Object.prototype.hasOwnProperty.call(record, key)) return ''
+  const v = record[key]
+  return typeof v === 'string' ? v : v == null ? '' : String(v)
+}
 
 /**
  * The keys whose values differ between `ours` and `theirs` once whitespace is collapsed and
@@ -108,7 +115,7 @@ const normalize = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim
  */
 export function palimpsestDiff(ours: Readonly<Record<string, string>>, theirs: Readonly<Record<string, string>>): string[] {
   const keys = [...new Set([...Object.keys(ours), ...Object.keys(theirs)])]
-  return keys.filter((k) => normalize(ours[k]) !== normalize(theirs[k]))
+  return keys.filter((k) => normalize(valueOf(ours, k)) !== normalize(valueOf(theirs, k)))
 }
 
 const r = (n: number) => Math.round(n * 10) / 10
@@ -319,7 +326,7 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     for (const key of palimpsestDiff(ours.values, theirs.values)) {
       const field = this.#fieldOf(key)
       if (field === null) continue
-      this.#open(key, field, { ours: ours.values[key] ?? '', theirs: theirs.values[key] ?? '' })
+      this.#open(key, field, { ours: valueOf(ours.values, key), theirs: valueOf(theirs.values, key) })
       opened.push(key)
     }
     this.#draw()
@@ -390,6 +397,8 @@ export class ConveyPalimpsestElement extends ConveyElementBase {
     const rest = palimpsestOffsets(metrics.fontSize, metrics.lineHeight, false)
     for (const side of SIDES) this.#move(c.impressions[side], rest[side], 'reveal')
     if (ghostHadFocus) c.impressions[other].focus()
+    // Focus or the pointer is still on the layer (no new focusin to say so): pull the sheets apart.
+    this.#syncSeparation(c)
     this.#announce(`${this.#name(field)}: both versions shown`)
   }
 

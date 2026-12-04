@@ -47,6 +47,9 @@ describe('palimpsestDiff', () => {
     expect(palimpsestDiff({ a: 'x  y', b: '1', c: '' }, { a: ' x y', b: '2', d: 'new' })).toEqual(['b', 'd'])
     expect(palimpsestDiff({}, {})).toEqual([])
   })
+  it('a key missing on one side is empty even when Object.prototype has it', () => {
+    expect(palimpsestDiff({ constructor: 'Alice', toString: '' }, {})).toEqual(['constructor'])
+  })
 })
 
 describe('palimpsestOffsets', () => {
@@ -288,6 +291,24 @@ describe('<convey-palimpsest>', () => {
     ghost.focus()
     el.compare(ours, ours) // commits the pending Ghost
     expect(document.activeElement).toBe(field('time'))
+  })
+
+  it('a field keyed like an Object.prototype property opens with an empty side', () => {
+    document.body.innerHTML = '<convey-palimpsest><p data-field="constructor">Alice</p></convey-palimpsest>'
+    const el = document.querySelector('convey-palimpsest') as ConveyPalimpsestElement
+    expect(el.compare({ label: 'A', values: { constructor: 'Alice' } }, { label: 'B', values: {} })).toEqual(['constructor'])
+    expect(el.shadowRoot!.querySelector('.impression[data-side="theirs"] .text')!.textContent).toBe('')
+  })
+
+  it('reopening from a focused Ghost pulls the impressions apart again', () => {
+    const el = mount()
+    el.compare(ours, theirs)
+    el.choose('time', 'ours')
+    const ghost = impression(el, 'time', 'theirs')
+    ghost.focus()
+    ghost.click()
+    expect(el.stateOf('time')).toBe('doubled')
+    expect(el.shadowRoot!.querySelector('.layer[data-field="time"]')!.hasAttribute('data-separated')).toBe(true)
   })
 
   it('registers its five jobs into the surface employment registry', () => {

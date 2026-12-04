@@ -608,7 +608,7 @@ Six mechanisms invented here (no Kotlin counterpart yet; `convey` would need the
 - `palimpsest.ts` — `<convey-palimpsest>`/`palimpsestDiff`/`palimpsestOffsets`/`REGISTER_FRACTION`/
   `ConveyPalimpsestJobs`: replaces sync-conflict modals. `compare(ours, theirs)` (each
   `{ label, values }`) doubles only the `data-field` descendants whose values differ once whitespace
-  is collapsed (`palimpsestDiff`; a missing key is empty) and returns their keys: the field's own
+  is collapsed (`palimpsestDiff`; a key that is not an own property is empty) and returns their keys: the field's own
   text is hidden (`visibility`) and both values are printed over it in its own type (font, axes,
   spacing, padding copied from its computed style), out of register like a second pass through the
   press (`palimpsestOffsets`: ours 0.12em left and 0.08em up, theirs the same right and down at 55 %
@@ -873,7 +873,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>` and `<convey-palimpsest>` —
-`npm test` passes: 914 unit tests (the kinetic ones included) and 111 real-Chromium tests across
+`npm test` passes: 917 unit tests (the kinetic ones included) and 111 real-Chromium tests across
 the browser and reduced-motion projects, then the
 package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
