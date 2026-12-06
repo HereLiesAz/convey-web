@@ -1,7 +1,7 @@
 import { ConveyElementBase } from '../base.js'
 import { upgradeProperties } from '../upgrade.js'
 import { ConveyColor } from '../tokens/color.js'
-import { ConveyType, ConveyTypeAxes, fontVariationSettings } from '../tokens/type.js'
+import { ConveyType, ConveyTypeWidthCondensed, fontVariationSettings } from '../tokens/type.js'
 
 /**
  * The framework's automatic-composition primitive, "The Design Block": the clauses
@@ -193,8 +193,8 @@ export const ConveyDesignSolver: ConveyDesignSolverApi = {
   DEFAULT_RATIO: 1.333,
   DEFAULT_BASE_SIZE_SP: 16,
   MIN_REASONABLE_SIZE_SP: 9,
-  /** Azrienoch's real published `wdth` floor (`ConveyTypeAxes.Width.min`) — condensation cannot go narrower than the font actually supports. */
-  MIN_CONDENSATION: ConveyTypeAxes.Width.min,
+  /** Azrienoch's Condensed `wdth` (75) — condensation stops here; `wdth` 0 is the monospaced setting, not a condensation. */
+  MIN_CONDENSATION: ConveyTypeWidthCondensed,
 
   /** `base × ratio^n` — one constant produces the whole scale (`design.scale`). */
   nominalSize(level: ConveyDesignLevel, baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP, ratio = ConveyDesignSolver.DEFAULT_RATIO): number {

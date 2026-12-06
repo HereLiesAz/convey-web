@@ -209,7 +209,10 @@ same enforcement rules, ported vocabulary rather than a fresh design:
 - `tokens/type.ts` — `ConveyType`: this library's official typeface,
   [Azrienoch](https://github.com/HereLiesAz/Azrienoch) — a multiplex variable font (SIL OFL
   1.1) exposing `wght`/`wdth`/`SERF`/`GRAD` as one family instead of a family per weight/style.
-  `ConveyTypeAxes` names each axis's real range; `fontVariationSettings(variation)` builds a
+  `ConveyTypeAxes` names each axis's real range (`wght` 100-900, `wdth` 0-100 where 0 is the monospaced
+  setting and 75 Condensed, `SERF` 0 sans to 100 slab: the sans/serif choice, in the one file; the solver's
+  condensation floor stays 75, `ConveyTypeWidthCondensed`; the font is Azrienoch 1.2 or later, 162 named
+  instances, `tnum`/`pnum`); `fontVariationSettings(variation)` builds a
   CSS `font-variation-settings` value from a partial override (unspecified axes fall back to
   their own default, given values clamp into range); `ConveyTypePreset` names a few common
   points in the space (`Bold`, `Condensed`, `Slab`, ...); `toFontFaceCss(url)` emits the

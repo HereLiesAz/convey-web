@@ -131,7 +131,7 @@ describe('createDomMeasurer', () => {
     const sizeBefore = secondLine().style.fontSize
     const rowBefore = secondLine().parentElement
 
-    const face = new FontFace('Azrienoch', `url(${fontUrl})`, { weight: '180 900', stretch: '75% 100%' })
+    const face = new FontFace('Azrienoch', `url(${fontUrl})`, { weight: '100 900', stretch: '0% 100%' })
     document.fonts.add(face)
     await face.load()
     await document.fonts.ready
@@ -161,12 +161,14 @@ describe('createDomMeasurer', () => {
     expect(heavy).toBeCloseTo(probe.getBoundingClientRect().width, 0)
   })
 
+  // The line must be long enough to fill the column within the solver's own size cap (1.5x nominal): Azrienoch 1.2's
+  // letterforms are narrower than 0.1.0's, and a shorter line cannot reach the column however it is sized.
   it('a solved header fills its column at its own weight', () => {
     const measure = createDomMeasurer()
     const solved = ConveyDesignSolver.solveBlock(
       [
         { text: 'Hello', level: 'title', alignment: 'left' },
-        { text: 'wide world web', level: 'header1' },
+        { text: 'wide world web wide', level: 'header1' },
       ],
       600,
       16,

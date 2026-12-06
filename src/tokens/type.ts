@@ -31,22 +31,34 @@ export interface ConveyTypeAxis {
  * same proportions. See the font's own README for why.
  */
 export const ConveyTypeAxes = {
-  Weight: { tag: 'wght', min: 180, max: 900, default: 400 },
-  Width: { tag: 'wdth', min: 75, max: 100, default: 100 },
+  Weight: { tag: 'wght', min: 100, max: 900, default: 400 },
+  Width: { tag: 'wdth', min: 0, max: 100, default: 100 },
   Serif: { tag: 'SERF', min: 0, max: 100, default: 0 },
   Grade: { tag: 'GRAD', min: -50, max: 50, default: 0 },
 } as const satisfies Record<string, ConveyTypeAxis>
+
+/** The Condensed `wdth` stop (75). Below it the font runs on to Mono (0). */
+export const ConveyTypeWidthCondensed = 75
 
 export type ConveyTypeVariation = Partial<Record<keyof typeof ConveyTypeAxes, number>>
 
 /** A handful of named points in the axis space — starting points, not a constraint on using the axes directly. */
 export const ConveyTypePreset = {
-  Thin: { Weight: 180 } as ConveyTypeVariation,
+  Thin: { Weight: 100 } as ConveyTypeVariation,
+  ExtraLight: { Weight: 200 } as ConveyTypeVariation,
+  Light: { Weight: 300 } as ConveyTypeVariation,
   Regular: { Weight: 400 } as ConveyTypeVariation,
   Medium: { Weight: 500 } as ConveyTypeVariation,
+  SemiBold: { Weight: 600 } as ConveyTypeVariation,
   Bold: { Weight: 700 } as ConveyTypeVariation,
+  ExtraBold: { Weight: 800 } as ConveyTypeVariation,
   Black: { Weight: 900 } as ConveyTypeVariation,
   Condensed: { Width: 75 } as ConveyTypeVariation,
+  /** `wdth` 0: every glyph on one fixed advance. */
+  Mono: { Width: 0 } as ConveyTypeVariation,
+  /** `SERF` 0, the default: sans. */
+  Sans: { Serif: 0 } as ConveyTypeVariation,
+  /** `SERF` 100: slab serif. Every weight and width exists in both, in the one file. */
   Slab: { Serif: 100 } as ConveyTypeVariation,
 } as const
 
