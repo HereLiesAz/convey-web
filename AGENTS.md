@@ -221,6 +221,16 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   own to resolve that path for you, so `url` is yours to provide, pointed at wherever your own
   build serves the file from. See `THIRD_PARTY_NOTICES.md` for the font's license, which
   travels with it as `fonts/Azrienoch-OFL.txt`.
+  The shipped font is the Azrienoch release pinned in `fonts/azrienoch.pin.json` (tag, size and
+  SHA-256 per asset, v1.3.0, built and published by the central registry from
+  HereLiesAz/azrienoch), not a hand-copied build: `scripts/vendor-azrienoch.mjs` downloads it and
+  refuses any asset that misses the pin, writing `vendor/azrienoch/` (the woff2, the ttf and a
+  `manifest.json`), and `.github/workflows/vendor-azrienoch.yml` (HereLiesAz/workflows'
+  reviewed caller, admitted by its exact blob) runs it once when that manifest is absent.
+  `fonts/` and `demo/fonts/` hold copies of the pinned woff2, and `test/azrienoch-pin.test.ts`
+  fails unless every copy hashes to the pin. To move to a newer release: change the pin, delete
+  `vendor/azrienoch`, run `node scripts/vendor-azrienoch.mjs`, and copy the woff2 over
+  `fonts/` and `demo/fonts/`.
 - `act.ts` — `ConveyAct`, the "Act-first bridge": a port of `conveyance-core`'s Act model
   (`Act.kt`, `Consequence.kt`, `Gate.kt`, `Place.kt`, `Grammar.kt`, `Weight.kt`, `Reversal.kt`,
   `ActEmphasis.kt` in the Conveyance repository). No public constructor; the factories are core's,
