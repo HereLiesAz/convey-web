@@ -1,0 +1,14 @@
+{
+  "repository": "HereLiesAz/azrienoch",
+  "tag": "v1.3.0",
+  "assets": {
+    "Azrienoch-VF.ttf": {
+      "sha256": "58ffd887f7bc0a7a2e7ce17482536c8bb359b175a81900f4073a89186f2eee88",
+      "size": 2067060
+    },
+    "Azrienoch-VF.woff2": {
+      "sha256": "f71f5ced01e78b5f62e3b83427a60ac544dd7d89800ab03f23752db8137268c7",
+      "size": 594952
+    }
+  }
+}
