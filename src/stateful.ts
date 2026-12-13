@@ -157,6 +157,15 @@ export class ConveyStatefulElement extends ConveyElementBase {
     return conveyStateDescription(this.state, this.labels)
   }
 
+  /**
+   * Whether the base's polite live region speaks the reason (`blocked`/`refused` words) when it appears.
+   * Default true. An element whose own text already is a live region (the notice) turns it off so the
+   * words are not spoken twice.
+   */
+  protected get announcesReason(): boolean {
+    return true
+  }
+
   /** Called after the `state` changed (including the first read on connect, with `previous === state`). */
   protected stateChanged(_state: ConveyState, _previous: ConveyState): void {}
 
@@ -338,7 +347,7 @@ export class ConveyStatefulElement extends ConveyElementBase {
     this.publishSemantics()
 
     const reason = this.reason
-    if (!initial) {
+    if (!initial && this.announcesReason) {
       if (reason === null) {
         if (this.#announcedReason !== null) clearAnnouncements(this.#live)
       } else if (reason !== this.#announcedReason || (state === ConveyState.Refused && changed)) {

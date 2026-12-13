@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web overlays</title>
+<meta name="description" content="The notice, sheet, menu and disclosure of convey-web, each one live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: flex-start; }
+  .cell { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+  .cell small { font-size: 0.8rem; font-weight: 240; opacity: 0.8; }
+  convey-notice, convey-disclosure { width: min(34rem, 100%); }
+  .stage { position: relative; height: 340px; border: 1px solid var(--hairline); overflow: hidden; }
+  .stage .open { position: absolute; left: 24px; bottom: 24px; }
+  .stage p { margin: 24px; }
+  .anchor { min-height: 420px; display: flex; align-items: flex-end; padding-bottom: 8px; }
+  .stack { display: grid; gap: 10px; }
+  button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
+  #log { margin-top: 18px; font-size: 0.85rem; font-weight: 240; opacity: 0.85; min-height: 1.4em; }
+  .open { padding: 0.7rem 1.1rem; border: 0; border-radius: 999px; background: #ececec; color: #000; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; }
+  textarea { width: 100%; min-height: 6rem; border: 0; border-radius: 12px; padding: 10px; background: rgba(0,0,0,.12); color: inherit; font: inherit; }
+  .sheetbtn { padding: 0.6rem 1rem; border: 0; border-radius: 999px; background: #313033; color: #e6e1e5; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Overlays</h1>
+  </header>
+
+  <section aria-labelledby="h-notice">
+    <h2 id="h-notice">Notice</h2>
+    <p>A status message that lives inside the thing it is about: no toast, no snackbar. It takes a slot in the layout,
+      so what is around it makes room and takes the room back. Left alone it escalates in colour; Fix works in place,
+      then settles or refuses; resolved, it leaves a dot you can reopen.</p>
+    <convey-system>
+      <div class="stack">
+        <strong>Backup</strong>
+        <convey-notice id="notice" state="blocked" action-label="Fix" escalate-after="6000" reopenable dot-label="1"
+          escalated-label="Backup has been off for days. Turn it on."
+          labels='{"blocked":"Backup is off. Turn it on to keep your files.","yielding":"Turning backup on","settled":"Backup is on","refused":"Backup could not start. Check your connection."}'></convey-notice>
+        <span>Last sync Tuesday, 11:42</span>
+        <div class="set">
+          <button class="plain" id="fail" type="button">Next fix fails</button>
+          <button class="plain" id="residue" type="button">Show a residue</button>
+        </div>
+        <convey-notice id="trace" undoable labels='{"residue":"Photo removed from the album."}'></convey-notice>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-sheet">
+    <h2 id="h-sheet">Sheet</h2>
+    <p>A surface that grows out of the control that asked for it and goes back into it, revealed through a circle from
+      the button's centre, then its title, body and actions arrive one after another. Escape, or the close control,
+      asks to leave. While the note is empty the sheet is blocked: it cannot be left, and says why.</p>
+    <convey-system>
+      <div class="stage" id="stage">
+        <p>The note list lives here.</p>
+        <convey-origin key="write"><button class="open" id="write" type="button">WRITE NOTE</button></convey-origin>
+        <convey-sheet id="sheet" heading="Write note" origin-key="write" state="blocked"
+          labels='{"blocked":"Write something before you close this.","yielding":"Saving","refused":"Write something before you close this."}'>
+          <textarea id="note" aria-label="Note"></textarea>
+          <button slot="actions" class="sheetbtn" id="save" type="button">SAVE AND CLOSE</button>
+          <button slot="actions" class="sheetbtn" type="button" data-convey-dismiss>DISCARD</button>
+        </convey-sheet>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-menu">
+    <h2 id="h-menu">Menu</h2>
+    <p>The trigger unfolds the menu and shrinks to a round close button. A blocked item is not greyed: it stays alive,
+      leans, prints why and refuses. Arrow keys move between items, Escape closes. Choosing one fills it with the tone
+      and a check, then the menu closes.</p>
+    <convey-system>
+      <div class="anchor">
+        <convey-menu id="menu" label="ACTIONS" auto>
+          <convey-menu-item label="Duplicate"></convey-menu-item>
+          <convey-menu-item label="Move"></convey-menu-item>
+          <convey-menu-item label="Delete" state="blocked" labels='{"blocked":"Needs Pro"}'></convey-menu-item>
+        </convey-menu>
+      </div>
+      <small id="log">Nothing chosen.</small>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-disclosure">
+    <h2 id="h-disclosure">Disclosure</h2>
+    <p>The room is a fraction of the body's own height, and the plus becomes a minus. A section that must load opens its
+      room and runs a bar in it; a blocked one shows a lock and its reason under the title and refuses when pressed.</p>
+    <convey-system>
+      <div class="stack" id="accordion">
+        <convey-disclosure heading="Shipping" expanded><p>Posted in two working days.</p></convey-disclosure>
+        <convey-disclosure heading="Returns"><p>Thirty days, unworn, with the tag still on.</p></convey-disclosure>
+        <convey-disclosure id="rates" heading="Rates" labels='{"yielding":"Loading rates"}'><p>Standard 4.50, express 9.00.</p></convey-disclosure>
+        <convey-disclosure heading="Warranty" state="blocked" labels='{"blocked":"Needs a Pro plan to read in full"}'><p>Two years, parts and labour.</p></convey-disclosure>
+      </div>
+      <div class="set" style="margin-top:14px">
+        <button class="plain" id="mode" type="button">Make it an accordion</button>
+      </div>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import './convey-web.js'
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+  // Notice: Fix works in place, then settles (or refuses when the next fix is set to fail); settled closes to a dot.
+  const notice = document.getElementById('notice')
+  let failNext = false
+  document.getElementById('fail').addEventListener('click', (e) => {
+    failNext = !failNext
+    e.currentTarget.textContent = failNext ? 'Next fix succeeds' : 'Next fix fails'
+  })
+  notice.addEventListener('convey-action', async () => {
+    const ok = !failNext
+    failNext = false
+    document.getElementById('fail').textContent = 'Next fix fails'
+    notice.state = 'yielding'
+    await wait(1200)
+    notice.state = ok ? 'settled' : 'refused'
+    if (ok) { await wait(1400); notice.state = 'rest' }
+  })
+  notice.addEventListener('convey-reopen', () => { notice.state = 'blocked' })
+  const trace = document.getElementById('trace')
+  document.getElementById('residue').addEventListener('click', () => { trace.state = 'residue' })
+  trace.addEventListener('convey-undo', () => { trace.state = 'rest' })
+
+  // Sheet: blocked while the note is empty; saving works in place, then closes.
+  const sheet = document.getElementById('sheet')
+  const note = document.getElementById('note')
+  const sync = () => { if (sheet.state === 'blocked' || sheet.state === 'rest') sheet.state = note.value.trim() ? 'rest' : 'blocked' }
+  note.addEventListener('input', sync)
+  document.getElementById('write').addEventListener('click', () => { sheet.open = true; note.value = ''; sheet.state = 'blocked' })
+  sheet.addEventListener('convey-dismiss', () => { sheet.open = false })
+  document.getElementById('save').addEventListener('click', async () => {
+    if (sheet.state === 'blocked') { sheet.dismiss(); return }
+    sheet.state = 'yielding'
+    await wait(900)
+    sheet.state = 'rest'
+    sheet.open = false
+  })
+
+  // Menu: choosing fills the item, then the menu closes.
+  const menu = document.getElementById('menu')
+  menu.addEventListener('convey-item-click', async (e) => {
+    const item = e.target
+    item.state = 'settled'
+    document.getElementById('log').textContent = `Chose ${e.detail.label}.`
+    await wait(700)
+    menu.expanded = false
+    await wait(400)
+    item.state = 'rest'
+  })
+
+  // Disclosure: independent, or an accordion; the rates section loads before it opens.
+  const sections = [...document.querySelectorAll('#accordion convey-disclosure')]
+  let accordion = false
+  document.getElementById('mode').addEventListener('click', (e) => {
+    accordion = !accordion
+    e.currentTarget.textContent = accordion ? 'Make them independent' : 'Make it an accordion'
+    if (accordion) for (const s of sections.slice(1)) s.expanded = false
+  })
+  for (const section of sections) {
+    section.addEventListener('convey-toggle', async (e) => {
+      const wants = e.detail.expanded
+      if (section.id === 'rates' && wants) {
+        section.state = 'yielding'
+        await wait(1400)
+        section.state = 'rest'
+      }
+      if (accordion && wants) for (const other of sections) if (other !== section) other.expanded = false
+      section.expanded = wants
+    })
+  }
+</script>
+</body>
+</html>

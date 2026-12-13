@@ -505,3 +505,35 @@ export {
 } from './strata.js'
 export type { ConveyStratum, ConveyStrataChangeDetail } from './strata.js'
 // ── end C3 ──
+// -- B3 overlays: notice, sheet, menu, disclosure (see docs/OVERLAYS.md): begin --
+export { focusShowsRing } from './state-motion.js'
+export {
+  ConveyNoticeElement, ConveyNoticeLooks,
+  noticeLook, noticeText, noticeEscalationDelay, noticeMotionState, noticeAssertive, noticeStateDescription,
+  noticeAction, noticeDotVisible, noticeDotDescription,
+} from './notice.js'
+export type { ConveyNoticeLook, ConveyNoticeAction } from './notice.js'
+export {
+  ConveySheetElement, SHEET_DEFAULT_ORIGIN, SHEET_ARRIVAL_SHARE,
+  conveySheetDismissAction, conveySheetRevealRadius, conveySheetOriginPx, conveySheetStateDescription, parseSheetOrigin,
+} from './sheet.js'
+export type { ConveySheetDismissAction, ConveySheetPoint, ConveySheetBox } from './sheet.js'
+export {
+  ConveyMenuElement, ConveyMenuItemElement,
+  conveyMenuCanOpen, conveyMenuTriggerAction, conveyMenuShouldToggle, conveyMenuItemAction, conveyMenuItemGlyph,
+  conveyMenuItemReason, conveyMenuItemStateDescription, conveyMenuTriggerDescription, conveyMenuControlHeight,
+  conveyMenuRiseDp, conveyMenuPopupOffset,
+} from './menu.js'
+export type {
+  ConveyMenuDirection, ConveyMenuItem, ConveyMenuTriggerAction, ConveyMenuItemAction, ConveyMenuGlyph, ConveyMenuRect,
+} from './menu.js'
+export {
+  ConveyDisclosureElement,
+  conveyDisclosurePhase, conveyDisclosurePress, conveyDisclosureCaption, conveyDisclosureStateDescription,
+  conveyDisclosureHeaderHeight, conveyDisclosureToggle,
+} from './disclosure.js'
+export type { ConveyDisclosurePhase, ConveyDisclosureAction } from './disclosure.js'
+export {
+  conveyPressedMotionState, conveyStaggerProgress, conveyStaggerTerms, ConveyDensityHeights,
+} from './overlay-support.js'
+// -- B3 overlays: end --
