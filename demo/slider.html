@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web slider</title>
+<meta name="description" content="The convey-web slider: orientation, locked ranges, fractional ranges, the idle wiggle, and a slider in a scrolling column." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .set convey-card { width: 14rem; color: var(--convey-on-surface, #E6E1E5); }
+  button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
+  .stack { display: grid; gap: 28px; max-width: 28rem; }
+  .verticals { display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start; }
+  .column {
+    height: 22rem; overflow-y: auto; border: 1px solid #333; border-radius: 16px; padding: 0 20px; max-width: 28rem;
+    overscroll-behavior: contain;
+  }
+  .column .gap { padding: 56px 0; }
+  .column .tail { height: 14rem; }
+  .gatebox { margin-top: 16px; padding: 14px 16px; border: 1px solid #333; border-radius: 12px; max-width: 28rem; }
+  .gatebox a { font-weight: 560; }
+  output { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Slider</h1>
+  </header>
+
+  <section aria-labelledby="h-horizontal">
+    <h2 id="h-horizontal">A value in a range</h2>
+    <p>No track. The handle carries the value and the name sits on the far side of it, sliding across when the handle
+      passes half-way. Press the handle and it follows from where you hold it; press elsewhere and nothing moves until
+      you drag along it or tap. Arrows move one step, Page Up and Page Down ten, Home and End go to the ends.</p>
+    <convey-system>
+      <div class="stack">
+        <convey-slider label="Opacity" value="40" step="1" auto></convey-slider>
+        <convey-slider label="Rounded square" value="65" step="5" shape="rounded" diameter="64" auto></convey-slider>
+        <convey-slider label="Square" value="20" shape="square" diameter="48" auto></convey-slider>
+      </div>
+      <p style="margin-top:12px">Idle sliders wiggle now and then, one at a time with a quiet gap, once the Tell has
+        taught them (use any slider three times, or press a key on it). Reduced motion turns both off.</p>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-vertical">
+    <h2 id="h-vertical">Vertical</h2>
+    <p>The minimum is at the bottom. The name is written across, or along the slider reading bottom to top.</p>
+    <convey-system>
+      <div class="verticals">
+        <convey-slider label="Volume" value="30" step="1" orientation="vertical" length="220" auto></convey-slider>
+        <convey-slider label="Brightness" value="70" orientation="vertical" title-orientation="vertical" length="220" auto></convey-slider>
+        <convey-slider label="Gain" value="50" orientation="vertical" title-orientation="vertical" length="220" shape="rounded" auto></convey-slider>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-locked">
+    <h2 id="h-locked">Locked ranges</h2>
+    <p>The hatched stretch is a wall. The handle gives a little and stops at its edge, a request that jumps past it stops
+      there too, and the reason is said in place and escorts you to where it can be fixed once you let go.</p>
+    <convey-system>
+      <div class="stack">
+        <convey-slider id="pro" label="Opacity" value="60" step="1" auto state="blocked" gate="plan"
+          locked-ranges="[[80,100]]" labels='{"blocked":"Above 80 needs Pro","refused":"Above 80 needs Pro"}'></convey-slider>
+        <convey-slider id="two" label="Quality" value="10" step="1" auto state="blocked" gate="plan"
+          locked-ranges="[[30,45],[70,100]]" labels='{"blocked":"Those qualities need Pro"}'></convey-slider>
+        <convey-slider id="whole" label="Export size" value="40" auto state="blocked"
+          labels='{"blocked":"Locked while exporting"}'></convey-slider>
+      </div>
+      <convey-gate-location identity="plan"><div class="gatebox" tabindex="-1">Plan: Free. <a href="#plan">Upgrade to Pro</a></div></convey-gate-location>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-fraction">
+    <h2 id="h-fraction">Fractional ranges</h2>
+    <p>The default label writes the decimals a narrow range needs: 0.40, not 0.</p>
+    <convey-system>
+      <div class="stack">
+        <convey-slider label="Zero to one" value="0.4" min="0" max="1" auto></convey-slider>
+        <convey-slider label="Minus one to one" value="-0.5" min="-1" max="1" step="0.05" auto></convey-slider>
+        <convey-slider label="Zero to ten" value="2.5" min="0" max="10" auto></convey-slider>
+        <convey-slider id="words" label="Explicit words" value="0.4" min="0" max="1" auto></convey-slider>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-scroll">
+    <h2 id="h-scroll">In a scrolling column</h2>
+    <p>Scroll the column with your finger starting on a slider (not on its handle): the column scrolls and the
+      handle stays. Drag along a slider and it takes over. Tap and it goes there.</p>
+    <convey-system>
+      <div class="column" id="column" tabindex="-1">
+        <div class="gap"><convey-slider label="Red" value="30" step="1" auto></convey-slider></div>
+        <div class="gap"><convey-slider label="Green" value="60" step="1" auto></convey-slider></div>
+        <div class="gap"><convey-slider label="Blue" value="90" step="1" auto></convey-slider></div>
+        <div class="tail"></div>
+      </div>
+      <p id="scrolled" style="margin-top:12px">Scrolled: 0px</p>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import './convey-web.js'
+
+  document.getElementById('words').valueLabel = (v) => `${Math.round(v * 100)} percent`
+
+  const column = document.getElementById('column')
+  const scrolled = document.getElementById('scrolled')
+  column.addEventListener('scroll', () => { scrolled.textContent = `Scrolled: ${Math.round(column.scrollTop)}px` }, { passive: true })
+</script>
+</body>
+</html>
