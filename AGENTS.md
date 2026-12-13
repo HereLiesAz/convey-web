@@ -922,11 +922,12 @@ that is reported, not thrown to the caller (see "A real platform difference from
 returns promises and `cancel()` stops a pending move, where Compose cancels the coroutine; `<convey-state-host>`'s
 `state` is any word the page declares, with a `targets` map, and clips with `overflow: hidden` and the shape;
 `ConveySubmitButton` is not ported (the demo builds it from the host); `ConveyInputMessage` is a public
-element. One inconsistency remains and is known: convey says every refusal in the library shakes through
-`playRefuseShake`, so the engine, the escort and the offer agree. Here the engine's shake is convey's
-20/30/25/25 split, but `escort.ts`'s `playRefuseShake` (used by the offer, switch, summons, tether and scrub
-field) still plays its earlier equal-time -6/6/0 on the `refuse` spec's easing. Same duration and amplitude;
-unifying them changes the tested motion of six elements, so it is left for the element changes to do.
+element. There is one Refuse shake: `escort.ts`'s `playRefuseShake` (the escort, offer, switch, summons, tether, scrub
+field and baton) plays the engine's keyframes (`refuseShakeKeyframes`: convey's 20/30/25/25 split, 6 px, each step on
+Compose's default tween curve, `composite: 'add'` over any `translate`), timed by the grammar's `refuse` duration. The
+`refuse` spec's easing no longer shapes the shake (convey's steps tween on the default curve), and a snap `refuse`
+plays nothing rather than a zero-length shake. The swing shake sieve, prose and chemistry play is a different
+convey function (`conveyRefuseShakeOffset`) and stays in `invention-support.ts`.
 
 <!-- B2 inputs: begin -->
 The inputs, the first elements built on `ConveyStatefulElement` (tranche B of the parity plan), detailed in
@@ -1166,9 +1167,8 @@ Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `Convey
 (copied beside the other pages by `pages.yml`).
 
 - One module each: `margin.ts`, `fidelity.ts`, `scope.ts`, `graft.ts`, `nucleation.ts`, `burn.ts`,
-  exported from `index.ts` (state holders, elements, pure functions, `*Jobs`). `c4-support.ts` holds
-  the few `ConveyInventionSupport.kt`-style helpers they share (`mix`, `registerJobs`, `meaningTiming`,
-  `setExpanded`); it is private, not exported, and another change consolidates helpers later.
+  exported from `index.ts` (state holders, elements, pure functions, `*Jobs`). The helpers
+  they share (`alpha`, `employ`, `meaningTiming`, `setExpanded`) live in `invention-support.ts` (see below).
 - Tags: `<convey-margin>`, `<convey-fidelity>`, `<convey-scope>` (provider) with `<convey-scope-block>`,
   `<convey-graft-seam>` and `<convey-graft>` (the same element), `<convey-nucleation>`, `<convey-burn>`.
   State holders are classes with `onChange`; set `el.state` to share one.
@@ -1229,16 +1229,33 @@ senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail whe
 replays, and dragging a verb onto a sentence.
 
 <!-- parity-c5:begin -->
+## Invention support (`src/invention-support.ts`)
+
+One module for the helpers every invention element (C1 to C5) shares; the web counterpart of convey's
+`foundation/ConveyInventionSupport.kt`. Internal, not exported from `index.ts`; tested by
+`test/invention-support.test.ts`. It holds `f32` (`Math.fround`), `roundToInt`, `alpha` (colour at a percent,
+`color-mix`), `employ` (register jobs with the nearest employment registry once the context is ready; returns the
+release), `Emitter` (the `onChange` subscribable; the `onChange` state classes extend it), `meaningTiming`,
+`setExpanded` (expand/shrink a `hidden` block), and two visually-hidden variants kept apart on purpose:
+`SR_ONLY` (an inline `style` string that also resets margin, border and padding and clips with `clip`; used by
+the C3/C5 elements) and `VISUALLY_HIDDEN_CSS` (stylesheet declarations that clip with `clip-path`; the live-region
+rule of the C1, C2 and C4 elements). It also holds the swing Refuse shake (`refuseShakeOffset`,
+`refuseShakeKeyframes`, `playRefuse`) that sieve, prose and chemistry play, which is convey's
+`conveyRefuseShakeOffset` sine shape and differs from the engine's 20/30/25/25 step shake in
+`state-motion.ts`. The C4 `mix` and `registerJobs` were `alpha` and `employ` under other names and are now
+those. The state holders of baton, bench, pleat, thread and return-pin keep their own `subscribe` listener sets:
+their API is `subscribe`, not `onChange` (return-pin's listener also takes the added entry).
+
 ## Parity tranche C, group C5 (sieve, tug, chemistry, prose, attention grid, topographical layout)
 
 `<convey-sieve>` (`src/sieve.ts`), `<convey-tug>` (`tug.ts`), `<convey-chemistry>` (`chemistry.ts`), `<convey-prose>`
 (`prose.ts`), `<convey-attention-grid>` (`attention-grid.ts`) and `<convey-topographical-layout>`
 (`topographical-layout.ts`), each with convey's pure functions (32-bit float where convey's are `Float`), a state
-class and the element. Private helpers (`f32`, `alpha`, `employ`, `Emitter`, the Refuse shake) are in
-`src/c5-support.ts`, not exported. The topographical layout's `auto` mode asks a resolver that importing the
+class and the element. Shared helpers (`f32`, `roundToInt`, `alpha`, `employ`, `Emitter`, the swing Refuse shake) are in
+`src/invention-support.ts`, not exported. The topographical layout's `auto` mode asks a resolver that importing the
 kinetic entry point installs (`src/kinetic/topographical.ts`, exported by name from `kinetic/index.ts` because the
 package's `sideEffects` list lets the library build drop a bare side-effect import). Tests:
-`test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,c5-support}.test.ts` and
+`test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,invention-support}.test.ts` and
 `test-browser/c5.test.ts` / `c5.reduced.test.ts`. Detail and every parity difference:
 [`docs/INVENTIONS-C5.md`](docs/INVENTIONS-C5.md). Demo: `demo/inventions-c5.html`, copied by `pages.yml`; checked in
 headless Chromium at 1440 px and at 390 px with reduced motion (no page errors, no horizontal overflow), not on a real display.
@@ -1263,8 +1280,10 @@ keeps its drafting surface; the seal's hold works from the keyboard (Enter or Sp
 technology (a click with no press before it runs the hold itself for the same time), where Kotlin's is pointer-only;
 shapes follow `<convey-system>`'s corner family (`surface` for the read surfaces, `control` for the seal) with convey's
 12dp/14dp as the fallback, where Kotlin hard-codes them; `<convey-receipt>` takes `label` for Kotlin's `title`; the
-sweep keeps a private minimal nucleation (phase, seed, radius) because `ConveyNucleation` is another element's port,
-and announces "Entered Triage mode" only, as Kotlin's host does.
+sweep is hosted on the real `<convey-nucleation>` (its shadow root wraps the slot in one, driven by
+`ConveySweepState.nucleation`, as Kotlin's `ConveySweep` hosts on `ConveyNucleationHost`), and announces "Entered
+Triage mode" only, as Kotlin's host does. A web addition that follows from the host: Escape (or a melt past the
+threshold) melts the front and also leaves triage.
 <!-- tranche C1: commitment elements (end) -->
 <!-- parity-c3:begin -->
 ## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)
@@ -1272,8 +1291,8 @@ and announces "Entered Triage mode" only, as Kotlin's host does.
 Six of convey's invention elements: `<convey-lens>` (`src/lens.ts`), `<convey-shortlist>` (`shortlist.ts`),
 `<convey-tradeoff>` (`tradeoff.ts`), `<convey-delta>` (`delta.ts`), `<convey-horizon-line>` (`horizon-line.ts`)
 and `<convey-strata>` (`strata.ts`), each with its pure functions (convey's numbers, in 32-bit float where
-convey's are `Float`), a state class with `onChange`, and the element. `src/c3-support.ts` holds the
-private helpers (`f32`, `alpha`, `employ`, `Emitter`) until a shared support module lands; it is not exported.
+convey's are `Float`), a state class with `onChange`, and the element. The helpers they share
+(`f32`, `alpha`, `employ`, `Emitter`) are in `src/invention-support.ts`; it is not exported.
 Every element paints with `ConveyColorVar`, follows `followShape('control' | 'surface')`, animates through
 the system grammar (`reveal`/`dismiss`/`morph`) with `safeAnimate`/`animateChange`, and registers its
 `employment.jobs`. Tests: `test/{lens,shortlist,tradeoff,delta,horizon-line,strata}.test.ts` (jsdom, includes

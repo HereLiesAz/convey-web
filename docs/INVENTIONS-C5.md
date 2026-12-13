@@ -4,8 +4,8 @@ Six of convey's invention elements, ported as custom elements (parity tranche C,
 pure functions ported with convey's numbers (32-bit float where convey uses `Float`), a state class with
 `onChange` where convey has one, and an element that paints with `ConveyColorVar`, follows `followShape`,
 animates through the system grammar, honours `ConveyMotionPolicy` (`prefers-reduced-motion`) and registers
-its `employment.jobs`. The private helpers (`f32`, `alpha`, `employ`, `Emitter`, the Refuse shake) are in
-`src/c5-support.ts`, not exported. Live: [`demo/inventions-c5.html`](../demo/inventions-c5.html).
+its `employment.jobs`. The shared helpers (`f32`, `alpha`, `employ`, `Emitter`, the Refuse shake) are in
+`src/invention-support.ts`, not exported. Live: [`demo/inventions-c5.html`](../demo/inventions-c5.html).
 
 | Tag | File | Convey | Jobs |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Yield. `conveyScaleOnPress` is the attention grid's press scale. Nothing here du
 (including `importThreadLinks`, taking any `{ fromId, toId }` list, which is what `ConveyThreadState`'s
 links are); `ConveyChemistryState`, `conveyChemistryAnnouncement`; `conveyProseStepQuantity`,
 `conveyProsePlainText`, the token constructors; `ConveyAttentionGridState`; `ConveyTopographicalPaths`,
-`placeTopographicalWords`. Unit tests `test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,c5-support}.test.ts`
+`placeTopographicalWords`. Unit tests `test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,invention-support}.test.ts`
 include convey's `ConveySieveTest`, `ConveyTugTest` and `ConveyChemistryHabitProseTest` cases (the habit
 test belongs to `ConveyHabitState`, which is not in this group). Browser tests: `test-browser/c5.test.ts`
 (full motion) and `c5.reduced.test.ts` (reduced motion).

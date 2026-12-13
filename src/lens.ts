@@ -5,7 +5,7 @@ import { ConveyMotionPolicy, animateChange, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, alpha, employ } from './c3-support.js'
+import { Emitter, alpha, employ } from './invention-support.js'
 
 /**
  * ConveyLens: whole-catalog attribute spotlight for exploration and comparison UIs. The web

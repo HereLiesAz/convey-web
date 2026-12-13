@@ -68,7 +68,7 @@ function withSystem(html: string, grammar?: ConveyGrammar): HTMLElement {
   return system
 }
 
-const isShake = (p: Played) => JSON.stringify(p.keyframes).includes('translateX(-6px)')
+const isShake = (p: Played) => JSON.stringify(p.keyframes).includes('-6px 0px')
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('the Refuse shake reads the grammar', () => {
@@ -95,17 +95,22 @@ describe('the Refuse shake reads the grammar', () => {
     return shake!
   }
 
-  it('<convey-escorted>: default refuse is 260 ms on the emphasized curve', async () => {
-    expect((await refuseEscorted()).options).toMatchObject({ duration: 260, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+  // The shake is the state engine's: the grammar sets the total time (split 20/30/25/25 into steps that
+  // each ease on Compose's default tween curve), not an easing over the whole shake.
+  it('<convey-escorted>: default refuse is 260 ms, added to any translate, stepping on the tween curve', async () => {
+    const shake = await refuseEscorted()
+    expect(shake.options).toMatchObject({ duration: 260, composite: 'add' })
+    expect((shake.keyframes as Keyframe[]).map((k) => k.easing)).toEqual(Array(5).fill('cubic-bezier(0.4, 0, 0.2, 1)'))
+    expect((shake.keyframes as Keyframe[]).map((k) => k.offset)).toEqual([0, 0.2, 0.5, 0.75, 1])
   })
 
   it('<convey-escorted>: a custom grammar changes it', async () => {
-    expect((await refuseEscorted(slow)).options).toMatchObject({ duration: 777, easing: 'steps(3)' })
+    expect((await refuseEscorted(slow)).options).toMatchObject({ duration: 777 })
   })
 
   it('<convey-offer>: default and custom', async () => {
-    expect((await refuseOffer(custom)).options).toMatchObject({ duration: 260, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
-    expect((await refuseOffer(slow)).options).toMatchObject({ duration: 777, easing: 'steps(3)' })
+    expect((await refuseOffer(custom)).options).toMatchObject({ duration: 260 })
+    expect((await refuseOffer(slow)).options).toMatchObject({ duration: 777 })
   })
 
   it('a grammar without refuse keeps working on the default refuse', async () => {

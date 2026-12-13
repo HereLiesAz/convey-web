@@ -5,7 +5,7 @@ import { followShape } from './tokens/shape.js'
 import { ConveyMotionPolicy, animateChange, toCss } from './tokens/motion.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, SR_ONLY, alpha, employ, f32 } from './c5-support.js'
+import { Emitter, SR_ONLY, alpha, employ, f32 } from './invention-support.js'
 
 /**
  * ConveyTug: elastic blast-radius preview. The web port of convey's `ConveyTug`.

@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming, setExpanded } from './c4-support.js'
+import { alpha, employ, meaningTiming, setExpanded } from './invention-support.js'
 
 /**
  * `ConveyBurn` — prescribed-burning workspace composting; the web port of convey's `ConveyBurn`
@@ -190,7 +190,7 @@ export class ConveyBurnElement extends ConveyElementBase {
         [hidden] { display: none !important; }
         .strip { display: block; box-sizing: border-box; min-height: 2.75rem; padding: 0.375rem 0.75rem; cursor: pointer; font: inherit;
           font-size: 0.8125rem; color: inherit; text-align: start; background: ${ConveyColorVar.SurfaceContainerLow};
-          border: 1px solid ${mix('currentColor', 35)}; ${followShape('surface', '0.75rem')} }
+          border: 1px solid ${alpha('currentColor', 35)}; ${followShape('surface', '0.75rem')} }
         .strip:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       </style>
       <div class="wrap" hidden><button type="button" class="strip" part="strip" aria-live="polite"></button></div>
@@ -207,7 +207,7 @@ export class ConveyBurnElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state'])
-    this.#undoJobs = registerJobs(this, ConveyBurnJobs)
+    this.#undoJobs = employ(this, ConveyBurnJobs)
     this.#subscribe()
     this.#render(false)
   }

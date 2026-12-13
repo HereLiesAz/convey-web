@@ -4,7 +4,7 @@ import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { safeAnimate } from './tokens/motion.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming } from './c4-support.js'
+import { alpha, employ, meaningTiming } from './invention-support.js'
 
 /**
  * `ConveyFidelity` — continuous Raw to Rendered morph for authoring and composition UIs; the web
@@ -116,7 +116,7 @@ export class ConveyFidelityElement extends ConveyElementBase {
         :host([hidden]) { display: none; }
         [hidden] { display: none !important; }
         .frame { box-sizing: border-box; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem;
-          border: 1px solid ${mix('currentColor', 22)}; ${followShape('surface', '0.75rem')} }
+          border: 1px solid ${alpha('currentColor', 22)}; ${followShape('surface', '0.75rem')} }
         .bar { display: flex; justify-content: flex-end; align-items: center; }
         .toggle { position: relative; font: inherit; font-size: 0.6875rem; background: none; border: 0; padding: 0; cursor: pointer;
           color: ${ConveyColorVar.Primary}; }
@@ -137,7 +137,7 @@ export class ConveyFidelityElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['fidelity', 'state'])
-    this.#undoJobs = registerJobs(this, ConveyFidelityJobs)
+    this.#undoJobs = employ(this, ConveyFidelityJobs)
     this.#subscribe()
     if (this.hasAttribute('fidelity')) this.#readAttribute()
     this.#render(false)

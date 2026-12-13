@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { Emitter, employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
@@ -56,21 +57,16 @@ export function conveyLedgerSummary(entries: readonly ConveyLedgerEntry[]): stri
 }
 
 /** State holder for `<convey-ledger>`. Subscribe with `onChange`. */
-export class ConveyLedgerState {
+export class ConveyLedgerState extends Emitter {
   #entries: readonly ConveyLedgerEntry[]
-  #listeners = new Set<() => void>()
 
   constructor(initialEntries: readonly ConveyLedgerEntry[] = []) {
+    super()
     this.#entries = Object.freeze([...initialEntries])
   }
 
   get entries(): readonly ConveyLedgerEntry[] {
     return this.#entries
-  }
-
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
   }
 
   /** Inserts or updates `entry` in place, without reordering the existing lines. */
@@ -96,7 +92,7 @@ export class ConveyLedgerState {
 
   #set(next: ConveyLedgerEntry[]): void {
     this.#entries = Object.freeze(next)
-    for (const listener of [...this.#listeners]) listener()
+    this.notify()
   }
 }
 
@@ -113,8 +109,7 @@ export class ConveyLedgerElement extends ConveyElementBase {
   #state = new ConveyLedgerState()
   #unsubscribe: (() => void) | undefined
   #rows = new Map<string, Row>()
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -134,7 +129,7 @@ export class ConveyLedgerElement extends ConveyElementBase {
         .value { font-size: 13px; font-weight: 500; }
         .row[data-emphasized] .label { font-size: 14px; font-weight: 600; }
         .row[data-emphasized] .value { font-size: 15px; font-weight: 700; color: ${ConveyColorVar.Primary}; }
-        .summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .summary { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="ledger" part="ledger" aria-hidden="true"></div>
       <div class="summary" role="status" aria-live="polite"></div>
@@ -145,17 +140,13 @@ export class ConveyLedgerElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'entries'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyLedgerJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyLedgerJobs)
     this.#bind(this.#state, false)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
   }

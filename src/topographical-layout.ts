@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
 import { upgradeProperties } from './upgrade.js'
-import { roundToInt } from './c5-support.js'
+import { roundToInt } from './invention-support.js'
 
 /**
  * ConveyTopographicalLayout: a sentence laid out by a procedural path instead of ordinary text

@@ -5,7 +5,7 @@ import { animateChange, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, alpha, employ, f32 } from './c3-support.js'
+import { Emitter, alpha, employ, f32 } from './invention-support.js'
 
 /**
  * ConveyTradeoff: multi-axis live ranking for exploration and comparison UIs. The web port of

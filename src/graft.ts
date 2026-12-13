@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming, setExpanded } from './c4-support.js'
+import { alpha, employ, meaningTiming, setExpanded } from './invention-support.js'
 
 /**
  * `ConveyGraft` — cut-free structural relocation for authoring and composition UIs; the web port
@@ -170,7 +170,7 @@ export class ConveyGraftSeamElement extends ConveyElementBase {
         [hidden] { display: none !important; }
         .seam { display: block; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.375rem 0.75rem; cursor: pointer;
           font: inherit; font-size: 0.75rem; text-align: center; color: ${ConveyColorVar.Primary};
-          background: ${mix(ConveyColorVar.Primary, 12)}; border: 1px solid ${mix(ConveyColorVar.Primary, 50)};
+          background: ${alpha(ConveyColorVar.Primary, 12)}; border: 1px solid ${alpha(ConveyColorVar.Primary, 50)};
           ${followShape('control', '0.5rem')} }
         .seam:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       </style>
@@ -185,7 +185,7 @@ export class ConveyGraftSeamElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'targetIndex'])
-    this.#undoJobs = registerJobs(this, ConveyGraftJobs)
+    this.#undoJobs = employ(this, ConveyGraftJobs)
     this.#subscribe()
     this.#render(false)
   }
@@ -345,8 +345,8 @@ export class ConveyGraftGhostElement extends GraftFollower {
         :host([hidden]) { display: none; }
         [hidden] { display: none !important; }
         .note { box-sizing: border-box; min-height: 2.75rem; padding: 0.375rem 0.75rem; display: flex; align-items: center;
-          font: inherit; font-size: 0.75rem; color: ${mix(ConveyColorVar.OnSurface, 60)};
-          border: 1px dashed ${mix(ConveyColorVar.Primary, 50)}; background: ${mix(ConveyColorVar.Primary, 6)};
+          font: inherit; font-size: 0.75rem; color: ${alpha(ConveyColorVar.OnSurface, 60)};
+          border: 1px dashed ${alpha(ConveyColorVar.Primary, 50)}; background: ${alpha(ConveyColorVar.Primary, 6)};
           ${followShape('control', '0.5rem')} }
       </style>
       <div class="wrap" hidden><div class="note" part="ghost" role="note"></div></div>
@@ -418,10 +418,10 @@ export class ConveyGraftBannerElement extends GraftFollower {
         :host([edge="top"]) .wrap { top: 0; bottom: auto; }
         .banner { pointer-events: auto; box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 0.75rem;
           padding: 0.375rem 0.75rem; font: inherit; font-size: 0.875rem; color: ${ConveyColorVar.OnSurface};
-          background: ${ConveyColorVar.SurfaceContainerHigh}; border: 1px solid ${mix(ConveyColorVar.Primary, 50)};
+          background: ${ConveyColorVar.SurfaceContainerHigh}; border: 1px solid ${alpha(ConveyColorVar.Primary, 50)};
           ${followShape('surface', '0.75rem')} }
         .back { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.75rem; cursor: pointer; font: inherit; font-size: 0.75rem;
-          color: ${ConveyColorVar.Primary}; background: ${mix(ConveyColorVar.Primary, 12)}; border: 1px solid ${mix(ConveyColorVar.Primary, 50)};
+          color: ${ConveyColorVar.Primary}; background: ${alpha(ConveyColorVar.Primary, 12)}; border: 1px solid ${alpha(ConveyColorVar.Primary, 50)};
           ${followShape('control', '0.5rem')} }
         .back:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       </style>

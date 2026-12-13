@@ -5,7 +5,7 @@ import { safeAnimate, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, employ } from './c3-support.js'
+import { Emitter, employ } from './invention-support.js'
 
 /**
  * ConveyHorizonLine: draggable cut-off bar for ranked catalogs. The web port of convey's

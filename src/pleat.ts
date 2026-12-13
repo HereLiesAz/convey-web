@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
 import { lookupProvided, grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import type { ConveyJob } from './employment.js'
+import { employ } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
@@ -181,7 +182,7 @@ export class ConveyPleatElement extends ConveyElementBase {
   #ownState: ConveyPleatState | undefined
   #stateProp: ConveyPleatState | undefined
   #unsubscribe: (() => void) | undefined
-  #employment: ConveyEmploymentRegistry | undefined
+  #releaseEmployment: (() => void) | undefined
   #cancelPending: (() => void) | undefined
   #generatedId = ''
   #shown: ConveyPleatDepth | undefined
@@ -247,8 +248,7 @@ export class ConveyPleatElement extends ConveyElementBase {
     if (isConveyPleatDepth(wanted) && wanted !== this.state.depthOf(this.itemId)) this.state.setDepth(this.itemId, wanted)
     this.#cancelPending = whenContextReady(this, () => {
       this.#bindState()
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyPleatJobs))
+      this.#releaseEmployment = employ(this, ConveyPleatJobs)
       this.#render(false)
     })
     this.#bindState()
@@ -257,8 +257,8 @@ export class ConveyPleatElement extends ConveyElementBase {
 
   disconnectedCallback(): void {
     this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     for (const anim of this.#animations.values()) anim.cancel()

@@ -85,6 +85,8 @@ it('the running pill is a yield: the fill grows from the trailing edge with prog
   expect(Math.abs(f.right - box.right)).toBeLessThan(2)
 })
 
+const getAnimationComposite = (a: Animation) => (a.effect as KeyframeEffect).composite
+
 it('a failed pill shakes once', async () => {
   const baton = mount()
   baton.state.start('a', 'Sync', 'export.btn')
@@ -96,10 +98,7 @@ it('a failed pill shakes once', async () => {
   baton.state.fail('a', 'Server unreachable')
   expect(yieldEl.getAnimations().length).toBeGreaterThan(0)
   const keyframes = (yieldEl.getAnimations()[0]!.effect as KeyframeEffect).getKeyframes()
-  expect(keyframes.map((k) => k.transform)).toEqual([
-    'translateX(0px)',
-    'translateX(-6px)',
-    'translateX(6px)',
-    'translateX(0px)',
-  ])
+  // The state engine's shake: left, right, back past the centre, home, added to any translate.
+  expect(keyframes.map((k) => k.translate)).toEqual(['0px', '-6px', '6px', '-3px', '0px'])
+  expect(getAnimationComposite(yieldEl.getAnimations()[0]!)).toBe('add')
 })

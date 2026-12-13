@@ -5,7 +5,7 @@ import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { safeAnimate } from './tokens/motion.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming, visuallyHiddenCss } from './c4-support.js'
+import { alpha, employ, meaningTiming, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 
 /**
  * `ConveyScope` — focus tunneling on the active block for authoring and composition UIs; the web
@@ -148,13 +148,13 @@ export class ConveyScopeBlockElement extends ConveyElementBase {
         :host { display: block; }
         :host([hidden]) { display: none; }
         [hidden] { display: none !important; }
-        .frame { box-sizing: border-box; padding: 0.75rem; cursor: pointer; border: 1px solid ${mix('currentColor', 18)};
+        .frame { box-sizing: border-box; padding: 0.75rem; cursor: pointer; border: 1px solid ${alpha('currentColor', 18)};
           ${followShape('surface', '0.625rem')} }
         .frame[data-state="landmark"] { padding-block: 0.375rem; min-height: 2.75rem; display: flex; align-items: center; }
         .frame[data-state="focused"] { border-color: ${ConveyColorVar.Primary}; }
         .frame:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-        .landmark { font-size: 0.75rem; color: ${mix('currentColor', 65)}; }
-        .status { ${visuallyHiddenCss} }
+        .landmark { font-size: 0.75rem; color: ${alpha('currentColor', 65)}; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="frame" part="frame">
         <div class="content" part="content"><slot></slot></div>
@@ -201,7 +201,7 @@ export class ConveyScopeBlockElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state'])
-    this.#undoJobs = registerJobs(this, ConveyScopeJobs)
+    this.#undoJobs = employ(this, ConveyScopeJobs)
     this.refreshState()
   }
 

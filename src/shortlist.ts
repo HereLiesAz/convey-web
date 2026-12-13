@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, alpha, employ } from './c3-support.js'
+import { Emitter, alpha, employ } from './invention-support.js'
 
 /**
  * ConveyShortlist: live convergence pool for exploration and comparison UIs. The web port of

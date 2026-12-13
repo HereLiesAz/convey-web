@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { Emitter, employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { ConveyMotionPolicy, animateChange, safeAnimate, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
@@ -64,12 +65,12 @@ export function conveyReceiptShowsUndo(phase: ConveyReceiptPhase, reversible: bo
 }
 
 /** State holder for `<convey-receipt>`. Subscribe with `onChange`. */
-export class ConveyReceiptState {
+export class ConveyReceiptState extends Emitter {
   #phase: ConveyReceiptPhase
   #statusLine = ''
-  #listeners = new Set<() => void>()
 
   constructor(initialPhase: ConveyReceiptPhase = 'drafting') {
+    super()
     this.#phase = initialPhase
   }
 
@@ -79,11 +80,6 @@ export class ConveyReceiptState {
 
   get statusLine(): string {
     return this.#statusLine
-  }
-
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
   }
 
   seal(status: string): void {
@@ -105,7 +101,7 @@ export class ConveyReceiptState {
   #set(phase: ConveyReceiptPhase, status: string): void {
     this.#phase = phase
     this.#statusLine = status
-    for (const listener of [...this.#listeners]) listener()
+    this.notify()
   }
 }
 
@@ -126,8 +122,7 @@ export class ConveyReceiptElement extends ConveyElementBase {
   #unsubscribe: (() => void) | undefined
   #shownDrafting: boolean | undefined
   #token = 0
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -153,7 +148,7 @@ export class ConveyReceiptElement extends ConveyElementBase {
         }
         .undo[hidden] { display: none; }
         .undo:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .sr { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="drafting" part="drafting"><slot></slot></div>
       <div class="card" part="card" role="group" aria-describedby="phase" hidden>
@@ -181,17 +176,13 @@ export class ConveyReceiptElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyReceiptJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyReceiptJobs)
     this.#bind(this.#state)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#token++

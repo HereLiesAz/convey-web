@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import '../src/sweep.js'
+import { ConveyNucleationState, type ConveyNucleationElement } from '../src/nucleation.js'
 import {
   ConveySweepElement,
   ConveySweepState,
@@ -90,12 +91,53 @@ describe('ConveySweepState', () => {
   })
 })
 
+describe('ConveySweepState on the real nucleation', () => {
+  it('holds its front in a ConveyNucleationState whose mode is triage', () => {
+    const sweep = new ConveySweepState()
+    expect(sweep.nucleation).toBeInstanceOf(ConveyNucleationState)
+    expect(sweep.nucleation.mode).toBeNull()
+    sweep.shiftTo('triage', { x: 4, y: 5 })
+    expect(sweep.nucleation.mode).toBe('triage')
+    expect(sweep.nucleation.phase).toBe('crystallizing')
+    expect(sweep.nucleation.seedInRoot).toEqual({ x: 4, y: 5 })
+    sweep.shiftTo('deep')
+    expect(sweep.nucleation.mode).toBeNull()
+    expect(sweep.nucleation.phase).toBe('liquid')
+  })
+
+  it('leaves triage when the nucleation melts by itself, and tells its listeners once', () => {
+    const sweep = new ConveySweepState()
+    sweep.shiftTo('triage')
+    sweep.finishCrystallizing()
+    let calls = 0
+    sweep.onChange(() => calls++)
+    sweep.nucleation.meltImmediately()
+    expect(sweep.posture).toBe('deep')
+    expect(sweep.isActive).toBe(false)
+    expect(calls).toBe(1)
+  })
+
+  it('stays in triage through a graze below the melt threshold', () => {
+    const sweep = new ConveySweepState()
+    sweep.shiftTo('triage')
+    sweep.finishCrystallizing()
+    expect(sweep.nucleation.pullMelt(0.3)).toBe(false)
+    sweep.nucleation.cancelMelt()
+    expect(sweep.posture).toBe('triage')
+    expect(sweep.frontPhase).toBe('solid')
+    expect(sweep.nucleation.pullMelt(0.9)).toBe(true)
+    expect(sweep.posture).toBe('deep')
+  })
+})
+
 describe('<convey-sweep>', () => {
   function mount(attrs = ''): ConveySweepElement {
     document.body.innerHTML = `<convey-sweep ${attrs}><div class="row">One</div></convey-sweep>`
     return document.querySelector('convey-sweep') as ConveySweepElement
   }
-  const status = (el: ConveySweepElement) => el.shadowRoot!.querySelector('.status')!
+  // The live region belongs to the nucleation the sweep is hosted on.
+  const status = (el: ConveySweepElement) =>
+    el.shadowRoot!.querySelector('convey-nucleation')!.shadowRoot!.querySelector('.status')!
 
   it('reflects its posture, deep by default', () => {
     const el = mount()
@@ -147,6 +189,18 @@ describe('<convey-sweep>', () => {
     expect(state.posture).toBe('deep')
     el.toggle({ x: 5, y: 6 })
     expect(state.seed).toEqual({ x: 5, y: 6 })
+  })
+
+  it('hosts its content in a <convey-nucleation> driven by the state\'s nucleation, and Escape leaves triage', () => {
+    const el = mount()
+    const host = el.shadowRoot!.querySelector('convey-nucleation') as ConveyNucleationElement
+    expect(host.state).toBe(el.state.nucleation)
+    el.toggle({ x: 1, y: 1 })
+    expect(el.posture).toBe('triage')
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(el.posture).toBe('deep')
+    expect(el.getAttribute('posture')).toBe('deep')
+    expect(el.dataset.front).toBe('liquid')
   })
 
   it('refuses a posture that is not one, and a state that is not a ConveySweepState', () => {
