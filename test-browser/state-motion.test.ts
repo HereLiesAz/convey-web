@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import '../src/system.js'
 import { applyStateMotion } from '../src/state-motion.js'
@@ -18,6 +18,18 @@ class Box extends ConveyStatefulElement {
   }
 }
 customElements.define('box-stateful', Box)
+
+// A host that is not focusable itself: its only focus is a button inside its shadow root (the field,
+// stepper, hold and every overlay's case).
+class Inner extends ConveyStatefulElement {
+  static get bodyTemplate(): string {
+    return '<button part="inner" type="button">Go</button><button part="other" type="button">More</button>'
+  }
+  static get stylesheet(): string {
+    return ':host { width: 160px; height: 40px; border-radius: 20px; }'
+  }
+}
+customElements.define('inner-stateful', Inner)
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -236,6 +248,52 @@ describe('the stateful base, in a real engine', () => {
     await userEvent.click(el)
     await sleep(900)
     expect(getComputedStyle(ring).opacity).toBe('0')
+  })
+
+  describe('a host whose only focus is inside its shadow root', () => {
+    const makeInner = (): { el: Inner; ring: HTMLElement; inner: HTMLElement; other: HTMLElement } => {
+      document.body.innerHTML = '<convey-system><inner-stateful></inner-stateful></convey-system>'
+      const el = document.querySelector('inner-stateful') as Inner
+      const root = el.shadowRoot!
+      return {
+        el,
+        ring: root.querySelector('.ring') as HTMLElement,
+        inner: root.querySelector('[part="inner"]') as HTMLElement,
+        other: root.querySelector('[part="other"]') as HTMLElement,
+      }
+    }
+    const opacity = (ring: HTMLElement) => Number.parseFloat(getComputedStyle(ring).opacity)
+
+    it('shows the ring for keyboard focus on the inner control and hides it on blur', async () => {
+      const { el, ring, inner } = makeInner()
+      expect(el.matches(':focus-visible')).toBe(false)
+      await userEvent.tab()
+      expect(el.shadowRoot!.activeElement).toBe(inner)
+      // The host itself is never :focus-visible here: that is the bug the ring used to have.
+      expect(el.matches(':focus-visible')).toBe(false)
+      await vi.waitFor(() => expect(opacity(ring)).toBe(1), { timeout: 3000, interval: 50 })
+      expect(ring.getBoundingClientRect().width).toBeCloseTo(el.getBoundingClientRect().width, 0)
+      inner.blur()
+      await vi.waitFor(() => expect(opacity(ring)).toBe(0), { timeout: 3000, interval: 50 })
+    })
+
+    it('keeps the ring while focus moves between two inner controls', async () => {
+      const { el, ring, other } = makeInner()
+      await userEvent.tab()
+      await vi.waitFor(() => expect(opacity(ring)).toBe(1), { timeout: 3000, interval: 50 })
+      await userEvent.tab()
+      expect(el.shadowRoot!.activeElement).toBe(other)
+      await frame()
+      await frame()
+      expect(opacity(ring)).toBe(1)
+    })
+
+    it('does not show it for a mouse press that focuses the inner button', async () => {
+      const { ring, inner } = makeInner()
+      await userEvent.click(inner)
+      await sleep(400)
+      expect(opacity(ring)).toBe(0)
+    })
   })
 
   it('squeezes while the pointer is down and releases on up', async () => {

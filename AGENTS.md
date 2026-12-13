@@ -1214,9 +1214,9 @@ invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<con
 `<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
 `npm test` passes: 1288 tests (1099 jsdom, 160 real-Chromium and 29 reduced-motion, the kinetic ones
 included), then the package check. The state model (`state.ts`, `state-motion.ts`, `stateful.ts`,
-`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the field, stepper, choice and hold extend it (see `docs/INPUTS.md`); the rest are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the field, stepper, choice and hold (`docs/INPUTS.md`) and the notice, sheet, menu and disclosure (`docs/OVERLAYS.md`) extend it; the rest are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 `input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the elements that
-extend `ConveyStatefulElement` are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+extend `ConveyStatefulElement` are listed above. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
 the emitted types pass the package check). The CI workflow runs the same commands.
@@ -1292,6 +1292,17 @@ Read .entire/agent-guide.md for this repository's workflow, source inspection, a
 @.entire/agent-guide.md
 <!-- entire-agent:end -->
 
+<!-- slider:begin -->
+## Slider parity notes (`<convey-slider>`, `docs/SLIDER.md`)
+
+`src/components/slider.ts` ports `ConveySlider.kt`'s pure functions 1:1 (`conveySlider*`, same numbers, tested with convey's own cases in
+`test/slider.test.ts`), `src/wiggle.ts` ports `ConveyWiggleRegistry` (ms and a clock function instead of `Duration`/`TimeSource`;
+`<convey-system>` provides one, else one per page). Web differences: pointer events with `touch-action` (`pan-y`/`pan-x` on the area,
+`none` on the handle) and no `preventDefault` for cross-axis drags, so scrolling parents scroll (a `pointercancel` ends the gesture);
+no `setProgress`; vertical length defaults to 240px; a locked attempt while `blocked` refuses by itself. The base gained three hooks for it
+(`defaultLean`, `motionStateFor`, `refreshMotion`) so a slider's own parts move instead of the whole host. Browser tests drive real touch
+through CDP (`test-browser/slider.scroll.test.ts`).
+<!-- slider:end -->
 ## Master-detail inventions (tranche C2)
 
 <!-- c2:begin -->
@@ -1353,3 +1364,26 @@ black-on-black language. `pages.yml` copies it beside the others. Checked in hea
 or page errors, no horizontal overflow at 390px and 1100px, full-page screenshots looked at); not checked on a real display
 or with a real touch.
 <!-- B4 navigation demo: end -->
+<!-- B3 overlays: begin -->
+## Overlays (parity tranche B3)
+
+`<convey-notice>`, `<convey-sheet>`, `<convey-menu>` (with `<convey-menu-item>`) and `<convey-disclosure>`
+(`notice.ts`, `sheet.ts`, `menu.ts`, `disclosure.ts`, shared `overlay-support.ts`) extend `ConveyStatefulElement`;
+everything is in [`docs/OVERLAYS.md`](docs/OVERLAYS.md), live in [`demo/overlays.html`](demo/overlays.html) (copied by
+`pages.yml`). Pure rules are convey's, ported 1:1 and tested with convey's own cases (`test/overlays.test.ts`);
+browser tests with a reduced-motion twin are `test-browser/overlays*.test.ts`.
+
+Parity notes: `title` is `heading` (the web's `title` is a tooltip); the base's `label` is the words for the
+state, so a trigger's or item's text is `label` the attribute and `labelText` the property. Heights take px
+(`conveyMenuControlHeight(52)`), since the web's density is `--convey-control-height`, not an enum. Callbacks are
+events and the page owns `open`/`expanded` (`convey-dismiss`, `convey-expanded-change`, `convey-toggle`), with `auto` to
+apply them; `onBlockedPress` is the base's `convey-refuse`, `onBlockedDismiss` is `convey-blocked-dismiss` (cancelable;
+by default the sheet refuses, shaking without leaving `yielding`). Items are `<convey-menu-item>` elements, not a
+list. The menu popup is a popover (top layer) placed with `conveyMenuPopupOffset`; arrow keys, Home/End and Escape are
+custom here (Kotlin leaves traversal to the platform). Springs drive one registered number property per element
+(`--cv-sheet-p`, `--cv-menu-open`, ...) and CSS derives the stagger from it (`staggerCss` is `conveyStaggerProgress`);
+the notice's, disclosure's and caption's height is `--cv-natural` (a `ResizeObserver`) times the fraction. The sheet
+focuses itself on open, returns focus on close and does not trap Tab or set `aria-modal` (as convey). The notice turns
+the base's reason announcement off because its message is the live region. Not checked: a real screen reader, touch,
+a display beyond screenshots.
+<!-- B3 overlays: end -->

@@ -162,11 +162,16 @@ from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/sta
 The first elements built on it, `<convey-field>`, `<convey-stepper>`, `<convey-choice>` and `<convey-hold>`: [docs/INPUTS.md](docs/INPUTS.md). Live: [demo/inputs.html](demo/inputs.html).
 
 The navigation elements `<convey-tabs>`, `<convey-rail>`, `<convey-fab>` and `<convey-morph-control>`: [docs/NAVIGATION.md](docs/NAVIGATION.md). Live: [demo/navigation.html](demo/navigation.html).
+The overlays, `<convey-notice>`, `<convey-sheet>`, `<convey-menu>` and `<convey-disclosure>`: [docs/OVERLAYS.md](docs/OVERLAYS.md). Live: [demo/overlays.html](demo/overlays.html).
 
 `<convey-tell>` and `<convey-input-message>`; the field, stepper, choice, hold, notice, sheet, menu, disclosure,
 tabs, rail, fab, morph control and slider are still to come. Motion honours `ConveyMotionPolicy` and
 `prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
 from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
+
+<!-- slider:begin -->
+`<convey-slider>`: value, orientation, locked ranges, no-jump touch, idle wiggle: [docs/SLIDER.md](docs/SLIDER.md). Live: [demo/slider.html](demo/slider.html).
+<!-- slider:end -->
 
 ## Typeface
 

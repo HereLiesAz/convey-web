@@ -157,6 +157,35 @@ export class ConveyStatefulElement extends ConveyElementBase {
     return conveyStateDescription(this.state, this.labels)
   }
 
+  /**
+   * Whether the base's polite live region speaks the reason (`blocked`/`refused` words) when it appears.
+   * Default true. An element whose own text already is a live region (the notice) turns it off so the
+   * words are not spoken twice.
+   */
+  protected get announcesReason(): boolean {
+    return true
+  }
+
+  /** How far a blocked element leans when no `lean` attribute says (px). Default: the engine's. */
+  protected get defaultLean(): number | undefined {
+    return undefined
+  }
+
+  /**
+   * The state the host's own motion (lean, squeeze, shake, overshoot, fill) is driven by. Default:
+   * the element's state, or `pressed` while a finger is down on it. An element whose own parts move
+   * instead of the whole (a slider's handle) maps the states it does not want the host to play to
+   * `rest`. Call `refreshMotion()` when what this reads changes without the state changing.
+   */
+  protected motionStateFor(state: ConveyState, pressing: boolean): ConveyState {
+    return pressing && state !== ConveyState.Pressed ? ConveyState.Pressed : state
+  }
+
+  /** Brings the host's motion in line with `motionStateFor` again. */
+  protected refreshMotion(): void {
+    this.#motion?.update(this.#motionState())
+  }
+
   /** Called after the `state` changed (including the first read on connect, with `previous === state`). */
   protected stateChanged(_state: ConveyState, _previous: ConveyState): void {}
 
@@ -316,12 +345,11 @@ export class ConveyStatefulElement extends ConveyElementBase {
   #lean(): number | undefined {
     const raw = this.getAttribute('lean')
     const n = raw === null ? NaN : Number.parseFloat(raw)
-    return Number.isFinite(n) ? n : undefined
+    return Number.isFinite(n) ? n : this.defaultLean
   }
 
   #motionState(): ConveyState {
-    const state = this.state
-    return this.#pressing && state !== ConveyState.Pressed ? ConveyState.Pressed : state
+    return this.motionStateFor(this.state, this.#pressing)
   }
 
   /** Brings motion, semantics and the live region in line with `state` and `labels`. */
@@ -338,7 +366,7 @@ export class ConveyStatefulElement extends ConveyElementBase {
     this.publishSemantics()
 
     const reason = this.reason
-    if (!initial) {
+    if (!initial && this.announcesReason) {
       if (reason === null) {
         if (this.#announcedReason !== null) clearAnnouncements(this.#live)
       } else if (reason !== this.#announcedReason || (state === ConveyState.Refused && changed)) {

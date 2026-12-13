@@ -323,6 +323,22 @@ export {
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
 
+// -- Slider (parity with convey's ConveySlider, see docs/SLIDER.md) --
+export { ConveyWiggleRegistry, sharedWiggleRegistry, provideWiggleRegistry, nearestWiggleRegistry, conveyWiggleWaitMillis, CONVEY_WIGGLE_MIN_WAIT_MS, CONVEY_WIGGLE_MAX_WAIT_MS } from './wiggle.js'
+export {
+  ConveySliderElement, ConveySliderJobs,
+  conveySliderNormalizeLocks, conveySliderSnap, conveySliderResolve, conveySliderFraction, conveySliderValueAt,
+  conveySliderKeyDelta, conveySliderElasticPx, conveySliderIsFullyBlocked, conveySliderStateDescription,
+  conveySliderTellPlays, conveySliderDecimals, conveySliderDefaultLabel, conveySliderSteps,
+  conveySliderTitleAtMinEnd, conveySliderHandleCentre, conveySliderTitleCentre, conveySliderAlong,
+  CONVEY_SLIDER_TELL_LIMIT, CONVEY_SLIDER_ELASTIC_MAX_PX, CONVEY_SLIDER_TELL_TRAVEL_PX, CONVEY_SLIDER_WIGGLE_TRAVEL_PX,
+  CONVEY_SLIDER_LOCK_BAND_PX, CONVEY_SLIDER_DEFAULT_LENGTH_PX, CONVEY_SLIDER_TELL_DELAY_MS, CONVEY_SLIDER_HELD_SCALE,
+  CONVEY_SLIDER_TOUCH_SLOP_PX,
+} from './components/slider.js'
+export type {
+  ConveySliderRange, ConveySliderResolution, ConveySliderPoint, ConveySliderOrientation, ConveySliderTitle,
+  ConveySliderChangeDetail, ConveySliderLockedDetail, ConveySliderWiggleDetail,
+} from './components/slider.js'
 // -- Inputs: the field, stepper, choice and hold (see docs/INPUTS.md) --
 export { ConveyFieldElement, conveyFieldLook, conveyFieldAcceptsInput } from './field.js'
 export type { ConveyFieldLook } from './field.js'
@@ -522,3 +538,35 @@ export { ConveyFabElement, ConveyFabActionElement, FAB_COLOR_SPRING, FAB_ACTIONS
 export type { ConveyFabAction } from './fab.js'
 export { ConveyMorphControlElement } from './morph-control.js'
 // ── end B4 ──
+// -- B3 overlays: notice, sheet, menu, disclosure (see docs/OVERLAYS.md): begin --
+export { focusShowsRing } from './state-motion.js'
+export {
+  ConveyNoticeElement, ConveyNoticeLooks,
+  noticeLook, noticeText, noticeEscalationDelay, noticeMotionState, noticeAssertive, noticeStateDescription,
+  noticeAction, noticeDotVisible, noticeDotDescription,
+} from './notice.js'
+export type { ConveyNoticeLook, ConveyNoticeAction } from './notice.js'
+export {
+  ConveySheetElement, SHEET_DEFAULT_ORIGIN, SHEET_ARRIVAL_SHARE,
+  conveySheetDismissAction, conveySheetRevealRadius, conveySheetOriginPx, conveySheetStateDescription, parseSheetOrigin,
+} from './sheet.js'
+export type { ConveySheetDismissAction, ConveySheetPoint, ConveySheetBox } from './sheet.js'
+export {
+  ConveyMenuElement, ConveyMenuItemElement,
+  conveyMenuCanOpen, conveyMenuTriggerAction, conveyMenuShouldToggle, conveyMenuItemAction, conveyMenuItemGlyph,
+  conveyMenuItemReason, conveyMenuItemStateDescription, conveyMenuTriggerDescription, conveyMenuControlHeight,
+  conveyMenuRiseDp, conveyMenuPopupOffset,
+} from './menu.js'
+export type {
+  ConveyMenuDirection, ConveyMenuItem, ConveyMenuTriggerAction, ConveyMenuItemAction, ConveyMenuGlyph, ConveyMenuRect,
+} from './menu.js'
+export {
+  ConveyDisclosureElement,
+  conveyDisclosurePhase, conveyDisclosurePress, conveyDisclosureCaption, conveyDisclosureStateDescription,
+  conveyDisclosureHeaderHeight, conveyDisclosureToggle,
+} from './disclosure.js'
+export type { ConveyDisclosurePhase, ConveyDisclosureAction } from './disclosure.js'
+export {
+  conveyPressedMotionState, conveyStaggerProgress, conveyStaggerTerms, ConveyDensityHeights,
+} from './overlay-support.js'
+// -- B3 overlays: end --
