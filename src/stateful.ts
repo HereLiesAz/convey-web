@@ -341,12 +341,6 @@ export class ConveyStatefulElement extends ConveyElementBase {
 
   #motionState(): ConveyState {
     return this.motionStateFor(this.state, this.#pressing)
-    return Number.isFinite(n) ? n : undefined
-  }
-
-  #motionState(): ConveyState {
-    const state = this.state
-    return this.#pressing && state !== ConveyState.Pressed ? ConveyState.Pressed : state
   }
 
   /** Brings motion, semantics and the live region in line with `state` and `labels`. */
