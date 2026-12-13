@@ -6,6 +6,7 @@ import { ConveyEscortRegistry, provideEscortRegistry } from './escort.js'
 import { ConveyOriginRegistry, provideOriginRegistry } from './enter.js'
 import { ConveyEmploymentRegistry, provideEmploymentRegistry } from './employment.js'
 import { ConveyActRegistry, provideActRegistry } from './act-registry.js'
+import { ConveyPracticeRegistry, providePracticeRegistry } from './practice.js'
 import { ConveyShapeSets, parseShapeSet, shapeSetVariables, type ConveyShapeSet } from './tokens/shape.js'
 import { cssVariables, resolvePalette, colorRoleOf, ConveyColor, type ConveyColorRole } from './tokens/color.js'
 
@@ -67,6 +68,7 @@ export class ConveySystemElement extends ConveyElementBase {
   #originRegistry = new ConveyOriginRegistry()
   #employmentRegistry = new ConveyEmploymentRegistry()
   #actRegistry = new ConveyActRegistry()
+  #practiceRegistry = new ConveyPracticeRegistry()
   #grammar: ConveyGrammar = ConveyGrammar.Default
   #shape: ConveyShapeSet | undefined
   #palette: Readonly<Record<string, string>> | undefined
@@ -84,6 +86,7 @@ export class ConveySystemElement extends ConveyElementBase {
     provideOriginRegistry(this, this.#originRegistry)
     provideEmploymentRegistry(this, this.#employmentRegistry)
     provideActRegistry(this, this.#actRegistry)
+    providePracticeRegistry(this, this.#practiceRegistry)
     this.#syncEnforce()
     this.#syncStyle()
   }
@@ -137,6 +140,11 @@ export class ConveySystemElement extends ConveyElementBase {
 
   get employmentRegistry(): ConveyEmploymentRegistry {
     return this.#employmentRegistry
+  }
+
+  /** What `<convey-tell>` counts its uses in on this surface (convey's `LocalConveyPracticeRegistry`). */
+  get practiceRegistry(): ConveyPracticeRegistry {
+    return this.#practiceRegistry
   }
 
   /** Every `<convey-offer act>` on this surface, with its act. */
