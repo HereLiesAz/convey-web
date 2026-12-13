@@ -291,3 +291,45 @@ export {
   accentWeightFor,
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
+
+// --- Tranche C1: the commitment elements (Ledger, Checkpoint, Staging, Seal, Receipt, Sweep) ---
+export { ConveyLedgerElement, ConveyLedgerState, ConveyLedgerJobs, conveyLedgerSummary } from './ledger.js'
+export type { ConveyLedgerEntry } from './ledger.js'
+export {
+  ConveyCheckpointElement,
+  ConveyCheckpointState,
+  ConveyCheckpointJobs,
+  conveyCheckpointBadge,
+  conveyCheckpointStateDescription,
+  conveyCheckpointTone,
+} from './checkpoint.js'
+export type { ConveyCheckpointStage } from './checkpoint.js'
+export {
+  ConveyStagingElement,
+  ConveyStagingState,
+  ConveyStagingJobs,
+  conveyStagingPartition,
+  conveyStagingAnnouncement,
+  conveyStagingHeldLabel,
+} from './staging.js'
+export type { ConveyStagingItem, ConveyStagingResolveDetail } from './staging.js'
+export {
+  ConveySealElement,
+  ConveySealState,
+  ConveySealJobs,
+  conveySealDurationMillis,
+  conveySealProgress,
+  SEAL_STEP_MS,
+} from './seal.js'
+export type { ConveySealDetail, ConveySealInertia } from './seal.js'
+export {
+  ConveyReceiptElement,
+  ConveyReceiptState,
+  ConveyReceiptJobs,
+  conveyReceiptDescription,
+  conveyReceiptShowsUndo,
+} from './receipt.js'
+export type { ConveyReceiptPhase } from './receipt.js'
+export { ConveySweepElement, ConveySweepState, ConveySweepJobs, conveySweepRowPadding, conveySweepFrontRadius } from './sweep.js'
+export type { ConveyPosture, ConveySweepSeed, ConveySweepFrontPhase, ConveySweepChangeDetail } from './sweep.js'
+// --- end Tranche C1 ---

@@ -212,6 +212,8 @@ checked into the Kotlin repo); it matches the sibling's data on all but 10 refin
 [`src/kinetic/data/README.md`](src/kinetic/data/README.md) for the honest current-state
 accounting.
 
+Commitment elements (`<convey-ledger>`, `<convey-checkpoint>`, `<convey-staging>`, `<convey-seal>`, `<convey-receipt>`, `<convey-sweep>`): [docs/INVENTIONS-C1.md](docs/INVENTIONS-C1.md), live in [demo/inventions-c1.html](demo/inventions-c1.html).
+
 ## License
 
 [Apache License 2.0](LICENSE).
