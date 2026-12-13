@@ -1,4 +1,6 @@
-import { ConveyElementBase } from '../base.js'
+import { ConveyStatefulElement } from '../stateful.js'
+import { ConveyState } from '../state.js'
+import { evolvedStateLabel } from '../evolved.js'
 import { upgradeProperties } from '../upgrade.js'
 import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColorVar } from '../tokens/color.js'
@@ -35,6 +37,15 @@ import {
  * change that). A disabled ancestor `<fieldset>` disables it exactly as its own `disabled`
  * attribute does.
  *
+ * **States** (`state`, `labels`, convey's switch). The switch renders the state it is handed. `yielding`: the
+ * thumb stretches half its width toward the side it is travelling to while the write lands, and a press does
+ * nothing. `blocked`: the switch leans; a press does not toggle it and fires no `convey-change`, it refuses
+ * (`convey-refuse`, one shake). `refused`: one shake. Whatever the state, the word for it in `labels` is drawn
+ * beside the switch (14px, weight 800) and published as `aria-description`: `yielding`/`blocked`/`refused`/
+ * `settled`, else `labels.selected` while checked and `labels.rest` while not (so "On"/"Off" are those two
+ * labels), nothing when there are none. It sits after the track, before slotted text. `disabled` is still the
+ * one way to say "cannot be used at all"; `blocked` is the way to say "not yet", and the one to reach for.
+ *
  * `checked` is both an attribute and a settable property (setting it writes the attribute, the
  * single source of truth).
  *
@@ -52,25 +63,24 @@ import {
  * state. `auto` is the named opt-out for plain markup: the switch toggles itself first (and
  * also fires native `input` and `change`), which is what an ordinary `<form>` needs.
  */
-export class ConveySwitchElement extends ConveyElementBase {
+export class ConveySwitchElement extends ConveyStatefulElement {
   static formAssociated = true
 
   static get observedAttributes(): string[] {
-    return ['checked', 'disabled', 'value', 'track-width', 'track-height', 'thumb-size']
+    return [...ConveyStatefulElement.observedAttributes, 'checked', 'disabled', 'value', 'track-width', 'track-height', 'thumb-size']
   }
 
   #track!: HTMLElement
   #thumb!: HTMLElement
+  #word!: HTMLElement
   #gate: ConveyGate | null = null
   #internals: ElementInternals | undefined
   #defaultChecked: boolean | undefined
   #formDisabled = false
 
-  constructor() {
-    super()
-    const shadow = this.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `
-      <style>
+  static get stylesheet(): string {
+    // The switch keeps its own focus ring on the track and has no yield fill (convey's is transparent).
+    return `
         :host { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
         :host([disabled]), :host(:disabled) { opacity: 0.5; pointer-events: none; }
         :host(:focus-visible) { outline: none; }
@@ -82,13 +92,32 @@ export class ConveySwitchElement extends ConveyElementBase {
           align-items: center;
           flex: none;
         }
-        .thumb { ${followShape('control', '50%')} }
-      </style>
+        .thumb { ${followShape('control', '50%')} flex: none; }
+        .word { font-size: 14px; font-weight: 800; letter-spacing: 0.06px; color: ${ConveyColorVar.OnSurface}; }
+        .word:empty { display: none; }
+      .body { display: contents; }
+      .fillbox, .ring { display: none; }
+    `
+  }
+
+  static get bodyTemplate(): string {
+    return `
       <span class="track" part="track" aria-hidden="true"><span class="thumb" part="thumb"></span></span>
+      <span class="word" part="word" aria-hidden="true"></span>
       <slot></slot>
     `
+  }
+
+  protected override get defaultLean(): number {
+    return 8
+  }
+
+  constructor() {
+    super()
+    const shadow = this.shadowRoot!
     this.#track = shadow.querySelector('.track')!
     this.#thumb = shadow.querySelector('.thumb')!
+    this.#word = shadow.querySelector('.word')!
     try {
       this.#internals = this.attachInternals?.()
     } catch {
@@ -110,10 +139,21 @@ export class ConveySwitchElement extends ConveyElementBase {
     this.#syncDisabled()
     this.#applyGeometry()
     this.#applyState(false)
+    super.connectedCallback()
+  }
+
+  protected override stateChanged(state: ConveyState, previous: ConveyState): void {
+    if (this.isConnected) this.#applyState(state !== previous)
+  }
+
+  protected override labelsChanged(): void {
+    if (this.isConnected) this.#applyState(false)
   }
 
   attributeChangedCallback(name: string): void {
+    super.attributeChangedCallback(name)
     if (!this.isConnected) return
+    if (name === 'state' || name === 'labels' || name === 'lean') return
     if (name === 'checked') this.#applyState(true)
     else if (name === 'disabled') this.#syncDisabled()
     else if (name === 'value') this.#syncForm()
@@ -200,24 +240,46 @@ export class ConveySwitchElement extends ConveyElementBase {
     // The thumb has padding on both sides, so it travels the track's width less its height
     // (track - thumb - 2 * ((track height - thumb) / 2)); calc() keeps any unit exact.
     const travel = checked ? `calc(${trackWidth} - ${trackHeight})` : '0px'
+    // Yielding: the thumb grows by half its width toward the side it is travelling to (convey's `switchThumbStretch`).
+    const stretch = this.state === ConveyState.Yielding ? 0.5 : 0
+    const { thumbSize } = this.#dims()
+    const thumbWidth = `calc(${thumbSize} * ${1 + stretch})`
+    const thumbShift = checked && stretch > 0 ? `calc(${travel} - ${thumbSize} * ${stretch})` : travel
+    this.#word.textContent = this.#wordFor(checked)
 
     const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
     const options = { duration: durationMs, easing, animate }
     animateChange(this.#track, ['backgroundColor'], () => (this.#track.style.backgroundColor = trackColor), options)
     animateChange(
       this.#thumb,
-      ['backgroundColor', 'transform'],
+      ['backgroundColor', 'transform', 'width'],
       () => {
         this.#thumb.style.backgroundColor = thumbColor
-        this.#thumb.style.transform = `translateX(${travel})`
+        this.#thumb.style.transform = `translateX(${thumbShift})`
+        this.#thumb.style.width = thumbWidth
       },
       options,
     )
   }
 
+  /** The word drawn beside the switch (convey's `switchLabel`), or empty for none. */
+  #wordFor(checked: boolean): string {
+    const state = this.state
+    const labels = this.labels
+    const said = state === ConveyState.Residue ? null : evolvedStateLabel(state, labels)
+    return said ?? (checked ? (labels.selected ?? labels.rest) : labels.rest) ?? ''
+  }
+
   #toggle(): void {
     if (this.#disabled()) return
     const gate = this.#gate
+    if (this.state === ConveyState.Blocked) {
+      // Not yet: refuse in place (the base shakes, says why and fires `convey-refuse`), then escort if there is a gate.
+      this.handlePress()
+      if (gate !== null && !gate.isSatisfied()) void nearestEscortRegistry(this)?.escortTo(gate.identity)
+      return
+    }
+    if (!this.acceptsAct) return
     if (gate !== null && !gate.isSatisfied()) {
       void this.#refuseAndEscort(gate.identity)
       return

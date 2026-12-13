@@ -135,7 +135,9 @@ pass `ConveyColorVar` as the second argument to get the `var()` form the element
   slightly bluer, text a touch warmer. Overriding is unchanged (custom properties, `palette`, `resolvePalette`).
   Convey states that every container/on pair of `containerFor`/`contentFor` meets WCAG AA (4.5:1); a unit test asserts it.
 - **No tone.** convey's `ConveyTone.Mono`/`Accent` has no counterpart here; selected fills use the palette's
-  `SecondaryContainer` and `Primary` as they did.
+  `SecondaryContainer` and `Primary` as they did. The one exception is the new `selected` *state* of the chip, card
+  and avatar ([STATES.md](STATES.md)): convey wears its tone there, and the default tone (Mono) is `OnSurface` with
+  `Surface` on it, so that is what they wear.
 - **Canvas and SVG.** An element that paints to a canvas or an SVG attribute cannot read a custom property;
   none in this library does today.
 
@@ -155,7 +157,10 @@ an interactive chip sits inside a touch-target box that is larger than it:
 ~~~
 <convey-chip>                      host (inline-block)
   .target   (part="target")        at least 48dp x 48dp when clickable or removable; clicks here activate the chip
-    .chip   (part="chip")          the visible chip: fill, corners, outline, focus ring
+    .collapse (part="collapse")    wraps the chip; it is what narrows to nothing in the `residue` state
+      .chip   (part="chip")        the visible chip: fill, corners, outline, focus ring, and the lean, squeeze,
+                                   shake and yield fill of its state (the touch target never moves)
+    .undo   (part="undo")          the Undo button, shown only while `residue`
 ~~~
 
 A border you put on `<convey-chip>` itself rings the host, which is the box, not the chip. The same

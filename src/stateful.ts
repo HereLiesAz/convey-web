@@ -21,7 +21,7 @@ import { ConveyColorVar } from './tokens/color.js'
 
 /**
  * The shared base the stateful elements (field, stepper, choice, hold, notice, sheet, menu,
- * disclosure, tabs, rail, fab, morph control, slider) extend: convey's "an element takes the nine
+ * disclosure, tabs, rail, fab, morph control, slider, chip, switch, card, badge, avatar) extend: convey's "an element takes the nine
  * states in place" as one class. It owns what every one of them does the same way, and nothing
  * that is theirs:
  *
