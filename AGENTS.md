@@ -187,6 +187,14 @@ against a build (no console or page errors, a full-page screenshot looked at: th
 control with its reason arriving, the yielding fill at the trailing edge, the ghost finger on the row); not
 checked at 390px by eye, on a real display, or with a real touch swipe.
 
+<!-- B2 inputs demo: begin -->
+[`demo/inputs.html`](demo/inputs.html) is the fifth page: the field (Enter checks the address in place: yielding,
+then settled or refused), the stepper (refused at either end, each change a write), the choice (many-of and one-of
+with a blocked option, switchable) and the hold (confirm, check, collapse, Undo), in the same black-on-black language.
+`pages.yml` copies it beside the others. Checked in headless Chromium against a build (no console or page errors, a
+full-page screenshot looked at); not checked at 390px by eye, on a real display, or with a real touch hold.
+<!-- B2 inputs demo: end -->
+
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
 with any static file server — opening it via `file://` won't work, since module scripts require
@@ -920,6 +928,47 @@ element. One inconsistency remains and is known: convey says every refusal in th
 field) still plays its earlier equal-time -6/6/0 on the `refuse` spec's easing. Same duration and amplitude;
 unifying them changes the tested motion of six elements, so it is left for the element changes to do.
 
+<!-- B2 inputs: begin -->
+The inputs, the first elements built on `ConveyStatefulElement` (tranche B of the parity plan), detailed in
+[`docs/INPUTS.md`](docs/INPUTS.md); they port convey's `ConveyField.kt`, `ConveyStepper.kt`, `ConveyChoice.kt` and
+`ConveyHold.kt`:
+
+- `field.ts` — `<convey-field>`: a real `<input>` (read-only, never `disabled`, while blocked or yielding) with a label
+  that travels up, a bar that fills and breathes while yielding, a check when settled, the error colour when refused,
+  and the reason said in place by a `<convey-input-message>`. `conveyFieldLook` and `conveyFieldAcceptsInput` are
+  convey's pure functions (the submit rule, the reason and the description are `state.ts`'s). Form-associated.
+- `stepper.ts` — `<convey-stepper>`: `stepperResolve`, `stepperRollDirection`, `stepperMessage`, `stepperDescription`
+  and `stepperRangeSteps` are convey's logic 1:1; an ARIA spin button with a rolling number, refused at a limit with
+  the limit in words, a yield bar along its bottom edge.
+- `choice.ts` — `<convey-choice>` and `<convey-option>`: the five pure functions (`conveyChoiceOptionBlocked`,
+  `conveyChoiceOptionReason`, `conveyChoiceTap`, `conveyChoiceCoerceSelection`, `conveyChoiceRowMotion`); a radio group
+  (round marks) or a checkbox group (square marks), each blocked row carrying its reason, with its own lean, lock
+  and shake.
+- `hold.ts` — `<convey-hold>`: `holdPressDecision`, `holdProgress`, `ConveyHoldTimer` and the words, convey's logic 1:1;
+  the fill is driven by the real elapsed time, release early springs back, completion confirms once, then a check, then
+  a collapse that leaves an Undo.
+- `input-support.ts` — internal: `meaningTiming`, `attachPressSqueeze`, `animateTogether` and the focus-ring CSS the four
+  share. Not exported from the package entry point.
+
+**Parity notes (the inputs).** Where this port differs from convey on purpose: callbacks are events
+(`convey-change`, `convey-confirm`, `convey-cancel`, `convey-undo`, `convey-submit`, `convey-refuse`); the stepper and
+the choice are controlled like `<convey-switch>` (they ask for the change and do not make it) with an `auto` opt-out for
+plain markup; the stepper and the hold show `refused` themselves on a refused press where convey's caller does it in
+`onRefused`; the stepper's yield bar is the engine's looping fill where convey draws a bar that fills once and holds;
+a settled field plays the engine's overshoot on the whole element (convey draws a settled field's box at `Rest`), and
+the field, the stepper and the choice do not squeeze as a whole (their buttons and rows do, as convey's `conveyPress`
+does); there is no density lever on the web (the control height is `--convey-control-height`, 52px, never under 48px);
+the stepper's number is the focusable ARIA `spinbutton` with the buttons out of the tab order, where convey's buttons
+are focusable and the value is a progress range; the choice's arrow keys move focus and Space or Enter chooses, where
+the ARIA radio pattern chooses on the arrow (so a blocked option can be reached and heard without being refused); each
+element draws its own focus ring inside the part that holds focus, because the base's ring listens on the host and a
+host that only contains the focus is `:focus` but not `:focus-visible` in Chromium, so the base's ring would never
+show for a field's input or a hold's button; the hold's long-click accessibility action has no web equivalent, so a
+click that did not come from a pointer or key press (assistive activation) confirms directly, and `hold-millis` is a
+safety duration that reduced motion does not shorten (the fill still advances under reduced motion, it is progress);
+the reason said in place is `aria-hidden` on the visible message and spoken once by the base's live region.
+<!-- B2 inputs: end -->
+
 And the remaining supporting primitives, completing `convey`'s enforcement/motion vocabulary:
 
 - `affordance.ts` — `ConveyAffordance`/`applyConveyAffordance`/`<convey-affordance>`:
@@ -1165,6 +1214,7 @@ invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<con
 `<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
 `npm test` passes: 1288 tests (1099 jsdom, 160 real-Chromium and 29 reduced-motion, the kinetic ones
 included), then the package check. The state model (`state.ts`, `state-motion.ts`, `stateful.ts`,
+`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the field, stepper, choice and hold extend it (see `docs/INPUTS.md`); the rest are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 `input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the elements that
 extend `ConveyStatefulElement` are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
