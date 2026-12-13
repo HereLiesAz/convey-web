@@ -1,0 +1,24 @@
+{
+  "repository": "HereLiesAz/convey-web",
+  "repository_id": "1352170302",
+  "workflow_path": ".github/workflows/build.yml",
+  "execution_repository": "HereLiesAz/workflows",
+  "run_id": "49178954657",
+  "attempt": "1",
+  "created_at": "2026-12-13T23:28:51Z",
+  "conclusion": "success",
+  "target_sha": "2993cb76d125f7858ad618301cc1820c1662b3e7",
+  "target_ref": "main",
+  "event": "workflow_dispatch",
+  "archive": {
+    "status": "complete",
+    "bytes": 72215,
+    "parts": [
+      {
+        "name": "logs.zip",
+        "bytes": 72215,
+        "sha": "9cd5828f414de96776b57aa214cc352b01cc9aee"
+      }
+    ]
+  }
+}
