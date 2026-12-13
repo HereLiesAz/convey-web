@@ -53,7 +53,5 @@ documented gaps against convey:
 
 - Graft is the state, the relocation function and the seam only: convey's ghost outline and banner are
   documented there but drawn nowhere.
-- The reference palette keeps this library's earlier hex values, not convey 0.8.9's M3 baseline steps, so
-  the default look did not change.
 - Several tests were made robust against slower CI runners (waiting for the redraw or for animations to
   settle instead of a fixed sleep). Assertions and tolerances are unchanged.

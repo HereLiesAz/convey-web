@@ -20,7 +20,7 @@ import {
   shapeSetVariables,
   shapeVariables,
 } from '../src/tokens/shape.js'
-import { ConveyColor, ConveyColorVar, colorRoleOf, cssVariables, resolvePalette } from '../src/tokens/color.js'
+import { ConveyColor, ConveyColorVar, colorRoleOf, containerFor, contentFor, cssVariables, resolvePalette } from '../src/tokens/color.js'
 import type { ConveySystemElement } from '../src/system.js'
 
 afterEach(() => {
@@ -175,6 +175,48 @@ describe('palette', () => {
       expect(ConveyColorVar[role]).toBe(`var(${cssVariables[role]}, ${ConveyColor[role]})`)
     }
     expect(ConveyColorVar.OnSurfaceVariant).toBe('var(--convey-on-surface-variant, #CAC4D0)')
+  })
+
+  it('matches convey 0.8.9\'s ConveyColor.kt value for every role', () => {
+    expect(ConveyColor).toEqual({
+      Primary: '#D0BCFF', OnPrimary: '#381E72', PrimaryContainer: '#4F378B', OnPrimaryContainer: '#EADDFF',
+      PrimaryFixed: '#EADDFF', PrimaryFixedDim: '#D0BCFF',
+      Secondary: '#CCC2DC', OnSecondary: '#332D41', SecondaryContainer: '#4A4458', OnSecondaryContainer: '#E8DEF8',
+      Tertiary: '#EFB8C8', OnTertiary: '#492532', TertiaryContainer: '#633B48', OnTertiaryContainer: '#FFD8E4',
+      Error: '#F2B8B5', OnError: '#601410', ErrorContainer: '#8C1D18', OnErrorContainer: '#F9DEDC',
+      Warning: '#FFCA85', OnWarning: '#4A2F00', WarningContainer: '#6B4700', OnWarningContainer: '#FFDDB3',
+      Success: '#A6D6A6', OnSuccess: '#0F3D14', SuccessContainer: '#255128', OnSuccessContainer: '#C2F0C2',
+      Surface: '#141218', SurfaceDim: '#141218', SurfaceBright: '#3B383E', OnSurface: '#E6E0E9',
+      SurfaceVariant: '#49454F', OnSurfaceVariant: '#CAC4D0',
+      SurfaceContainerLowest: '#0F0D13', SurfaceContainerLow: '#1D1B20', SurfaceContainer: '#211F26',
+      SurfaceContainerHigh: '#2B2930', SurfaceContainerHighest: '#36343B',
+      Outline: '#938F99', OutlineVariant: '#49454F',
+      InverseSurface: '#E6E0E9', InverseOnSurface: '#322F35', InversePrimary: '#6750A4',
+      Scrim: '#000000', Shadow: '#000000',
+    })
+  })
+
+  it('lightens the containers with elevation', () => {
+    const sum = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16)
+    const steps = ['SurfaceContainerLowest', 'SurfaceContainerLow', 'SurfaceContainer', 'SurfaceContainerHigh', 'SurfaceContainerHighest'] as const
+    for (let i = 1; i < steps.length; i++) expect(sum(ConveyColor[steps[i]])).toBeGreaterThan(sum(ConveyColor[steps[i - 1]]))
+  })
+
+  it('meets WCAG AA (4.5:1) for every weight\'s content on its container, as convey asserts', () => {
+    const channel = (v: number) => {
+      const c = v / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    }
+    const luminance = (hex: string) =>
+      0.2126 * channel(parseInt(hex.slice(1, 3), 16)) + 0.7152 * channel(parseInt(hex.slice(3, 5), 16)) + 0.0722 * channel(parseInt(hex.slice(5, 7), 16))
+    const contrast = (a: string, b: string) => {
+      const [la, lb] = [luminance(a), luminance(b)]
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+    }
+    const weights = ['heroic', 'primary', 'secondary', 'tertiary', 'supporting'] as const
+    for (const w of weights) expect(contrast(containerFor(w), contentFor(w)), w).toBeGreaterThanOrEqual(4.5)
+    expect(new Set(weights.map((w) => containerFor(w))).size).toBe(weights.length)
+    expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 2)
   })
 
   it('has every role convey\'s ConveyPalette has', () => {

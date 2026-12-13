@@ -245,7 +245,7 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   what every element paints with, so `<convey-system palette>` (or the custom properties set in CSS)
   recolours them with no change to the default. `resolvePalette` applies overrides by role.
   `containerFor`/`contentFor` take a palette as their second argument (default the reference).
-  The role list is convey's `ConveyPalette`'s (it gained `SurfaceDim`, `SurfaceBright`, `SurfaceContainerLowest`).
+  The values and the role list are convey's `ConveyColor`/`ConveyPalette`'s (palette matches convey 0.8.9).
 - `tokens/size.ts` — `ConveySize`: the same spacing/component/elevation/stroke scale, in `rem`
   (not `px`) — `rem` is the web's own density-independent unit, the direct analog of Compose's
   `dp`; every value is `dp / 16`.
@@ -377,8 +377,8 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `<convey-system>` writes no styles). Detailed in [`docs/STYLE.md`](docs/STYLE.md), including the
   parity notes: `Circle` as a control is `999px` (CSS `50%` is an ellipse on a wide box); `Squircle`'s `35%`
   is per axis here, where Compose's is of the shorter side, so `organic` flattens wide boxes; a chamfer
-  (`clip-path`) clips the focus ring on the same element; the reference palette keeps this library's
-  hex values rather than convey 0.8.9's M3 baseline steps (so the default look does not move); there is no
+  (`clip-path`) clips the focus ring on the same element; the reference palette matches convey 0.8.9
+  (every role's value); there is no
   `ConveyTone`; `<convey-list-item>` has no state fill, so its family shape is not visible by default;
   `<convey-top-bar>` and `<convey-scrub-field>` follow no family, as their Kotlin counterparts do not.
 
@@ -1177,8 +1177,10 @@ Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `Convey
   `test-browser/inventions-c4.test.ts`, and the reduced-motion twin `inventions-c4.reduced.test.ts`.
 - Parity notes (see the doc): Scope is a `button` only while compressed (a button cannot hold a field),
   a `group` otherwise; Nucleation adds Escape and takes its seed in viewport coordinates; Graft ports the
-  state, `conveyGraftRelocate` and the seam only, because convey's ghost outline and riding banner are
-  described in its kdoc but drawn by nothing; touch targets reach 44 px; shapes and colours follow
+  state, `conveyGraftRelocate` and the seam, and the web adds `<convey-graft-ghost>` and
+  `<convey-graft-banner>` beyond convey: its kdoc describes the ghost outline and the viewport-edge
+  banner but draws neither and has no `ConveyGraftBanner` (convey documents it but does not draw it;
+  the web does; tests in `test/graft-ghost-banner.test.ts`, `test-browser/graft*.test.ts`); touch targets reach 44 px; shapes and colours follow
   `<convey-system>`. Checked by hand in headless Chromium against a build of the demo page at 1440 and
   390 px (no console errors, no horizontal overflow, one screenshot looked at); not checked on a real
   display, a touch device or a screen reader.

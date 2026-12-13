@@ -28,41 +28,18 @@ import type { ConveyWeight } from '../weight.js'
  * Container colors (PrimaryContainer, etc.) are for lower-emphasis surfaces that are
  * associated with the role — not the action itself, but its context.
  *
- * The values below are the real Material Design 3 baseline dark color scheme (the published
- * tonal palette generated from seed color `#6750A4`), not invented — deliberate parity with
- * [conveyance-expressive](https://github.com/HereLiesAz/conveyance-expressive)'s own
- * `ExpressiveRole` container colors, one of the Conveyance ecosystem's actual style systems,
- * rather than an arbitrary from-scratch hue choice, ported 1:1 from `ConveyColor.kt`.
- * `ConveyColor` is a REFERENCE PALETTE — a semantic vocabulary you implement in your
+ * The values below are the Material Design 3 baseline dark color scheme (tonal palettes generated
+ * from seed color `#6750A4`), ported 1:1 from convey 0.8.9's `ConveyColor.kt`: dark surface is
+ * Neutral 6 (`#141218`), the surface containers are the published Neutral 10/12/17/22 steps, and
+ * on-surface and inverse-surface are Neutral 90. `Warning` and `Success` are the exception: M3 has
+ * no such roles, so those two families are hand-picked amber and green tones, not derived from the
+ * scheme. `ConveyColor` is a REFERENCE PALETTE -- a semantic vocabulary you implement in your
  * product's actual color scheme via the CSS custom properties in `cssVariables` below.
  * Match your brand colors to these roles, not to arbitrary hex values.
  */
 
-/** Per-channel hex color lerp — mirrors `ConveyColor.kt`'s use of Compose's `lerp(Color, Color, Float)`. */
-function lerpHex(from: string, to: string, t: number): string {
-  const f = parseInt(from.slice(1), 16)
-  const T = parseInt(to.slice(1), 16)
-  const mix = (shift: number) => {
-    const a = (f >> shift) & 0xff
-    const b = (T >> shift) & 0xff
-    return Math.round(a + (b - a) * t)
-  }
-  const r = mix(16)
-  const g = mix(8)
-  const b = mix(0)
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase()}`
-}
-
-const BaseSurface = '#1C1B1F'
-const BasePrimary = '#D0BCFF'
-
-/** `BasePrimary` alpha-blended over `BaseSurface` -- M3's own dark-theme elevation-overlay technique. */
-function elevatedSurface(overlayAlpha: number): string {
-  return lerpHex(BaseSurface, BasePrimary, overlayAlpha)
-}
-
 export const ConveyColor = {
-  Primary: BasePrimary,
+  Primary: '#D0BCFF',
   OnPrimary: '#381E72',
   PrimaryContainer: '#4F378B',
   OnPrimaryContainer: '#EADDFF',
@@ -84,9 +61,8 @@ export const ConveyColor = {
   ErrorContainer: '#8C1D18',
   OnErrorContainer: '#F9DEDC',
 
-  // M3's baseline scheme has no separate Warning/Success roles (product-specific extensions);
-  // kept here as an amber/green pair mixed the same way a real M3 dynamic-color extension
-  // would derive them, not an unrelated hue pulled from nowhere.
+  // M3's baseline scheme has no Warning or Success roles. These two families are hand-picked
+  // amber and green tones at M3's tonal steps, not derived from the scheme (same as convey).
   Warning: '#FFCA85',
   OnWarning: '#4A2F00',
   WarningContainer: '#6B4700',
@@ -97,23 +73,23 @@ export const ConveyColor = {
   SuccessContainer: '#255128',
   OnSuccessContainer: '#C2F0C2',
 
-  Surface: BaseSurface,
+  Surface: '#141218',
   SurfaceDim: '#141218',
   SurfaceBright: '#3B383E',
-  OnSurface: '#E6E1E5',
+  OnSurface: '#E6E0E9',
   SurfaceVariant: '#49454F',
   OnSurfaceVariant: '#CAC4D0',
   SurfaceContainerLowest: '#0F0D13',
-  SurfaceContainerLow: elevatedSurface(0.05),
-  SurfaceContainer: elevatedSurface(0.08),
-  SurfaceContainerHigh: elevatedSurface(0.11),
-  SurfaceContainerHighest: elevatedSurface(0.12),
+  SurfaceContainerLow: '#1D1B20',
+  SurfaceContainer: '#211F26',
+  SurfaceContainerHigh: '#2B2930',
+  SurfaceContainerHighest: '#36343B',
 
   Outline: '#938F99',
   OutlineVariant: '#49454F',
 
-  InverseSurface: '#E6E1E5',
-  InverseOnSurface: '#313033',
+  InverseSurface: '#E6E0E9',
+  InverseOnSurface: '#322F35',
   InversePrimary: '#6750A4',
 
   Scrim: '#000000',

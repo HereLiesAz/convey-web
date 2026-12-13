@@ -19,6 +19,7 @@ and derived alike, since this port derives none) into the nearest registry.
 | `<convey-fidelity>` | `ConveyFidelity` | `ConveyFidelityState` | `convey-fidelity-change` |
 | `<convey-scope>`, `<convey-scope-block>` | `ConveyScopeBlock` | `ConveyScopeState` | `convey-scope-change` |
 | `<convey-graft-seam>`, `<convey-graft>` | `ConveyGraftSeam` | `ConveyGraftState<T>` | `convey-graft` |
+| `<convey-graft-ghost>`, `<convey-graft-banner>` | none (documented, not drawn) | `ConveyGraftState<T>` | `convey-graft-return` |
 | `<convey-nucleation>` | `ConveyNucleationHost` | `ConveyNucleationState<Mode>` | `convey-nucleation-enter`, `-exit` |
 | `<convey-burn>` | `ConveyBurnEdge` | `ConveyBurnState<T>` | `convey-burn-restore`, `convey-burn-commit` |
 
@@ -64,10 +65,29 @@ and derived alike, since this port derives none) into the nearest registry.
 - **Nucleation's Escape.** convey's `meltImmediately()` says "e.g., Escape key" and wires none; the
   host calls it on Escape while a mode holds. The seed is in viewport coordinates (convey's "root").
   Entry announces "Entered X mode"; convey announces nothing on exit, and neither does this.
-- **Graft's ghost and riding body.** convey's doc comment describes a ghost outline at the origin
-  and a banner at the viewport edge, but no composable draws either (`ConveyGraftBanner` does not
-  exist), so neither is ported. Graft is the state, the pure relocation and the seam. The element is
-  registered as `<convey-graft-seam>` (convey's name) and `<convey-graft>` (the same class).
+- **Graft's ghost and banner (beyond convey).** convey's doc comment says lifting "leaves a faint
+  ghost outline at its origin while its live body rides lightly at the viewport edge", but no
+  composable in convey draws either and `ConveyGraftBanner` does not exist (its `ConveyGraftState`
+  kdoc even names it). convey documents it but does not draw it; the web does, which goes beyond
+  convey and is stated here so nobody takes it for a port. Two elements share the seam's
+  `ConveyGraftState`:
+  - `<convey-graft-ghost item-id="b3">` (or `origin-index`) is placed by the caller at the block's
+    origin. It has no box until that block is the lifted one, then opens (the `reveal` meaning,
+    `dismiss` on the way out, no motion under `rest`) as a faint dashed outline, a `role="note"`
+    reading `"<label>" lifted from here`; the control corner family via `followShape`, the primary
+    and on-surface roles via `ConveyColorVar`. `item-id` wins over `origin-index`; with neither it
+    matches any lift.
+  - `<convey-graft-banner edge="bottom|top">` is fixed to the viewport edge (default bottom) while
+    anything is lifted: a polite `role="status"` reading `"<label>" is lifted. Tap a seam to place
+    it.` and a 44 px "Return" button (named `Return <label> to where it was`) that calls
+    `state.cancel()`, convey's `Return`, and fires `convey-graft-return` (`detail: { id }`). The
+    surface corner family and `SurfaceContainerHigh`.
+  - Where the kdoc is silent, the smallest behaviour: the lifted block is not moved or cloned (as in
+    the port, lifting never removes it, so "riding" is the banner naming it, not a drag), no
+    timeout, no Escape key, no placement controls on the banner (seams place), no employment jobs
+    registered for the two new elements, and the ghost does not outlive the lift (after a graft the
+    caller re-renders the list in its new order). The seam is unchanged. The element is registered
+    as `<convey-graft-seam>` (convey's name) and `<convey-graft>` (the same class).
 - **Margin** adds `aria-expanded` to the tick, alongside convey's "Open n margin notes" / "Close n
   margin notes" name, and the thread is a labelled `role="region"`.
 - **Touch targets.** The tick, Fidelity's switch, Scope's landmark, the seam and the strip reach 44
@@ -84,4 +104,5 @@ and derived alike, since this port derives none) into the nearest registry.
 ## Not ported
 
 `rememberConvey...State` (a Compose remember; construct the state), `ConveyGraftState`'s
-`mutableStateOf` observation (replaced by `onChange`), and the unimplemented graft ghost above.
+`mutableStateOf` observation (replaced by `onChange`). convey's undrawn graft ghost and banner are
+not ported because there is nothing to port; the web's own are described above.
