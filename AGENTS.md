@@ -160,6 +160,13 @@ screen reader. Known rough edges that are the library's: the shoal's Delete sits
 the selection (the page gives it a black ground so it reads), and a separated palimpsest overlaps the
 fields above and below until the pointer leaves.
 
+[`demo/style.html`](demo/style.html) is the third page: the style levers each live, in the same black-on-black
+language: the same five elements (chip, switch, avatar, card, segmented control) under `pill`, `soft`,
+`organic`, `rectangle` and a custom `cut-small, 8px` family; a reference and an overridden palette; a
+`font-family`; and the chip's outline with its 48dp touch-target box dashed so the outline can be seen
+to sit inside it. `pages.yml` copies it beside the others. Checked in headless Chromium against a build
+(no console or page errors, a screenshot looked at); not checked on a real display or at 390px by eye.
+
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
 with any static file server — opening it via `file://` won't work, since module scripts require
@@ -178,7 +185,11 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   `transition`/`animation`, with no per-frame JS stepping.
 - `tokens/shape.ts` — `ConveyShape`: the same radius/chamfer hierarchy as `ConveyShape.kt`, as CSS
   `border-radius` values (or `clip-path` polygons for the chamfered `Cut`/`CutSmall` shapes, which
-  `border-radius` cannot express).
+  `border-radius` cannot express). Also the corner family, `ConveyShapeSet` (`control`, `surface`;
+  presets `ConveyShapeSets.Pill`/`Soft`/`Organic`/`Rectangle`, any pair via `shapeSet`/`parseShapeSet`):
+  `shapeSetVariables(set)` is what `<convey-system>` publishes as `--convey-shape-control`/`-surface`
+  (and `-clip`), `followShape(kind, legacy)` the declarations an element draws with, `resolveShape` convey's
+  rule for an explicit shape. The Pill family publishes nothing, so each element's own radius is its Pill look.
 - `tokens/expressive-shape.ts` — `ConveyExpressiveShape`: the web counterpart to convey's own
   `ConveyExpressiveShape.kt` — the real M3 Expressive 35-polygon shape vocabulary. Rather than
   reimplementing AndroidX Graphics Shapes' rounded-polygon-to-cubic-curve geometry engine from
@@ -202,7 +213,11 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   the same `step(name)` lookup and h2g2-style aliases, plus `applyExpressiveType(el, textStyle)`.
 - `tokens/color.ts` — `ConveyColor`: the same reference hex palette, plus `cssVariables` mapping
   each token to a `--convey-*` custom property and `toCssVariableBlock()` for generating a
-  `:root { }` block from a palette override.
+  `:root { }` block from a palette override. `ConveyColorVar.<Role>` is `var(--convey-<role>, <reference>)`:
+  what every element paints with, so `<convey-system palette>` (or the custom properties set in CSS)
+  recolours them with no change to the default. `resolvePalette` applies overrides by role.
+  `containerFor`/`contentFor` take a palette as their second argument (default the reference).
+  The role list is convey's `ConveyPalette`'s (it gained `SurfaceDim`, `SurfaceBright`, `SurfaceContainerLowest`).
 - `tokens/size.ts` — `ConveySize`: the same spacing/component/elevation/stroke scale, in `rem`
   (not `px`) — `rem` is the web's own density-independent unit, the direct analog of Compose's
   `dp`; every value is `dp / 16`.
@@ -328,7 +343,16 @@ same enforcement rules, ported vocabulary rather than a fresh design:
   Besides the weight, escort, origin and employment registries it provides a `ConveyActRegistry`
   (`act-registry.ts`, `system.actRegistry`): every connected `<convey-offer>` with an `act`
   registers itself and its act there, and entries come back in document order. `<convey-summons>`
-  is what reads it.
+  is what reads it. It is also the style root, convey's `ConveyStyle`: `shape` (the corner family),
+  `palette` (colour overrides by role) and `font-family`, each an attribute and a property, published as
+  custom properties that inherit through shadow roots and that only exist when set (a bare
+  `<convey-system>` writes no styles). Detailed in [`docs/STYLE.md`](docs/STYLE.md), including the
+  parity notes: `Circle` as a control is `999px` (CSS `50%` is an ellipse on a wide box); `Squircle`'s `35%`
+  is per axis here, where Compose's is of the shorter side, so `organic` flattens wide boxes; a chamfer
+  (`clip-path`) clips the focus ring on the same element; the reference palette keeps this library's
+  hex values rather than convey 0.8.9's M3 baseline steps (so the default look does not move); there is no
+  `ConveyTone`; `<convey-list-item>` has no state fill, so its family shape is not visible by default;
+  `<convey-top-bar>` and `<convey-scrub-field>` follow no family, as their Kotlin counterparts do not.
 
 `components/` holds the concrete visual components — every one of `convey`'s first batch, ported
 from the same Kotlin source (the vocabulary and most behaviour carry over, but it is not a
@@ -342,7 +366,15 @@ such as keyboard operation, ARIA and form association, are this port's own):
 - `card.ts` — `<convey-card>`: weight-aware container surface; `elevation` is a real CSS
   `box-shadow` (`0px` collapses to `none`, not a zero-blur shadow that still paints).
 - `chip.ts` — `<convey-chip>`: selectable tag, morphs background/content color on `selected`;
-  `convey-remove` is deliberately not wired to any removal mechanism itself.
+  `convey-remove` is deliberately not wired to any removal mechanism itself. The chip and its remove
+  target follow the family's control shape. `outline-color`/`outline-width` (or
+  `--convey-chip-outline-color`/`-width`) draw an outline on the visible chip: an `inset` box-shadow on
+  `.chip`, which takes no room, inside the `.target` box (convey draws `Modifier.border` on the visible
+  pill inside the 48dp box, and a border in `modifier` rings the box). `.target` is the touch-target box:
+  at least `min-touch-target` (default `3rem`) in both axes when `clickable` or `removable`, the visible
+  chip centred in it, clicks anywhere in it activating the chip. **Behaviour change:** an interactive chip
+  is now 48px tall at least where it was ~35px; `min-touch-target="none"` restores content sizing.
+  Covered by `test-browser/shape-palette.test.ts` (bounding boxes: the outline is on the chip, not the box).
 - `design.ts` — `<convey-design>`/`<convey-design-page>`/`ConveyDesignSolver`: the Design Block
   (Conveyance clauses `design.premise` to `design.limits`) — automatic composition for a block of
   semantic-level text lines (`title`/`header1`/`header2`/`header3`/`body`), solving
@@ -1013,7 +1045,7 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
-`npm test` passes: 1108 tests (jsdom, real-Chromium and reduced-motion projects together, the
+`npm test` passes: 1170 tests (jsdom, real-Chromium and reduced-motion projects together, the
 kinetic ones included), then the package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and

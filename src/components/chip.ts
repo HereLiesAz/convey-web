@@ -1,7 +1,7 @@
 import { ConveyElementBase } from '../base.js'
 import { animateChange, toCss } from '../tokens/motion.js'
-import { ConveyColor } from '../tokens/color.js'
-import { ConveyShape } from '../tokens/shape.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { ConveyShape, followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { grammarOf } from '../system.js'
 
@@ -28,14 +28,26 @@ import { grammarOf } from '../system.js'
  *   removal should be reversible; listen for `convey-remove` and decide that yourself. Delete
  *   or Backspace on a focused clickable chip does the same. Added or removed live.
  *
+ * - `outline-color` / `outline-width` — an outline (default width `1px`) drawn on the VISIBLE chip,
+ *   inside its corners, taking no room; convey's `ConveyChip(outline = BorderStroke(...))`. A border
+ *   you put on the element itself rings the touch-target box instead. Unset draws none. Also the
+ *   custom properties `--convey-chip-outline-color` and `--convey-chip-outline-width`.
+ * - `min-touch-target` — the least width and height of an interactive (`clickable` or `removable`)
+ *   chip, centring the visible chip in it: a CSS length, default `3rem` (48dp, convey's
+ *   `MinTouchTarget`); `none` sizes it by its content alone.
+ *
+ * Corners follow the system's corner family (`<convey-system shape>`): the chip and its remove
+ * target take the family's control shape.
+ *
  * Slots: default (the label), `leading` (optional icon/avatar before the label).
  */
 export class ConveyChipElement extends ConveyElementBase {
   static get observedAttributes(): string[] {
-    return ['selected', 'clickable', 'removable']
+    return ['selected', 'clickable', 'removable', 'outline-color', 'outline-width', 'min-touch-target']
   }
 
   #chip!: HTMLElement
+  #target!: HTMLElement
   #labelSlot!: HTMLSlotElement
   #removeButton: HTMLElement | null = null
 
@@ -50,9 +62,19 @@ export class ConveyChipElement extends ConveyElementBase {
           align-items: center;
           gap: ${ConveySize.XSmall};
           padding: ${ConveySize.Small} ${ConveySize.Medium};
-          border-radius: ${ConveyShape.Pill.borderRadius};
+          ${followShape('control', ConveyShape.Pill.borderRadius!)}
           cursor: default;
           user-select: none;
+          /* The outline is drawn on the visible chip, inside its own corners, and takes no room. */
+          box-shadow: inset 0 0 0 var(--convey-chip-outline-width, 1px) var(--convey-chip-outline-color, transparent);
+        }
+        /* An interactive chip is at least 48dp (3rem) tall and wide, the visible chip centred in it. */
+        :host([clickable]) .target, :host([removable]) .target {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-width: var(--convey-chip-min-touch-target, ${ConveySize.Component.MinTouchTarget});
+          min-height: var(--convey-chip-min-touch-target, ${ConveySize.Component.MinTouchTarget});
         }
         :host([clickable]) .chip { cursor: pointer; }
         .remove {
@@ -61,7 +83,7 @@ export class ConveyChipElement extends ConveyElementBase {
           justify-content: center;
           width: ${ConveySize.Component.IconSmall};
           height: ${ConveySize.Component.IconSmall};
-          border-radius: 50%;
+          ${followShape('control', '50%')}
           border: none;
           background: transparent;
           font: inherit;
@@ -70,16 +92,20 @@ export class ConveyChipElement extends ConveyElementBase {
         }
         .remove:active { transform: scale(0.85); }
       </style>
-      <div class="chip" part="chip" tabindex="-1">
-        <slot name="leading"></slot>
-        <slot></slot>
+      <div class="target" part="target">
+        <div class="chip" part="chip" tabindex="-1">
+          <slot name="leading"></slot>
+          <slot></slot>
+        </div>
       </div>
     `
     this.#chip = shadow.querySelector('.chip')!
+    this.#target = shadow.querySelector('.target')!
     this.#labelSlot = shadow.querySelector('slot:not([name])')!
     this.#labelSlot.addEventListener('slotchange', () => this.#labelRemoveButton())
-    this.#chip.addEventListener('click', (e) => {
-      if (e.target === this.#chip || !this.#isInsideControl(e)) this.#click()
+    // On the touch-target box, so a tap on the room around the chip counts, as it does in convey.
+    this.#target.addEventListener('click', (e) => {
+      if (e.target === this.#chip || e.target === this.#target || !this.#isInsideControl(e)) this.#click()
     })
     this.#chip.addEventListener('keydown', (e) => {
       if (e.target !== this.#chip) return
@@ -94,6 +120,7 @@ export class ConveyChipElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
+    this.#syncOutline()
     this.#applyColors(false)
     this.#syncClickable()
     this.#syncRemovable()
@@ -106,12 +133,27 @@ export class ConveyChipElement extends ConveyElementBase {
       this.#syncClickable()
     } else if (name === 'clickable') this.#syncClickable()
     else if (name === 'removable') this.#syncRemovable()
+    else this.#syncOutline()
+  }
+
+  /**
+   * The outline and the touch target are CSS custom properties on the visible chip and the
+   * touch-target box, so a stylesheet can set them too (`--convey-chip-outline-color`,
+   * `--convey-chip-outline-width`, `--convey-chip-min-touch-target`).
+   */
+  #syncOutline(): void {
+    const put = (el: HTMLElement, name: string, value: string | null) =>
+      value === null || value.trim() === '' ? el.style.removeProperty(name) : el.style.setProperty(name, value.trim())
+    put(this.#chip, '--convey-chip-outline-color', this.getAttribute('outline-color'))
+    put(this.#chip, '--convey-chip-outline-width', this.getAttribute('outline-width'))
+    const target = this.getAttribute('min-touch-target')
+    put(this.#target, '--convey-chip-min-touch-target', target?.trim() === 'none' ? '0px' : target)
   }
 
   #applyColors(animate: boolean): void {
     const selected = this.hasAttribute('selected')
-    const background = selected ? ConveyColor.SecondaryContainer : ConveyColor.SurfaceContainerHigh
-    const content = selected ? ConveyColor.OnSecondaryContainer : ConveyColor.OnSurfaceVariant
+    const background = selected ? ConveyColorVar.SecondaryContainer : ConveyColorVar.SurfaceContainerHigh
+    const content = selected ? ConveyColorVar.OnSecondaryContainer : ConveyColorVar.OnSurfaceVariant
 
     const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
     animateChange(

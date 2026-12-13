@@ -111,6 +111,23 @@ To work on the library: `npm ci`, `npx playwright install chromium`, then `npm t
 
 See [AGENTS.md](AGENTS.md) for the full module shape and build instructions.
 
+## Style
+
+`<convey-system>` carries convey's style levers: `shape` (the corner family: `pill`, the default, `soft`,
+`organic`, `rectangle`, or any two shapes such as `"large, none"`), `palette` (colour overrides by role,
+as JSON) and `font-family`. They are published as CSS custom properties, so they also work from a
+stylesheet; set none and every element looks as it always did. `<convey-chip>` takes `outline-color` and
+`outline-width`, drawn on the visible chip rather than its 48dp touch target.
+
+~~~html
+<convey-system shape="soft" palette='{"surface":"#0b0b0b"}' font-family="Georgia, serif">
+  <convey-chip clickable selected outline-color="#ececec">Draft</convey-chip>
+</convey-system>
+~~~
+
+Details, which elements follow which shape and how this differs from convey: [docs/STYLE.md](docs/STYLE.md).
+Live: [demo/style.html](demo/style.html).
+
 ## Typeface
 
 [Azrienoch](https://github.com/HereLiesAz/Azrienoch) is this library's official typeface — a
@@ -159,7 +176,8 @@ readable and is retried on the next send.
 `ConveyWeight` enforcement layer; every component from `convey`'s first concrete-visual-
 component batch — `<convey-avatar>`, `<convey-badge>`, `<convey-card>`, `<convey-chip>`,
 `<convey-list-item>`, `<convey-navigation-bar>`, `<convey-segmented-control>`,
-`<convey-switch>`, `<convey-top-bar>`; all six framework-named "Replaces X" mechanisms —
+`<convey-switch>`, `<convey-top-bar>` (with convey's corner families, palette and `fontFamily` on
+`<convey-system>`, and the chip outline: see [docs/STYLE.md](docs/STYLE.md)); all six framework-named "Replaces X" mechanisms —
 `<convey-escorted>`, `<convey-reversal>`, `<convey-yield>`, `<convey-migration>`,
 `<convey-offer>`, `<convey-enter>`; six mechanisms invented here: `<convey-fuse>` (an irreversible
 act settles at once while a fuse burns along its own edge; touch to revert, burn-out commits),

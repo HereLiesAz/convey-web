@@ -1,5 +1,5 @@
 import { ConveyElementBase } from '../base.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
 import { ConveySize } from '../tokens/size.js'
 import { ConveyWeightBinding } from '../weight.js'
 
@@ -97,8 +97,8 @@ export class ConveyTopBarElement extends ConveyElementBase {
 
   #applyStyle(): void {
     this.#bar.style.height = this.getAttribute('height') ?? ConveySize.Component.TopAppBar
-    this.#bar.style.backgroundColor = this.getAttribute('color') ?? ConveyColor.Surface
-    this.#bar.style.color = this.getAttribute('content-color') ?? ConveyColor.OnSurface
+    this.#bar.style.backgroundColor = this.getAttribute('color') ?? ConveyColorVar.Surface
+    this.#bar.style.color = this.getAttribute('content-color') ?? ConveyColorVar.OnSurface
   }
 }
 

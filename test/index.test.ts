@@ -36,7 +36,7 @@ describe('package entry point (src/index.ts)', () => {
   it('exports the runtime vocabulary a consumer is told about', () => {
     const names = [
       'ConveyMotion', 'ConveyMotionPolicy', 'animateChange', 'safeAnimate', 'whenContextReady',
-      'ConveyShape', 'ConveyExpressiveShape', 'ConveyColor', 'ConveySize', 'ConveyType',
+      'ConveyShape', 'ConveyShapeSets', 'parseShapeSet', 'shapeSetVariables', 'ConveyExpressiveShape', 'ConveyColor', 'ConveyColorVar', 'resolvePalette', 'ConveySize', 'ConveyType',
       'ConveyWeightRegistry', 'ConveyViolationError', 'isConveyWeight', 'parseConveyWeight',
       'ConveyGrammar', 'ConveyEscortRegistry', 'ConveyGate', 'ConveyReversalState',
       'ConveyEmploymentRegistry', 'ConveyJobs', 'isConveyJob', 'ConveyPracticeRegistry',

@@ -174,3 +174,144 @@ export function applyShape(el: HTMLElement, shapeValue: ConveyShapeToken): void 
   el.style.borderRadius = shapeValue.borderRadius ?? ''
   el.style.clipPath = shapeValue.clipPath ?? ''
 }
+
+// ── Corner families ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The corner family — the web port of convey's `ConveyShapeSet`. `control` is for things you
+ * press; `surface` is for things you read. Neither has to be a circle or any preset: any two
+ * `ConveyShapeToken`s (or `shapeOf` any CSS radius) make a family.
+ */
+export interface ConveyShapeSet {
+  readonly control: ConveyShapeToken
+  readonly surface: ConveyShapeToken
+}
+
+/** A custom family from any two shapes. */
+export function shapeSet(control: ConveyShapeToken, surface: ConveyShapeToken): ConveyShapeSet {
+  return { control, surface }
+}
+
+/** The presets of convey's `ConveyShapeSet` companion, with the same pairs. */
+export const ConveyShapeSets = {
+  /** Fully round controls, generous cards. The default, and exactly the look before families existed. */
+  Pill: shapeSet(ConveyShape.Circle, ConveyShape.ExtraLarge),
+  /** Rounded rectangles, tighter than `Pill`. */
+  Soft: shapeSet(ConveyShape.Large, ConveyShape.Large),
+  /** Squircle controls and cards. */
+  Organic: shapeSet(ConveyShape.Squircle, ConveyShape.Squircle),
+  /** Plain rectangles: square corners on controls and surfaces alike. */
+  Rectangle: shapeSet(ConveyShape.None, ConveyShape.None),
+} as const satisfies Record<string, ConveyShapeSet>
+
+/** True when `set` is the `Pill` family (the same two tokens), which leaves every element as it always looked. */
+export function isPillSet(set: ConveyShapeSet): boolean {
+  return set.control === ConveyShape.Circle && set.surface === ConveyShape.ExtraLarge
+}
+
+/** The custom properties a family is published as, on `<convey-system>` or any ancestor. */
+export const shapeVariables = {
+  control: '--convey-shape-control',
+  controlClip: '--convey-shape-control-clip',
+  surface: '--convey-shape-surface',
+  surfaceClip: '--convey-shape-surface-clip',
+} as const
+
+/**
+ * `border-radius` and `clip-path` declarations that make an element follow the family, with
+ * `legacy` as what it draws when no family is provided (the look before families existed).
+ *
+ * ```css
+ * border-radius: var(--convey-shape-control, 999px);
+ * clip-path: var(--convey-shape-control-clip, none);
+ * ```
+ */
+export function followShape(kind: 'control' | 'surface', legacy: string): string {
+  const radius = kind === 'control' ? shapeVariables.control : shapeVariables.surface
+  const clip = kind === 'control' ? shapeVariables.controlClip : shapeVariables.surfaceClip
+  return `border-radius: var(${radius}, ${legacy}); clip-path: var(${clip}, none);`
+}
+
+/**
+ * The custom properties for `set`. The `Pill` family sets none, so every element falls back to
+ * its own look and "Pill" stays exactly what it was; any other family sets all four.
+ *
+ * One web-only translation: `Circle` in the control slot is published as `Pill`'s 999px, not 50%.
+ * Compose's `CircleShape` is a stadium on a wide box; CSS `50%` is an ellipse there.
+ */
+export function shapeSetVariables(set: ConveyShapeSet): Record<string, string> {
+  if (isPillSet(set)) return {}
+  const control = set.control === ConveyShape.Circle ? ConveyShape.Pill : set.control
+  return {
+    [shapeVariables.control]: control.borderRadius ?? '0px',
+    [shapeVariables.controlClip]: control.clipPath ?? 'none',
+    [shapeVariables.surface]: set.surface.borderRadius ?? '0px',
+    [shapeVariables.surfaceClip]: set.surface.clipPath ?? 'none',
+  }
+}
+
+const TOKEN_NAMES: Readonly<Record<string, ConveyShapeToken>> = {
+  circle: ConveyShape.Circle,
+  pill: ConveyShape.Pill,
+  squircle: ConveyShape.Squircle,
+  extralarge: ConveyShape.ExtraLarge,
+  large: ConveyShape.Large,
+  medium: ConveyShape.Medium,
+  small: ConveyShape.Small,
+  xsmall: ConveyShape.XSmall,
+  none: ConveyShape.None,
+  rectangle: ConveyShape.None,
+  cut: ConveyShape.Cut,
+  cutsmall: ConveyShape.CutSmall,
+}
+
+const PRESET_NAMES: Readonly<Record<string, ConveyShapeSet>> = {
+  pill: ConveyShapeSets.Pill,
+  soft: ConveyShapeSets.Soft,
+  organic: ConveyShapeSets.Organic,
+  rectangle: ConveyShapeSets.Rectangle,
+}
+
+/** A CSS `border-radius` length or percentage that is safe to publish: `8px`, `0.5rem`, `35%`, `4px 12px`. */
+const RADIUS = /^\d*\.?\d+(px|rem|em|%)(\s+\d*\.?\d+(px|rem|em|%)){0,3}$/
+
+/** One shape: a token name (`large`, `extra-large`, `cut-small`) or a CSS radius (`8px`, `35%`). */
+export function parseShape(text: string): ConveyShapeToken | undefined {
+  const t = text.trim().toLowerCase()
+  const named = TOKEN_NAMES[t.replace(/[-_\s]/g, '')]
+  if (named) return named
+  if (RADIUS.test(t)) return { name: t, borderRadius: t }
+  return undefined
+}
+
+/**
+ * A family from text: a preset name (`pill`, `soft`, `organic`, `rectangle`), or two shapes,
+ * control then surface, separated by a comma or a slash (`large, none`, `cut-small / 8px`).
+ * One shape alone is used for both. `undefined` when the text is not one of these.
+ */
+export function parseShapeSet(text: string): ConveyShapeSet | undefined {
+  const t = text.trim().toLowerCase()
+  const preset = PRESET_NAMES[t]
+  if (preset) return preset
+  const parts = t.split(/[,/]/)
+  if (parts.length > 2) return undefined
+  const control = parseShape(parts[0]!)
+  const surface = parts.length === 2 ? parseShape(parts[1]!) : control
+  return control && surface ? shapeSet(control, surface) : undefined
+}
+
+/**
+ * The shape a component draws given an explicit one (which always wins), its own default, and
+ * the family: convey's `resolveShape`. Only the default case reads the family, and the Pill family
+ * keeps `legacy`. Exposed for code that applies shapes from script; the elements themselves do the
+ * same in CSS with `followShape`.
+ */
+export function resolveShape(
+  explicit: ConveyShapeToken | undefined,
+  legacy: ConveyShapeToken,
+  set: ConveyShapeSet,
+  pick: (s: ConveyShapeSet) => ConveyShapeToken,
+): ConveyShapeToken {
+  if (explicit !== undefined && explicit !== legacy) return explicit
+  return isPillSet(set) ? legacy : pick(set)
+}
