@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web inventions C5</title>
+<meta name="description" content="Sieve, tug, chemistry, prose, attention grid and topographical layout, each live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body { margin: 0; min-height: 100svh; background: var(--black); color: var(--ink);
+    font-family: 'Azrienoch', system-ui, sans-serif; font-weight: 440; font-size: 1rem; line-height: 1.4; }
+  main { max-width: var(--measure); margin: 0 auto; padding: var(--gutter); }
+  section { padding: 2.5rem 0; border-top: 1px solid var(--hairline); }
+  section:first-of-type { border-top: 0; }
+  h1, h2 { margin: 0 0 1rem; font-weight: 700; font-stretch: 75%; }
+  h1 { font-size: clamp(2rem, 8vw, 4rem); }
+  h2 { font-size: clamp(1.25rem, 4vw, 2rem); }
+  button { font: inherit; color: var(--ink); }
+  ol { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.25rem; }
+  li { background: #0b0b0b; padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
+
+  /* Tug */
+  .tug { position: relative; display: grid; gap: 0.5rem; max-width: 28rem; padding: 0.75rem; background: #0b0b0b; border-radius: 0.75rem; }
+  .tug .source { padding: 0.5rem 0.75rem; border: 1px solid #3a3a3a; background: transparent; border-radius: 0.5rem; cursor: pointer; text-align: start; }
+  .tug .dep { margin: 0; padding: 0.5rem 0.75rem; background: #161616; border-radius: 0.5rem; margin-inline-start: 4rem; }
+
+  /* Chemistry */
+  .lab { position: relative; height: 9rem; max-width: 36rem; }
+  .reagent { position: absolute; top: 3rem; width: 7rem; padding: 0.5rem; text-align: center; background: #161616; border: 1px solid #3a3a3a; border-radius: 0.5rem; user-select: none; }
+
+  /* Attention grid */
+  convey-attention-grid { height: 22rem; max-width: 40rem; }
+  .tile { display: block; width: 100%; height: 100%; min-height: 6rem; padding: 0.75rem; text-align: start; background: #0b0b0b; border: 1px solid transparent; border-radius: 0.75rem; cursor: pointer; transition: border-color 160ms, background 160ms; }
+  [data-attention-tile][data-attended] .tile { background: #161616; border-color: #ececec; }
+  .detail { padding: 1.5rem; }
+  .detail h3 { margin: 0 0 0.75rem; font-size: 1.5rem; }
+
+  /* Topographical layout */
+  .poem { font-size: 1.5rem; margin: 1rem 0 2rem; }
+  .poem small { display: block; margin-top: 0.25rem; font-size: 0.75rem; opacity: 0.6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Filter, pull, combine</h1>
+
+  <convey-system>
+    <section>
+      <h2>Sieve</h2>
+      <convey-sieve id="sieve" label="Issue filters"></convey-sieve>
+      <ol id="issues"></ol>
+    </section>
+
+    <section>
+      <h2>Tug</h2>
+      <convey-tug class="tug" id="tug">
+        <button class="source" data-tug-source="project">Delete project</button>
+        <p class="dep" data-tug-dependent="build" data-tug-of="project">14 builds</p>
+        <p class="dep" data-tug-dependent="hook" data-tug-of="project">3 webhooks</p>
+        <p class="dep" data-tug-dependent="key" data-tug-of="project">API key</p>
+      </convey-tug>
+    </section>
+
+    <section>
+      <h2>Chemistry</h2>
+      <convey-chemistry id="lab" class="lab">
+        <div class="reagent" style="left:0" data-reagent="photo.1" data-kind="photo" data-label="Sunset">Sunset</div>
+        <div class="reagent" style="left:calc(50% - 3.5rem)" data-reagent="person.maya" data-kind="person" data-label="Maya">Maya</div>
+        <div class="reagent" style="right:0" data-reagent="bin.1" data-kind="archive" data-label="Archive">Archive</div>
+      </convey-chemistry>
+      <p id="sent" role="status">Drag Sunset onto Maya, or focus it and press Enter, then an arrow key.</p>
+    </section>
+
+    <section>
+      <h2>Prose</h2>
+      <convey-prose id="prose"></convey-prose>
+    </section>
+
+    <section>
+      <h2>Attention grid</h2>
+      <convey-attention-grid id="grid" columns="3" expanded-padding="1rem" label="Tile detail"></convey-attention-grid>
+    </section>
+
+    <section>
+      <h2>Topographical layout</h2>
+      <div class="poem"><convey-topographical-layout>The leaves fell to the ground</convey-topographical-layout><small>descent</small></div>
+      <div class="poem"><convey-topographical-layout>The balloon rose into the sky</convey-topographical-layout><small>ascent</small></div>
+      <div class="poem"><convey-topographical-layout>The crowd scattered in panic</convey-topographical-layout><small>scatter</small></div>
+      <div class="poem"><convey-topographical-layout>The wolves surrounded the camp</convey-topographical-layout><small>encircle</small></div>
+      <div class="poem"><convey-topographical-layout>She walked to the store</convey-topographical-layout><small>no category: ordinary text</small></div>
+    </section>
+  </convey-system>
+</main>
+
+<script type="module">
+  import { proseAction, proseChoice, proseQuantity, proseLiteral } from './convey-web.js'
+  import { loadConveyVerbData } from './kinetic.js'
+
+  const $ = (id) => document.getElementById(id)
+
+  // Sieve
+  const issues = [
+    { id: 1, title: 'Crash on launch', open: true, urgent: true },
+    { id: 2, title: 'Typo in settings', open: true, urgent: false },
+    { id: 3, title: 'Slow search', open: true, urgent: false },
+    { id: 4, title: 'Old login bug', open: false, urgent: false },
+    { id: 5, title: 'Dark mode flicker', open: false, urgent: true },
+  ]
+  const sieve = $('sieve')
+  sieve.items = issues
+  sieve.facets = [
+    { key: 'open', label: 'Open', predicate: (i) => i.open },
+    { key: 'closed', label: 'Closed', predicate: (i) => !i.open },
+    { key: 'urgent', label: 'Urgent', predicate: (i) => i.urgent },
+  ]
+  const paintIssues = () => {
+    $('issues').innerHTML = sieve.filteredItems.map((i) => `<li>${i.title}</li>`).join('')
+  }
+  sieve.addEventListener('convey-sieve-change', paintIssues)
+  paintIssues()
+
+  // Chemistry
+  $('lab').reactions = [{
+    sourceKind: 'photo', targetKind: 'person', verb: 'send', label: 'Send',
+    onReact: (source, target) => { $('sent').textContent = `Sent ${source.label} to ${target.label}.` },
+  }]
+
+  // Prose
+  const prose = $('prose')
+  let phase = 'invite'
+  const build = () => {
+    prose.tokens = [
+      proseAction('send', 'Send', {
+        phase,
+        onInvoke: () => {
+          phase = 'progress'; build()
+          setTimeout(() => { phase = 'success'; build() }, 1200)
+          setTimeout(() => { phase = 'invite'; build() }, 3200)
+        },
+      }),
+      proseQuantity('amt', 450, { range: { start: 50, end: 1000 }, step: 50, format: (v) => `$${Math.trunc(v)}` }),
+      proseLiteral('to'),
+      proseChoice('who', ['Maya', 'Devon'], 0),
+      proseLiteral('every'),
+      proseChoice('when', ['Friday', 'Monday'], 0),
+    ]
+  }
+  build()
+
+  // Attention grid
+  const grid = $('grid')
+  const tiles = ['Overview', 'Reports', 'Invoices', 'Customers', 'Inventory', 'Settings']
+  grid.spanFor = (t) => (t === 'Overview' ? 2 : 1)
+  grid.renderTile = (title, expand) => {
+    const b = document.createElement('button')
+    b.className = 'tile'
+    b.textContent = title
+    b.onclick = expand
+    return b
+  }
+  grid.renderExpanded = (title, collapse) => {
+    const d = document.createElement('div')
+    d.className = 'detail'
+    d.innerHTML = `<h3>${title}</h3><p>This is the tile itself, grown to fill the surface.</p><button type="button">Back</button>`
+    d.querySelector('button').onclick = collapse
+    return d
+  }
+  grid.items = tiles
+
+  // Topographical layout: the verb lexicon picks each shape once its data lands.
+  loadConveyVerbData().catch(() => {})
+</script>
+</body>
+</html>

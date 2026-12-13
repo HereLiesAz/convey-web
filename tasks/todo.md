@@ -36,10 +36,10 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 
 ## Tranche C: the invention set
 
-- [ ] AttentionGrid, Baton, Bench, Burn, Checkpoint, Chemistry, Delta, Fidelity, Graft
-- [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
-- [ ] Scope, Seal, Shortlist, Sieve, Staging, Strata, Sweep, Thread, TopographicalLayout
-- [ ] Tradeoff, Tug, InventionSupport (shared helpers)
+- [ ] ~~AttentionGrid~~ (C5), Baton, Bench, Burn, Checkpoint, ~~Chemistry~~ (C5), Delta, Fidelity, Graft
+- [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, ~~Prose~~ (C5), Receipt, ReturnPin
+- [ ] Scope, Seal, Shortlist, ~~Sieve~~ (C5), Staging, Strata, Sweep, Thread, ~~TopographicalLayout~~ (C5)
+- [ ] Tradeoff, ~~Tug~~ (C5), InventionSupport (shared helpers)
 
 ## Per tranche
 

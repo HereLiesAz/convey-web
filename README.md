@@ -128,6 +128,8 @@ stylesheet; set none and every element looks as it always did. `<convey-chip>` t
 Details, which elements follow which shape and how this differs from convey: [docs/STYLE.md](docs/STYLE.md).
 Live: [demo/style.html](demo/style.html).
 
+Tranche C, group C5 (`<convey-sieve>`, `-tug`, `-chemistry`, `-prose`, `-attention-grid`, `-topographical-layout`): [docs/INVENTIONS-C5.md](docs/INVENTIONS-C5.md), live at [demo/inventions-c5.html](demo/inventions-c5.html).
+
 ## Typeface
 
 [Azrienoch](https://github.com/HereLiesAz/Azrienoch) is this library's official typeface — a
