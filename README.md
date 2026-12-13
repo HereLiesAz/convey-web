@@ -151,8 +151,8 @@ labelForState({ rest: 'Send', blocked: 'Needs a recipient' }, 'refused') // 'Nee
 ~~~
 
 It ships the model, `ConveyStatefulElement` (the base the stateful elements will extend), `<convey-state-host>`,
-`<convey-tell>` and `<convey-input-message>`; the field, stepper, choice, hold, notice, sheet, menu, disclosure,
-tabs, rail, fab, morph control and slider are still to come. Motion honours `ConveyMotionPolicy` and
+`<convey-tell>` and `<convey-input-message>`; the notice, sheet, menu, disclosure, tabs, rail, fab, morph control
+and slider are still to come (the field, stepper, choice and hold are in the inputs, below). Motion honours `ConveyMotionPolicy` and
 `prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
 from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 

@@ -15,6 +15,28 @@ import type { ConveyHoldElement } from '../src/hold.js'
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
+// Waits for every finite animation (shadow trees included) to finish, so a position or size is read settled.
+const allAnimations = (root: Element | ShadowRoot): Animation[] => {
+  const out: Animation[] = []
+  for (const el of root.querySelectorAll('*')) {
+    out.push(...el.getAnimations())
+    if (el.shadowRoot) out.push(...allAnimations(el.shadowRoot))
+  }
+  return out
+}
+const settled = async (): Promise<void> => {
+  await frame()
+  await frame()
+  for (let i = 0; i < 20; i++) {
+    const running = allAnimations(document.body).filter(
+      (a) => a.effect?.getComputedTiming().endTime !== Infinity && a.playState !== 'finished',
+    )
+    if (running.length === 0) break
+    await Promise.all(running.map((a) => a.finished.catch(() => undefined)))
+    await frame()
+  }
+}
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
@@ -43,7 +65,7 @@ describe('<convey-field>', () => {
     const restTop = label.getBoundingClientRect().top
     expect(scaleOfTransform(label)).toBe(1)
     await userEvent.click(q(el, 'input'))
-    await sleep(900)
+    await settled()
     expect(el.shadowRoot!.activeElement).toBe(q(el, 'input'))
     expect(label.getBoundingClientRect().top).toBeLessThan(restTop - 10)
     expect(scaleOfTransform(label)).toBeCloseTo(0.7, 2)
@@ -53,7 +75,7 @@ describe('<convey-field>', () => {
     expect(new DOMMatrix(getComputedStyle(q(el, '.bar')).transform).a).toBeCloseTo(1, 2)
     // Blur with a value: the label stays up, the bar empties.
     await userEvent.click(document.body)
-    await sleep(900)
+    await settled()
     expect(scaleOfTransform(label)).toBeCloseTo(0.7, 2)
     expect(new DOMMatrix(getComputedStyle(q(el, '.bar')).transform).a).toBeCloseTo(0, 2)
   })
@@ -61,7 +83,7 @@ describe('<convey-field>', () => {
   it('shows the focus ring for the keyboard (the host sees the inner input\'s focus)', async () => {
     const el = mount<ConveyFieldElement>('<convey-field label="Email"></convey-field>', 'convey-field')
     await userEvent.tab()
-    await sleep(900)
+    await settled()
     expect(el.shadowRoot!.activeElement).toBe(q(el, 'input'))
     expect(getComputedStyle(q(el, '.focusring')).opacity).toBe('1')
     const ring = q<HTMLElement>(el, '.focusring').getBoundingClientRect()
@@ -73,7 +95,7 @@ describe('<convey-field>', () => {
       `<convey-field label="Email" state="blocked" labels='{"blocked":"Verified elsewhere."}'></convey-field>`,
       'convey-field',
     )
-    await sleep(900)
+    await settled()
     expect(translateX(el)).toBeCloseTo(8, 1)
     expect(q<HTMLInputElement>(el, 'input').readOnly).toBe(true)
     await userEvent.tab()
@@ -81,7 +103,7 @@ describe('<convey-field>', () => {
     q<HTMLElement>(el, '.surface').click()
     expect(el.state).toBe('refused')
     expect(el.getAnimations().length).toBeGreaterThan(0)
-    await sleep(900)
+    await settled()
     expect(el.state).toBe('blocked')
     const message = q<HTMLElement>(el, 'convey-input-message')
     expect(message.getBoundingClientRect().height).toBeGreaterThan(10)
@@ -94,7 +116,7 @@ describe('<convey-field>', () => {
     expect(bar.getAnimations().some((a) => (a.effect as KeyframeEffect).getKeyframes().some((k) => 'opacity' in k))).toBe(true)
     expect(el.shadowRoot!.querySelector('input')!.getAttribute('aria-busy')).toBe('true')
     el.state = 'refused'
-    await sleep(900)
+    await settled()
     expect(getComputedStyle(bar).backgroundColor).not.toBe(getComputedStyle(q(el, '.mark')).color)
     expect(bar.getAnimations().length).toBe(0)
   })
@@ -140,7 +162,7 @@ describe('<convey-stepper>', () => {
     el.value = 3
     const grew = shown.getAnimations()[0]!
     expect(startY(grew)).toBeGreaterThan(0)
-    await sleep(900)
+    await settled()
     el.value = 1
     const fell = shown.getAnimations()[0]!
     expect(startY(fell)).toBeLessThan(0)
@@ -161,7 +183,7 @@ describe('<convey-stepper>', () => {
     expect(el.getAnimations().length).toBeGreaterThan(0)
     await sleep(80)
     expect(q<HTMLElement>(el, 'convey-input-message').getBoundingClientRect().height).toBeGreaterThan(0)
-    await sleep(900)
+    await settled()
     expect(el.state).toBe('rest')
     await userEvent.keyboard('{Home}')
     expect(el.value).toBe(0)
@@ -195,14 +217,14 @@ describe('<convey-choice>', () => {
     const mark = within<HTMLElement>(rows[0]!, '.mark')
     expect(getComputedStyle(mark).borderTopLeftRadius).toBe('8px')
     el.mode = 'one'
-    await sleep(900)
+    await settled()
     expect(getComputedStyle(mark).borderTopLeftRadius).toBe('14px')
     expect(mark.getBoundingClientRect().width).toBe(28)
   })
 
   it('the blocked option leans 8px, shows its reason on the row, and a press shakes only that row', async () => {
     const el = mount<ConveyChoiceElement>(MARKUP, 'convey-choice')
-    await sleep(900)
+    await settled()
     const [print, , sticker] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.row')]
     expect(translateX(sticker!)).toBeCloseTo(8, 1)
     expect(translateX(print!)).toBe(0)
@@ -213,7 +235,7 @@ describe('<convey-choice>', () => {
     await sleep(30)
     expect(sticker!.getAnimations().length).toBeGreaterThan(0)
     expect(print!.getAnimations().length).toBe(0)
-    await sleep(600)
+    await settled()
     expect(translateX(sticker!)).toBeCloseTo(8, 1)
   })
 
@@ -223,13 +245,13 @@ describe('<convey-choice>', () => {
     await userEvent.tab()
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.row')]
     expect(el.shadowRoot!.activeElement).toBe(rows[0])
-    await sleep(900)
+    await settled()
     expect(getComputedStyle(within(rows[0]!, '.ring')).opacity).toBe('1')
     await userEvent.keyboard('{ArrowDown}')
     expect(el.shadowRoot!.activeElement).toBe(rows[1])
     await userEvent.keyboard(' ')
     expect(el.selection).toEqual(['poster'])
-    await sleep(900)
+    await settled()
     expect(rows[1]!.getAttribute('aria-checked')).toBe('true')
     expect(getComputedStyle(rows[1]!).backgroundColor).not.toBe(getComputedStyle(rows[0]!).backgroundColor)
     // A blocked row can be reached and pressed without choosing it.
@@ -280,7 +302,7 @@ describe('<convey-hold>', () => {
     await sleep(300)
     up()
     expect(seen).toEqual(['cancel'])
-    await sleep(900)
+    await settled()
     expect(progress.getBoundingClientRect().width).toBe(0)
     down(btn)
     await sleep(1200)
@@ -302,7 +324,7 @@ describe('<convey-hold>', () => {
     await sleep(1100)
     await userEvent.keyboard('{/Enter}')
     expect(seen).toEqual(['cancel', 'confirm'])
-    await sleep(900)
+    await settled()
     expect(getComputedStyle(q(el, '.focusring')).opacity).toBe('1')
   })
 
@@ -311,12 +333,12 @@ describe('<convey-hold>', () => {
     await frame()
     const btn = q<HTMLElement>(el, '.btn')
     el.state = 'settled'
-    await sleep(1200)
+    await settled()
     expect(btn.getBoundingClientRect().width).toBe(52)
     expect(getComputedStyle(q(el, '.check path')).strokeDashoffset).toBe('0px')
     expect(getComputedStyle(q(el, '.face')).opacity).toBe('0')
     el.state = 'residue'
-    await sleep(1200)
+    await settled()
     expect(btn.hidden).toBe(true)
     const undo = q<HTMLElement>(el, '.undo')
     expect(undo.hidden).toBe(false)
@@ -324,7 +346,7 @@ describe('<convey-hold>', () => {
     expect(undo.getBoundingClientRect().height).toBeGreaterThanOrEqual(48)
     expect(getComputedStyle(undo).textDecorationLine).toBe('underline')
     el.state = 'rest'
-    await sleep(1200)
+    await settled()
     expect(btn.hidden).toBe(false)
     expect(btn.getBoundingClientRect().width).toBe(220)
     expect(undo.hidden).toBe(true)

@@ -1179,8 +1179,7 @@ invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<con
 `<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
 `npm test` passes: 1288 tests (1099 jsdom, 160 real-Chromium and 29 reduced-motion, the kinetic ones
 included), then the package check. The state model (`state.ts`, `state-motion.ts`, `stateful.ts`,
-`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the elements that
-extend `ConveyStatefulElement` are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the field, stepper, choice and hold extend it (see `docs/INPUTS.md`); the rest are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
 the emitted types pass the package check). The CI workflow runs the same commands.
