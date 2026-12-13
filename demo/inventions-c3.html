@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web inventions C3</title>
+<meta name="description" content="Lens, shortlist, tradeoff, delta, horizon line and strata, each live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body { margin: 0; min-height: 100svh; background: var(--black); color: var(--ink);
+    font-family: 'Azrienoch', system-ui, sans-serif; font-weight: 440; font-size: 1rem; line-height: 1.4; }
+  main { max-width: var(--measure); margin: 0 auto; padding: var(--gutter); }
+  section { padding: 2.5rem 0; border-top: 1px solid var(--hairline); }
+  section:first-of-type { border-top: 0; }
+  h1, h2 { margin: 0 0 1rem; font-weight: 700; font-stretch: 75%; }
+  h1 { font-size: clamp(2rem, 8vw, 4rem); }
+  h2 { font-size: clamp(1.25rem, 4vw, 2rem); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+  article { background: #0b0b0b; padding: 0.75rem; border-radius: 0.5rem; }
+  article b { display: block; margin-bottom: 0.5rem; }
+  article span { display: block; margin-block: 0.25rem; }
+  ol { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.25rem; }
+  li { background: #0b0b0b; padding: 0.5rem 0.75rem; border-radius: 0.5rem; display: flex; justify-content: space-between; gap: 1rem; }
+  li small { opacity: 0.6; }
+  #revise, #deltas button { font: inherit; color: var(--ink); background: transparent; border: 1px solid #3a3a3a; border-radius: 0.5rem; padding: 0.25rem 0.625rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Compare</h1>
+
+  <convey-system>
+    <section>
+      <h2>Lens</h2>
+      <convey-lens attribute-names="Battery,Weight,Price">
+        <div class="cards" id="lens-cards"></div>
+      </convey-lens>
+    </section>
+
+    <section>
+      <h2>Shortlist</h2>
+      <convey-shortlist id="pool"></convey-shortlist>
+    </section>
+
+    <section>
+      <h2>Tradeoff</h2>
+      <convey-tradeoff id="lean"></convey-tradeoff>
+      <ol id="ranked"></ol>
+    </section>
+
+    <section>
+      <h2>Delta</h2>
+      <ol id="deltas"></ol>
+    </section>
+
+    <section>
+      <h2>Horizon line</h2>
+      <ol id="horizon-items"></ol>
+      <convey-horizon-line id="horizon" below-count="0" cutoff="3" step="3"></convey-horizon-line>
+    </section>
+
+    <section>
+      <h2>Strata</h2>
+      <convey-strata id="strata"></convey-strata>
+      <p><button id="revise" type="button">Revise</button></p>
+    </section>
+  </convey-system>
+</main>
+
+<script type="module">
+  import './convey-web.js'
+  import { ConveyStrataState, ConveyDeltaState } from './convey-web.js'
+
+  const phones = [
+    { id: 'aria', name: 'Aria', battery: 20, weight: 190, price: 480, priceScore: 0.4, speedScore: 0.9 },
+    { id: 'bryn', name: 'Bryn', battery: 14, weight: 150, price: 360, priceScore: 0.7, speedScore: 0.5 },
+    { id: 'cade', name: 'Cade', battery: 26, weight: 210, price: 640, priceScore: 0.2, speedScore: 1.0 },
+    { id: 'dune', name: 'Dune', battery: 11, weight: 140, price: 220, priceScore: 1.0, speedScore: 0.3 },
+    { id: 'echo', name: 'Echo', battery: 18, weight: 175, price: 410, priceScore: 0.6, speedScore: 0.6 },
+    { id: 'fern', name: 'Fern', battery: 22, weight: 200, price: 520, priceScore: 0.3, speedScore: 0.8 },
+    { id: 'glen', name: 'Glen', battery: 16, weight: 160, price: 300, priceScore: 0.8, speedScore: 0.4 },
+  ]
+  const $ = (id) => document.getElementById(id)
+
+  // Lens
+  $('lens-cards').innerHTML = phones.slice(0, 4).map((p) => `<article><b>${p.name}</b>
+    <span data-lens-attribute="Battery">${p.battery} h</span>
+    <span data-lens-attribute="Weight">${p.weight} g</span>
+    <span data-lens-attribute="Price">$${p.price}</span></article>`).join('')
+
+  // Shortlist
+  const pool = $('pool')
+  for (const p of phones.slice(0, 4)) pool.state.add({ id: p.id, label: p.name, value: p })
+
+  // Tradeoff
+  const lean = $('lean')
+  lean.axes = [
+    { id: 'price', label: 'Price', score: (p) => p.priceScore },
+    { id: 'speed', label: 'Speed', score: (p) => p.speedScore },
+  ]
+  const paintRanked = () => {
+    $('ranked').innerHTML = lean.rank(phones.slice(0, 5)).map((r) =>
+      `<li><span>${r.item.name}</span><small>${r.compositeScore.toFixed(2)} · ${r.winningAxisId}</small></li>`).join('')
+  }
+  lean.addEventListener('convey-tradeoff-change', paintRanked)
+  paintRanked()
+
+  // Delta
+  const anchor = new ConveyDeltaState()
+  anchor.selectAnchor(phones[0])
+  const paintDeltas = () => {
+    const base = anchor.anchor
+    $('deltas').innerHTML = phones.slice(0, 5).map((p) =>
+      `<li><button type="button" data-id="${p.id}">${p.name}${base === p ? ' (anchor)' : ''}</button>
+        <convey-delta candidate="${p.price}" ${base && base !== p ? `baseline="${base.price}"` : ''} prefix="$"></convey-delta></li>`).join('')
+  }
+  $('deltas').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-id]')
+    if (b) { anchor.toggleAnchor(phones.find((p) => p.id === b.dataset.id)); paintDeltas() }
+  })
+  paintDeltas()
+
+  // Horizon line
+  const horizon = $('horizon')
+  const paintHorizon = () => {
+    const [above, below] = horizon.partition(phones)
+    $('horizon-items').innerHTML = above.map((p) => `<li><span>${p.name}</span><small>$${p.price}</small></li>`).join('')
+    horizon.belowCount = below.length
+  }
+  horizon.addEventListener('convey-horizon-expand', paintHorizon)
+  paintHorizon()
+
+  // Strata
+  const strata = $('strata')
+  strata.state = new ConveyStrataState({ id: 'r1', label: 'Initial', value: 'Hello' })
+  let n = 1
+  $('revise').addEventListener('click', () => {
+    n += 1
+    strata.state.commitRevision({ id: `r${n}`, label: `Revision ${n}`, value: `Hello${' brave'.repeat(n - 1)} world` })
+  })
+</script>
+</body>
+</html>

@@ -36,10 +36,19 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 
 ## Tranche C: the invention set
 
+- [ ] ~~AttentionGrid~~ (C5), Baton, Bench, Burn, Checkpoint, ~~Chemistry~~ (C5), Delta, Fidelity, Graft
+- [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, ~~Prose~~ (C5), Receipt, ReturnPin
+- [ ] Scope, Seal, Shortlist, ~~Sieve~~ (C5), Staging, Strata, Sweep, Thread, ~~TopographicalLayout~~ (C5)
+- [ ] Tradeoff, ~~Tug~~ (C5), InventionSupport (shared helpers)
 - [ ] AttentionGrid, Baton, Bench, Burn, Checkpoint, Chemistry, Delta, Fidelity, Graft
 - [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
 - [ ] Scope, Seal, Shortlist, Sieve, Staging, Strata, Sweep, Thread, TopographicalLayout
 - [ ] Tradeoff, Tug, InventionSupport (shared helpers)
+- [x] C4 (Margin, Fidelity, Scope, Graft, Nucleation, Burn): `docs/INVENTIONS-C4.md`, `demo/inventions-c4.html`; tick them in the lists above when merged
+- [ ] AttentionGrid, Baton, Bench, Burn, Checkpoint, Chemistry, ~~Delta~~ (done in C3), Fidelity, Graft
+- [ ] ~~HorizonLine~~ (C3), Ledger, ~~Lens~~ (C3), Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
+- [ ] Scope, Seal, ~~Shortlist~~ (C3), Sieve, Staging, ~~Strata~~ (C3), Sweep, Thread, TopographicalLayout
+- [ ] ~~Tradeoff~~ (C3), Tug, InventionSupport (shared helpers)
 
 ## Per tranche
 
@@ -50,6 +59,14 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 
 ## Review
 
+(Filled in as tranches land.)
+
+<!-- tranche C1 (begin) -->
+- [x] C1 of Tranche C: Checkpoint, Ledger, Receipt, Seal, Staging, Sweep (`src/{checkpoint,ledger,receipt,seal,staging,sweep}.ts`;
+      `docs/INVENTIONS-C1.md`; `demo/inventions-c1.html`). Tick the matching names in the Tranche C list above when the whole
+      tranche lands.
+<!-- tranche C1 (end) -->
+- Tranche C2 ported (docs/INVENTIONS-C2.md): [x] Baton, [x] Bench, [x] Pleat, [x] ReturnPin, [x] Thread (unit and browser tests, demo/inventions-c2.html).
 **Tranche A** (corner families, palette, `fontFamily`, chip outline; `docs/STYLE.md`) landed in #34.
 
 **Tranche B, state model** (this change): the nine states, labels and the in-place reason, the controller,

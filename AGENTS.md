@@ -1,3 +1,13 @@
+## Workflow outcomes and events
+
+Before polling GitHub, read what the repo already records.
+
+- **Where to look:** `.github/workflows/README.md` has a table with one outcome badge per workflow (Execution: Central or Local). Each badge URL on `workflows.hereliesaz.workers.dev` returns the latest outcome. Append `&view=run` for the run itself.
+- **Logs:** per-run `outcome.json` and `logs.zip` live on the `workflow-outcomes` branch under `runs/<run-id>/<attempt>/`. Fetch the branch and read them before guessing why a run failed. Central hand-off runs are trackers, not execution.
+- **Hooking in:** do not poll or sleep. Subscribe to the PR (`subscribe_pr_activity`). CI results, reviews and comments arrive as events. When nothing is left to do, end your turn. An event wakes you.
+- **Bots:** summaries and "review unavailable" notices are information, not tasks. Act only on a finding you have verified.
+- **Honesty:** if you could not run a check, say so. A pending check is not a passing one.
+
 # convey-web
 
 TypeScript + native Web Components implementation of the [Conveyance Manifesto](https://github.com/HereLiesAz/Conveyance/)
@@ -1099,6 +1109,31 @@ constructs one); `getComputedStyle(el).position` returns `''` rather than the re
 guards against both); and setting `.style.width = '0'` round-trips as `'0px'` per the CSSOM
 spec's own serialization (not a bug — `yield.ts` just sets `'0px'` directly).
 
+## Authoring elements (tranche C4: margin, fidelity, scope, graft, nucleation, burn)
+
+Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `ConveyNucleation` and
+`ConveyBurn`. Full detail, the Compose-to-web mapping and every deliberate difference are in
+[`docs/INVENTIONS-C4.md`](docs/INVENTIONS-C4.md); live in [`demo/inventions-c4.html`](demo/inventions-c4.html)
+(copied beside the other pages by `pages.yml`).
+
+- One module each: `margin.ts`, `fidelity.ts`, `scope.ts`, `graft.ts`, `nucleation.ts`, `burn.ts`,
+  exported from `index.ts` (state holders, elements, pure functions, `*Jobs`). `c4-support.ts` holds
+  the few `ConveyInventionSupport.kt`-style helpers they share (`mix`, `registerJobs`, `meaningTiming`,
+  `setExpanded`); it is private, not exported, and another change consolidates helpers later.
+- Tags: `<convey-margin>`, `<convey-fidelity>`, `<convey-scope>` (provider) with `<convey-scope-block>`,
+  `<convey-graft-seam>` and `<convey-graft>` (the same element), `<convey-nucleation>`, `<convey-burn>`.
+  State holders are classes with `onChange`; set `el.state` to share one.
+- Pure rules pinned by `test/inventions-c4-pure.test.ts` (convey's own test cases plus boundaries);
+  element semantics by `test/inventions-c4-elements.test.ts`; layout, motion, palette and shape by
+  `test-browser/inventions-c4.test.ts`, and the reduced-motion twin `inventions-c4.reduced.test.ts`.
+- Parity notes (see the doc): Scope is a `button` only while compressed (a button cannot hold a field),
+  a `group` otherwise; Nucleation adds Escape and takes its seed in viewport coordinates; Graft ports the
+  state, `conveyGraftRelocate` and the seam only, because convey's ghost outline and riding banner are
+  described in its kdoc but drawn by nothing; touch targets reach 44 px; shapes and colours follow
+  `<convey-system>`. Checked by hand in headless Chromium against a build of the demo page at 1440 and
+  390 px (no console errors, no horizontal overflow, one screenshot looked at); not checked on a real
+  display, a touch device or a screen reader.
+
 ## A real platform difference from Compose, found while testing this
 
 Per the WHATWG custom elements spec, an exception thrown inside a reaction callback
@@ -1143,6 +1178,61 @@ reconstruction of `convey`'s undocumented generator, matching it on all but 10 r
 senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
 replays, and dragging a verb onto a sentence.
 
+<!-- parity-c5:begin -->
+## Parity tranche C, group C5 (sieve, tug, chemistry, prose, attention grid, topographical layout)
+
+`<convey-sieve>` (`src/sieve.ts`), `<convey-tug>` (`tug.ts`), `<convey-chemistry>` (`chemistry.ts`), `<convey-prose>`
+(`prose.ts`), `<convey-attention-grid>` (`attention-grid.ts`) and `<convey-topographical-layout>`
+(`topographical-layout.ts`), each with convey's pure functions (32-bit float where convey's are `Float`), a state
+class and the element. Private helpers (`f32`, `alpha`, `employ`, `Emitter`, the Refuse shake) are in
+`src/c5-support.ts`, not exported. The topographical layout's `auto` mode asks a resolver that importing the
+kinetic entry point installs (`src/kinetic/topographical.ts`, exported by name from `kinetic/index.ts` because the
+package's `sideEffects` list lets the library build drop a bare side-effect import). Tests:
+`test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,c5-support}.test.ts` and
+`test-browser/c5.test.ts` / `c5.reduced.test.ts`. Detail and every parity difference:
+[`docs/INVENTIONS-C5.md`](docs/INVENTIONS-C5.md). Demo: `demo/inventions-c5.html`, copied by `pages.yml`; checked in
+headless Chromium at 1440 px and at 390 px with reduced motion (no page errors, no horizontal overflow), not on a real display.
+<!-- parity-c5:end -->
+<!-- tranche C1: commitment elements (begin) -->
+## Commitment elements (tranche C1: ledger, checkpoint, staging, seal, receipt, sweep)
+
+Ports of `ConveyLedger`, `ConveyCheckpoint`, `ConveyStaging`, `ConveySeal`, `ConveyReceipt` and `ConveySweep`, one
+module each (`src/ledger.ts`, `checkpoint.ts`, `staging.ts`, `seal.ts`, `receipt.ts`, `sweep.ts`), tags
+`<convey-ledger>`, `<convey-checkpoint>`, `<convey-staging>`, `<convey-seal>`, `<convey-receipt>`, `<convey-sweep>`. Details,
+the table of pure functions and every difference from convey are in [`docs/INVENTIONS-C1.md`](docs/INVENTIONS-C1.md);
+live in `demo/inventions-c1.html` (copied by `pages.yml`). Tests: `test/{ledger,checkpoint,staging,seal,receipt,sweep}.test.ts`
+(the Kotlin `ConveyCommitmentTest` and `ConveyMasterDetailTest` cases, act for act, then each element) and
+`test-browser/commitment-c1.test.ts` / `commitment-c1.reduced.test.ts` (layout, family and palette from
+`<convey-system>`, the animations, a real held Enter on the seal, and `rest`).
+
+Parity notes: the pure rules are convey's numbers (seal 0/450/900/1600 ms by the act's inertia weight and
+reversibility, sweep row padding 6/16, the ledger and staging wordings, the checkpoint badge and state description).
+Where the web differs on purpose: the checkpoint toggles from its header only and keeps a closed stage's content in
+the DOM (Kotlin's whole card is clickable and removes it under `rest`, which would lose what was typed); the receipt
+keeps its drafting surface; the seal's hold works from the keyboard (Enter or Space held) and from assistive
+technology (a click with no press before it runs the hold itself for the same time), where Kotlin's is pointer-only;
+shapes follow `<convey-system>`'s corner family (`surface` for the read surfaces, `control` for the seal) with convey's
+12dp/14dp as the fallback, where Kotlin hard-codes them; `<convey-receipt>` takes `label` for Kotlin's `title`; the
+sweep keeps a private minimal nucleation (phase, seed, radius) because `ConveyNucleation` is another element's port,
+and announces "Entered Triage mode" only, as Kotlin's host does.
+<!-- tranche C1: commitment elements (end) -->
+<!-- parity-c3:begin -->
+## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)
+
+Six of convey's invention elements: `<convey-lens>` (`src/lens.ts`), `<convey-shortlist>` (`shortlist.ts`),
+`<convey-tradeoff>` (`tradeoff.ts`), `<convey-delta>` (`delta.ts`), `<convey-horizon-line>` (`horizon-line.ts`)
+and `<convey-strata>` (`strata.ts`), each with its pure functions (convey's numbers, in 32-bit float where
+convey's are `Float`), a state class with `onChange`, and the element. `src/c3-support.ts` holds the
+private helpers (`f32`, `alpha`, `employ`, `Emitter`) until a shared support module lands; it is not exported.
+Every element paints with `ConveyColorVar`, follows `followShape('control' | 'surface')`, animates through
+the system grammar (`reveal`/`dismiss`/`morph`) with `safeAnimate`/`animateChange`, and registers its
+`employment.jobs`. Tests: `test/{lens,shortlist,tradeoff,delta,horizon-line,strata}.test.ts` (jsdom, includes
+convey's `ConveyExplorationTest`/`ConveyAuthoringTest` cases) and `test-browser/c3.test.ts` /
+`c3.reduced.test.ts` (Chromium, full and reduced motion). Detail, the table and every parity difference:
+[`docs/INVENTIONS-C3.md`](docs/INVENTIONS-C3.md). Demo: `demo/inventions-c3.html`, copied beside the others by
+`pages.yml`; not checked by hand on a real display or at 390px by eye.
+<!-- parity-c3:end -->
+
 ## License
 
 [Apache License 2.0](LICENSE).
@@ -1163,3 +1253,21 @@ no `setProgress`; vertical length defaults to 240px; a locked attempt while `blo
 (`defaultLean`, `motionStateFor`, `refreshMotion`) so a slider's own parts move instead of the whole host. Browser tests drive real touch
 through CDP (`test-browser/slider.scroll.test.ts`).
 <!-- slider:end -->
+## Master-detail inventions (tranche C2)
+
+<!-- c2:begin -->
+`<convey-pleat>`, `<convey-bench>`, `<convey-return-pin>`, `<convey-baton>` and `<convey-thread>` are the
+web ports of convey's `ConveyPleat`, `ConveyBench`, `ConveyReturnPinRail`, `ConveyBatonHost`/`Dock`/`State`
+and `Modifier.conveyThreadItem`; one module each (`src/pleat.ts`, `bench.ts`, `return-pin.ts`, `baton.ts`,
+`thread.ts`), all re-exported from `src/index.ts` under a `Tranche C2` comment. Kotlin's state holders are
+plain classes with a `subscribe`; the pure rules (`conveyPleatNextDepth`, `ConveyBenchState` capacity and
+eviction, return-pin ordering and clamping, `conveyBatonInterpolatedRect`, `conveyBatonAnnouncement`,
+`conveyThreadScale` and the thread postures) are 1:1 with the Kotlin tests, repeated in `test/*.test.ts`.
+Browser behaviour (flight geometry, region growth, tab layout, thread scale) is in
+`test-browser/baton*.test.ts` and `test-browser/master-detail*.test.ts`, each with a reduced-motion twin.
+Everything paints with `ConveyColorVar` and the corner families (Kotlin's radii are the fallbacks). Detail,
+and every parity difference (the pleat's header is the button; the baton's percent is truncated from a
+32-bit float; `Infinity` for `Long.MAX_VALUE`; NaN refused in return-pin fractions; one dock part in the
+baton host), is in [`docs/INVENTIONS-C2.md`](docs/INVENTIONS-C2.md); the live page is
+[`demo/inventions-c2.html`](demo/inventions-c2.html), which `pages.yml` copies beside the others.
+<!-- c2:end -->
