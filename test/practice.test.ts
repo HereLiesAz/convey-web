@@ -120,3 +120,18 @@ describe('conveyPracticedAffordance', () => {
     expect(() => handle.stop()).not.toThrow()
   })
 })
+
+describe('the ambient practice registry', () => {
+  it('<convey-system> provides one, and a descendant finds the nearest', async () => {
+    const { providePracticeRegistry, nearestPracticeRegistry, ConveyPracticeRegistry } = await import('../src/practice.js')
+    await import('../src/system.js')
+    document.body.innerHTML = '<convey-system><div id="a"><div id="b"></div></div></convey-system><div id="out"></div>'
+    const system = document.querySelector('convey-system') as import('../src/system.js').ConveySystemElement
+    expect(nearestPracticeRegistry(document.getElementById('b')!)).toBe(system.practiceRegistry)
+    expect(nearestPracticeRegistry(document.getElementById('out')!)).toBeUndefined()
+    const own = new ConveyPracticeRegistry()
+    providePracticeRegistry(document.getElementById('a')!, own)
+    expect(nearestPracticeRegistry(document.getElementById('b')!)).toBe(own)
+    document.body.innerHTML = ''
+  })
+})

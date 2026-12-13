@@ -129,6 +129,33 @@ Details, which elements follow which shape and how this differs from convey: [do
 Live: [demo/style.html](demo/style.html).
 
 Tranche C, group C3 (`<convey-lens>`, `-shortlist`, `-tradeoff`, `-delta`, `-horizon-line`, `-strata`): [docs/INVENTIONS-C3.md](docs/INVENTIONS-C3.md), live at [demo/inventions-c3.html](demo/inventions-c3.html).
+## States
+
+The state model convey's stateful elements are built on: nine states (`rest`, `pressed`, `focused`,
+`selected`, `blocked`, `yielding`, `settled`, `refused`, `residue`) and nothing "disabled". A control that
+cannot act is `blocked`: it leans toward its gate, stays operable, and shakes once and says why in place when
+pressed. A control that is working is `yielding`: it compresses and fills where it is, with no spinner.
+
+~~~ts
+import { ConveyStatefulElement, ConveyState, labelForState, acceptsAct } from '@hereliesaz/convey-web'
+
+acceptsAct(ConveyState.Blocked) // false: a press refuses instead
+labelForState({ rest: 'Send', blocked: 'Needs a recipient' }, 'refused') // 'Needs a recipient'
+~~~
+
+~~~html
+<!-- one element that becomes the check mark, not a spinner swapped in -->
+<convey-state-host state="idle"> ... </convey-state-host>
+
+<!-- a gesture taught once, shorter each time it is used, then never again -->
+<convey-tell practice-key="inbox.archive" labels='{"rest":"Swipe to archive"}'> ... </convey-tell>
+~~~
+
+It ships the model, `ConveyStatefulElement` (the base the stateful elements will extend), `<convey-state-host>`,
+`<convey-tell>` and `<convey-input-message>`; the field, stepper, choice, hold, notice, sheet, menu, disclosure,
+tabs, rail, fab, morph control and slider are still to come. Motion honours `ConveyMotionPolicy` and
+`prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
+from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 
 ## Typeface
 
@@ -202,7 +229,8 @@ remaining supporting primitives — `ConveyAffordance`, `ConveyInteraction`, `Co
 above; and `ConveyType`, this library's official typeface. Ported from `convey`'s Kotlin source
 and checked against it where that is practical (the lexicon blobs are diffed by
 `scripts/lexicon-parity.mjs`). Also the Act model (`ConveyAct`, ported from `conveyance-core`)
-that `<convey-offer act>` builds from. `npm test` runs 896 unit tests, 100 tests in headless Chromium
+that `<convey-offer act>` builds from. The state model (see [States](#states)) is built, without the elements
+that will extend it. `npm test` runs 1099 unit tests, 189 tests in headless Chromium
 (upgrade order, real animations, layout, keyboard and form behaviour, reduced motion) and a
 package check (export map, tarball contents, Node import, published types).
 

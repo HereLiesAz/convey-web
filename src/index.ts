@@ -235,7 +235,38 @@ export {
 } from './employment.js'
 export type { ConveyJob } from './employment.js'
 
-export { ConveyPracticeRegistry, conveyPracticeDecay, decayed, conveyPracticedAffordance } from './practice.js'
+export {
+  ConveyPracticeRegistry, conveyPracticeDecay, decayed, conveyPracticedAffordance,
+  providePracticeRegistry, nearestPracticeRegistry,
+} from './practice.js'
+
+export {
+  ConveyState, ConveyStates, ConveyStateController, SETTLE_MILLIS,
+  isConveyState, parseConveyState, isTransient, acceptsAct, labelForState, parseConveyLabels,
+  conveyInPlaceReason, conveyStateDescription, conveyFieldSubmit, refuseMillis, yieldPeriodMillis, yieldMaxMotion,
+} from './state.js'
+export type { ConveyLabels, ConveyFieldSubmit } from './state.js'
+
+export {
+  applyStateMotion, applyYieldFill, applyInputYieldPulse, attachFocusRing,
+  refuseShakeSteps, refuseShakeDurations, refuseShakeKeyframes, stateScale, stateLean,
+  BLOCKED_LEAN_PX, REFUSE_SHAKE_AMPLITUDE_PX, PRESSED_SCALE, SETTLED_OVERSHOOT_SCALE, YIELDING_SCALE, INPUT_PULSE_LOW,
+} from './state-motion.js'
+export type { ConveyStateMotionOptions, ConveyStateMotionHandle } from './state-motion.js'
+
+export { ConveyStatefulElement } from './stateful.js'
+
+export { ConveyInputMessageElement } from './input-message.js'
+
+export { ConveyStateHostElement } from './state-host.js'
+export type { ConveyStateTarget } from './state-host.js'
+
+export {
+  ConveyTellElement, ConveyTellJobs, ConveyTellGestures,
+  tellFrame, tellDecay, tellShouldTeach, tellDirection, tellDotPosition, tellDescription,
+  TELL_DOT_RADIUS, TELL_DOT_INSET, TELL_NUDGE, TELL_REPLAY_DELAY_MS, TELL_TRAVEL_FRACTION,
+} from './tell.js'
+export type { ConveyTellGesture, TellFrame } from './tell.js'
 
 export { ConveyActTextElement } from './decoration.js'
 
