@@ -485,8 +485,9 @@ export { ConveyScopeElement, ConveyScopeBlockElement, ConveyScopeState, ConveySc
 export type { ConveyScopeBlockState } from './scope.js'
 export {
   ConveyGraftSeamElement, ConveyGraftElement, ConveyGraftState, ConveyGraftJobs, conveyGraftRelocate, graftSeamText, graftSeamDescription,
+  ConveyGraftGhostElement, ConveyGraftBannerElement, graftGhostText, graftBannerText, graftBannerReturnText, graftBannerReturnDescription,
 } from './graft.js'
-export type { ConveyGraftPayload, ConveyGraftEventDetail } from './graft.js'
+export type { ConveyGraftPayload, ConveyGraftEventDetail, ConveyGraftReturnDetail } from './graft.js'
 export {
   ConveyNucleationElement, ConveyNucleationState, ConveyNucleationJobs, conveyNucleationRadius, nucleationRingAlpha, nucleationTintAlpha,
   nucleationAnnouncement,
