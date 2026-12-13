@@ -55,6 +55,9 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 
 ## Review
 
+(Filled in as tranches land.)
+
+- Tranche C2 ported (docs/INVENTIONS-C2.md): [x] Baton, [x] Bench, [x] Pleat, [x] ReturnPin, [x] Thread (unit and browser tests, demo/inventions-c2.html).
 **Tranche A** (corner families, palette, `fontFamily`, chip outline; `docs/STYLE.md`) landed in #34.
 
 **Tranche B, state model** (this change): the nine states, labels and the in-place reason, the controller,
