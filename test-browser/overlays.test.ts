@@ -159,8 +159,8 @@ describe('<convey-sheet>', () => {
     expect(r.width).toBeCloseTo(box.width, 0)
     expect(r.height).toBeCloseTo(box.height, 0)
     const pane = q<HTMLElement>(el, '.sheet')
-    expect(getComputedStyle(pane).backgroundColor).toBe('rgb(230, 225, 229)') // InverseSurface
-    expect(getComputedStyle(pane).color).toBe('rgb(49, 48, 51)') // InverseOnSurface
+    expect(getComputedStyle(pane).backgroundColor).toBe('rgb(230, 224, 233)') // InverseSurface
+    expect(getComputedStyle(pane).color).toBe('rgb(50, 47, 53)') // InverseOnSurface
     // Everything has arrived: title, body, actions at full opacity and in place.
     for (const sel of ['.head', '.bodyslot', '.actions']) expect(num(q(el, sel), 'opacity')).toBe(1)
     el.open = false

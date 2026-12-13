@@ -126,12 +126,13 @@ pass `ConveyColorVar` as the second argument to get the `var()` form the element
 
 ### Parity notes
 
-- **The reference values are this library's, not convey 0.8.9's.** convey's `ConveyColor` now uses the
-  published Material 3 baseline dark steps (`Surface` `#141218`, the surface containers `#1D1B20`, `#211F26`,
-  `#2B2930`, `#36343B`, `OnSurface` `#E6E0E9`, `InverseOnSurface` `#322F35`). This library keeps the values it
-  has always drawn (`Surface` `#1C1B1F`, the containers derived from it, `OnSurface` `#E6E1E5`) so the default
-  look does not change; moving them is one table in `tokens/color.ts`. The three roles it lacked
-  (`SurfaceDim`, `SurfaceBright`, `SurfaceContainerLowest`) take convey's values.
+- **The reference values match convey 0.8.9.** Every role in `tokens/color.ts` is convey's `ConveyColor.kt` value
+  (the published Material 3 baseline dark steps: `Surface` `#141218`, the surface containers `#1D1B20`, `#211F26`,
+  `#2B2930`, `#36343B`, `OnSurface` `#E6E0E9`, `InverseOnSurface` `#322F35`). This replaced the values this library
+  drew before (`Surface` `#1C1B1F`, containers derived from it by an alpha blend, `OnSurface` `#E6E1E5`,
+  `InverseOnSurface` `#313033`), so **the default look of every element changed**: surfaces are darker and
+  slightly bluer, text a touch warmer. Overriding is unchanged (custom properties, `palette`, `resolvePalette`).
+  Convey states that every container/on pair of `containerFor`/`contentFor` meets WCAG AA (4.5:1); a unit test asserts it.
 - **No tone.** convey's `ConveyTone.Mono`/`Accent` has no counterpart here; selected fills use the palette's
   `SecondaryContainer` and `Primary` as they did.
 - **Canvas and SVG.** An element that paints to a canvas or an SVG attribute cannot read a custom property;
