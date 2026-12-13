@@ -323,6 +323,26 @@ export {
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
 
+// ── Tranche C4: authoring elements (margin, fidelity, scope, graft, nucleation, burn) ──
+export { ConveyMarginElement, ConveyMarginState, ConveyMarginJobs, marginTickText, marginTickLabel, marginNoteText, marginIsOpen } from './margin.js'
+export type { ConveyMarginNote, ConveyMarginToggleDetail } from './margin.js'
+export { ConveyFidelityElement, ConveyFidelityState, ConveyFidelityJobs, fidelityLabelText, fidelityDescription } from './fidelity.js'
+export type { ConveyFidelityChangeDetail } from './fidelity.js'
+export { ConveyScopeElement, ConveyScopeBlockElement, ConveyScopeState, ConveyScopeJobs, scopeBlockState } from './scope.js'
+export type { ConveyScopeBlockState } from './scope.js'
+export {
+  ConveyGraftSeamElement, ConveyGraftElement, ConveyGraftState, ConveyGraftJobs, conveyGraftRelocate, graftSeamText, graftSeamDescription,
+} from './graft.js'
+export type { ConveyGraftPayload, ConveyGraftEventDetail } from './graft.js'
+export {
+  ConveyNucleationElement, ConveyNucleationState, ConveyNucleationJobs, conveyNucleationRadius, nucleationRingAlpha, nucleationTintAlpha,
+  nucleationAnnouncement,
+} from './nucleation.js'
+export type { ConveyNucleationPhase, ConveyNucleationPoint, ConveyNucleationBounds } from './nucleation.js'
+export {
+  ConveyBurnElement, ConveyBurnState, ConveyBurnJobs, conveyBurnPartition, conveyBurnAnnouncement, conveyBurnStripText,
+} from './burn.js'
+export type { ConveyBurnItem, ConveyBurnEventDetail } from './burn.js'
 // ── Parity tranche C, group C3: lens, shortlist, tradeoff, delta, horizon line, strata ──
 export {
   ConveyLensElement, ConveyLensState, ConveyLensJobs, lensScale, LENS_HIGHLIGHT_SCALE, LENS_RECEDE_SCALE,

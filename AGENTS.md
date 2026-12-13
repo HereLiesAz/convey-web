@@ -1109,6 +1109,31 @@ constructs one); `getComputedStyle(el).position` returns `''` rather than the re
 guards against both); and setting `.style.width = '0'` round-trips as `'0px'` per the CSSOM
 spec's own serialization (not a bug — `yield.ts` just sets `'0px'` directly).
 
+## Authoring elements (tranche C4: margin, fidelity, scope, graft, nucleation, burn)
+
+Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `ConveyNucleation` and
+`ConveyBurn`. Full detail, the Compose-to-web mapping and every deliberate difference are in
+[`docs/INVENTIONS-C4.md`](docs/INVENTIONS-C4.md); live in [`demo/inventions-c4.html`](demo/inventions-c4.html)
+(copied beside the other pages by `pages.yml`).
+
+- One module each: `margin.ts`, `fidelity.ts`, `scope.ts`, `graft.ts`, `nucleation.ts`, `burn.ts`,
+  exported from `index.ts` (state holders, elements, pure functions, `*Jobs`). `c4-support.ts` holds
+  the few `ConveyInventionSupport.kt`-style helpers they share (`mix`, `registerJobs`, `meaningTiming`,
+  `setExpanded`); it is private, not exported, and another change consolidates helpers later.
+- Tags: `<convey-margin>`, `<convey-fidelity>`, `<convey-scope>` (provider) with `<convey-scope-block>`,
+  `<convey-graft-seam>` and `<convey-graft>` (the same element), `<convey-nucleation>`, `<convey-burn>`.
+  State holders are classes with `onChange`; set `el.state` to share one.
+- Pure rules pinned by `test/inventions-c4-pure.test.ts` (convey's own test cases plus boundaries);
+  element semantics by `test/inventions-c4-elements.test.ts`; layout, motion, palette and shape by
+  `test-browser/inventions-c4.test.ts`, and the reduced-motion twin `inventions-c4.reduced.test.ts`.
+- Parity notes (see the doc): Scope is a `button` only while compressed (a button cannot hold a field),
+  a `group` otherwise; Nucleation adds Escape and takes its seed in viewport coordinates; Graft ports the
+  state, `conveyGraftRelocate` and the seam only, because convey's ghost outline and riding banner are
+  described in its kdoc but drawn by nothing; touch targets reach 44 px; shapes and colours follow
+  `<convey-system>`. Checked by hand in headless Chromium against a build of the demo page at 1440 and
+  390 px (no console errors, no horizontal overflow, one screenshot looked at); not checked on a real
+  display, a touch device or a screen reader.
+
 ## A real platform difference from Compose, found while testing this
 
 Per the WHATWG custom elements spec, an exception thrown inside a reaction callback

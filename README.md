@@ -128,6 +128,7 @@ stylesheet; set none and every element looks as it always did. `<convey-chip>` t
 Details, which elements follow which shape and how this differs from convey: [docs/STYLE.md](docs/STYLE.md).
 Live: [demo/style.html](demo/style.html).
 
+Authoring elements (`<convey-margin>`, `-fidelity`, `-scope`, `-graft`, `-nucleation`, `-burn`): [docs/INVENTIONS-C4.md](docs/INVENTIONS-C4.md), live at [demo/inventions-c4.html](demo/inventions-c4.html).
 Tranche C, group C3 (`<convey-lens>`, `-shortlist`, `-tradeoff`, `-delta`, `-horizon-line`, `-strata`): [docs/INVENTIONS-C3.md](docs/INVENTIONS-C3.md), live at [demo/inventions-c3.html](demo/inventions-c3.html).
 ## States
 
