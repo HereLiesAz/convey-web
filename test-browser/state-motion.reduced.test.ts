@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import '../src/system.js'
 import { applyInputYieldPulse, applyStateMotion } from '../src/state-motion.js'
 import { ConveyStatefulElement } from '../src/stateful.js'
@@ -133,4 +134,28 @@ it('<convey-state-host> lands on each state\'s size and shape at once', () => {
   expect(el.getAnimations()).toHaveLength(0)
   expect(el.getBoundingClientRect().width).toBe(52)
   expect(getComputedStyle(el).borderRadius).not.toBe('0px')
+})
+
+class InnerReduced extends ConveyStatefulElement {
+  static get bodyTemplate(): string {
+    return '<button part="inner" type="button">Go</button>'
+  }
+  static get stylesheet(): string {
+    return ':host { width: 160px; height: 40px; border-radius: 20px; }'
+  }
+}
+customElements.define('inner-reduced', InnerReduced)
+
+it('the ring still appears at once for keyboard focus on a control inside the shadow root', async () => {
+  document.body.innerHTML = '<inner-reduced></inner-reduced>'
+  const el = document.querySelector('inner-reduced') as InnerReduced
+  const ring = el.shadowRoot!.querySelector('.ring') as HTMLElement
+  const inner = el.shadowRoot!.querySelector('button') as HTMLElement
+  expect(getComputedStyle(ring).opacity).toBe('0')
+  await userEvent.tab()
+  expect(el.shadowRoot!.activeElement).toBe(inner)
+  await vi.waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'), { timeout: 3000, interval: 50 })
+  expect(ring.getAnimations()).toHaveLength(0)
+  inner.blur()
+  await vi.waitFor(() => expect(getComputedStyle(ring).opacity).toBe('0'), { timeout: 3000, interval: 50 })
 })

@@ -29,7 +29,7 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 - [x] State, StateMotion, StateHost, Tell (PR "B1": `state.ts`, `state-motion.ts`, `stateful.ts`, `state-host.ts`, `tell.ts`, `input-message.ts`; `docs/STATES.md`)
 - [x] Field, Stepper, Choice, Hold (PR "B2": `field.ts`, `stepper.ts`, `choice.ts`, `hold.ts`; `docs/INPUTS.md`)
 - [ ] Field, Stepper, Choice, Hold
-- [ ] Notice, Sheet, Menu, Disclosure
+- [x] Notice, Sheet, Menu, Disclosure (PR "B3": `notice.ts`, `sheet.ts`, `menu.ts`, `disclosure.ts`; `docs/OVERLAYS.md`)
 - [ ] Tabs, Rail, Fab, MorphControl
 - [x] (B2, `docs/SLIDER.md`) Slider: orientation, locked ranges, elastic, keyboard steps, default label with the decimals a
       narrow range needs, idle wiggle with a shared registry (one at a time, quiet gap after each)

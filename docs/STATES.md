@@ -105,7 +105,18 @@ right-to-left page.
 `applyYieldFill(fill, active, grammar, color?)` is the in-place fill (the same loop and numbers as
 `<convey-yield>`'s indeterminate state), `applyInputYieldPulse(el, active, grammar)` is the 1 to 0.45
 opacity pulse for the part of an input that shows it is working (convey's `rememberInputYieldPulse`),
-and `attachFocusRing(host, ring)` fades a ring in for `:focus-visible`.
+and `attachFocusRing(host, ring)` fades a ring in for keyboard focus on `host` or anything inside it.
+
+The ring follows focus into the shadow root. It listens to `focusin`/`focusout` and shows when the host is
+`:focus-visible` **or** the element that really took focus (`event.composedPath()[0]`, the inner `<input>`,
+`<button>` or spinbutton) is: a host whose only focus is inside its shadow root is `:focus` but never
+`:focus-visible` itself in Chromium, so testing the host alone hid the base ring for every element built that
+way. `focusShowsRing(host, event)` is that decision. A host that is itself focusable behaves as before (a mouse
+press shows nothing, a Tab does), a mouse press on an inner button shows nothing (buttons are not
+`:focus-visible` for the mouse; text inputs always are, as the browser says), and focus moving between two
+controls inside the host keeps the ring up. The input elements (field, stepper, choice, hold, slider) still draw
+their own `.focusring` inside the part that has focus, since that ring is shaped to the part, not the host; the
+overlays (notice, sheet, menu, disclosure) use the base ring where their focus is inside the shadow root.
 
 ### Reduced motion
 
