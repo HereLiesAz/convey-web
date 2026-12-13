@@ -11,7 +11,9 @@ no-jump-on-touch-down gesture). Live: [demo/slider.html](../demo/slider.html). I
 
 A value in a range with stretches that are locked. There is no track: the handle (a scrub field's circle, square or
 rounded square, same metrics) carries the value, the `label` sits on the far side of the area from it and slides across
-(on `navigate`) when the handle passes half-way, and only locked stretches are drawn, as hatched bands.
+(on `navigate`) when the handle passes half-way, and only locked stretches are drawn, as hatched bands. The label never
+sits on a band: when the end it would take lies on one it takes the other end, if that is clear of the bands and the
+handle (`conveySliderTitleEnd`). A web-only refinement: convey draws it over the band. With bands under both ends it stays put.
 
 ## Attributes and properties
 

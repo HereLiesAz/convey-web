@@ -19,6 +19,7 @@ import {
   conveySliderSteps,
   conveySliderTellPlays,
   conveySliderTitleAtMinEnd,
+  conveySliderTitleEnd,
   conveySliderTitleCentre,
   conveySliderValueAt,
   type ConveySliderElement,
@@ -166,6 +167,15 @@ describe('geometry', () => {
     expect(conveySliderTitleAtMinEnd(0.49)).toBe(false)
     expect(conveySliderTitleAtMinEnd(0.5)).toBe(true)
     expect(conveySliderTitleAtMinEnd(1)).toBe(true)
+  })
+  it('the title leaves an end that lies on a locked band for the other, if that is clear', () => {
+    // 300 long, title 60 wide, handle at the minimum end (0-56), band over the maximum end
+    expect(conveySliderTitleEnd(false, 60, 300, [[240, 300]], [100, 156])).toBe(true)
+    expect(conveySliderTitleEnd(false, 60, 300, [], [100, 156])).toBe(false)
+    // the other end is the handle's: stay
+    expect(conveySliderTitleEnd(false, 60, 300, [[240, 300]], [0, 70])).toBe(false)
+    // both ends banded: the preferred end stands
+    expect(conveySliderTitleEnd(true, 60, 300, [[0, 20], [240, 300]], [100, 156])).toBe(true)
   })
   it('the handle centre travels from half a diameter in to half a diameter short', () => {
     expect(conveySliderHandleCentre(0, 240, 56)).toBe(28)

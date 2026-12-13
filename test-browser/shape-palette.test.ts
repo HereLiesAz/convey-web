@@ -4,6 +4,7 @@ import '../src/components/chip.js'
 import '../src/components/switch.js'
 import '../src/components/avatar.js'
 import '../src/components/card.js'
+import '../src/field.js'
 import '../src/components/badge.js'
 import '../src/components/navigation-bar.js'
 import '../src/components/segmented-control.js'
@@ -102,6 +103,19 @@ describe('corner families reach the elements', () => {
   })
 })
 
+describe('the field draws the surface shape, as convey does', () => {
+  const field = (sys: HTMLElement) => part(sys.querySelector('convey-field') as HTMLElement, '.surface')
+  const markup = '<convey-field label="Name"></convey-field>'
+  it.each([['', '28px'], ['shape="pill"', '28px'], ['shape="soft"', '16px'], ['shape="organic"', '35%'], ['shape="rectangle"', '0px']])(
+    'family %s gives %s',
+    async (attrs, expected) => {
+      const sys = mount(attrs, markup)
+      await frame()
+      expect(radius(field(sys))).toBe(expected)
+    },
+  )
+})
+
 describe('palette and font reach the elements', () => {
   it('the reference colours with no override, and the override when set', async () => {
     const sys = mount('', '<convey-chip id="c" selected>x</convey-chip><convey-badge id="b" count="2"><span>y</span></convey-badge>')
@@ -144,6 +158,7 @@ describe('chip outline sits on the visible chip, not the touch-target box', () =
     const chip = part(host, '.chip')
     expect(rect(target).height).toBeGreaterThanOrEqual(48)
     expect(rect(target).width).toBeGreaterThanOrEqual(48)
+    expect(rect(chip).height).toBe(32) // convey's ButtonSmall, not the 48 of the touch target
     expect(rect(chip).height).toBeLessThan(rect(target).height)
     // Centred in the box.
     const dy = rect(chip).top - rect(target).top - (rect(target).bottom - rect(chip).bottom)
