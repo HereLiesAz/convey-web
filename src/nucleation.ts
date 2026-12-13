@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { safeAnimate } from './tokens/motion.js'
 import type { ConveyJob } from './employment.js'
-import { registerJobs, meaningTiming, visuallyHiddenCss } from './c4-support.js'
+import { Emitter, employ, meaningTiming, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 
 /**
  * `ConveyNucleation` — solves mode blindness and accidental mode switches using supercooling
@@ -76,19 +76,18 @@ export function conveyNucleationRadius(origin: ConveyNucleationPoint, bounds: Co
   return Math.max(d1, d2, d3, d4) * p
 }
 
-type Listener = () => void
 
 /** State holder with built-in hysteresis on exit. */
-export class ConveyNucleationState<Mode> {
+export class ConveyNucleationState<Mode> extends Emitter {
   /** Fraction (0.1..1) a melt gesture must cross before the mode actually exits. */
   readonly meltThreshold: number
   #mode: Mode | null = null
   #phase: ConveyNucleationPhase = 'liquid'
   #seed: ConveyNucleationPoint | null = null
   #meltProgress = 0
-  #listeners = new Set<Listener>()
 
   constructor(meltThreshold = 0.65) {
+    super()
     if (!(meltThreshold >= 0.1 && meltThreshold <= 1)) {
       throw new RangeError(`meltThreshold must be in 0.1..1, was ${meltThreshold}`)
     }
@@ -167,11 +166,6 @@ export class ConveyNucleationState<Mode> {
     this.#notify()
   }
 
-  onChange(listener: Listener): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
-  }
-
   #reset(): void {
     this.#mode = null
     this.#seed = null
@@ -180,7 +174,7 @@ export class ConveyNucleationState<Mode> {
   }
 
   #notify(): void {
-    for (const l of [...this.#listeners]) l()
+    this.notify()
   }
 }
 
@@ -230,7 +224,7 @@ export class ConveyNucleationElement extends ConveyElementBase {
         .front { fill: none; stroke: ${ConveyColorVar.Primary}; stroke-opacity: 0.6; stroke-width: 2px; vector-effect: non-scaling-stroke; }
         .ring { position: absolute; inset: 0; box-sizing: border-box; border: 2px solid ${ConveyColorVar.Primary}; pointer-events: none; }
         .ring[hidden] { display: none; }
-        .status { ${visuallyHiddenCss} }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <slot></slot>
       <svg class="overlay" part="front" aria-hidden="true" focusable="false" style="display:none">
@@ -255,7 +249,7 @@ export class ConveyNucleationElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'modeLabel'])
-    this.#undoJobs = registerJobs(this, ConveyNucleationJobs)
+    this.#undoJobs = employ(this, ConveyNucleationJobs)
     this.#subscribe()
     if (typeof ResizeObserver !== 'undefined') {
       this.#resize = new ResizeObserver(() => {

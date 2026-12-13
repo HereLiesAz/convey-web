@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
 import { upgradeProperties } from './upgrade.js'
@@ -176,8 +177,7 @@ export class ConveySweepElement extends ConveyElementBase {
   #token = 0
   #anim: Animation | undefined
   #resize: ResizeObserver | undefined
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -197,7 +197,7 @@ export class ConveySweepElement extends ConveyElementBase {
         :host([data-front="crystallizing"]) .front circle {
           stroke: color-mix(in srgb, ${ConveyColorVar.Primary} 60%, transparent); stroke-width: 2px; vector-effect: non-scaling-stroke;
         }
-        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="surface" part="surface"><slot></slot></div>
       <svg class="front" part="front" aria-hidden="true" hidden><g><circle cx="0" cy="0" r="0"></circle></g></svg>
@@ -212,10 +212,7 @@ export class ConveySweepElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'posture'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveySweepJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveySweepJobs)
     this.#state ??= new ConveySweepState(parsePosture(this.getAttribute('posture')) ?? 'deep')
     this.#bind(this.#state)
     if (typeof ResizeObserver !== 'undefined') {
@@ -225,9 +222,8 @@ export class ConveySweepElement extends ConveyElementBase {
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#resize?.disconnect()

@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { employ } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { ConveyMotionPolicy, animateChange, toCss } from './tokens/motion.js'
 import { upgradeProperty } from './upgrade.js'
@@ -161,8 +162,7 @@ export class ConveyThreadElement extends ConveyElementBase {
   #state = new ConveyThreadState()
   #unsubscribe: (() => void) | undefined
   #unsubscribePolicy: (() => void) | undefined
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
   #mutations: MutationObserver | undefined
   #holdTimer: ReturnType<typeof setTimeout> | undefined
   #heldBy: string | undefined
@@ -183,10 +183,7 @@ export class ConveyThreadElement extends ConveyElementBase {
   connectedCallback(): void {
     upgradeProperty(this, 'state')
     upgradeProperty(this, 'links')
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyThreadJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyThreadJobs)
     this.#subscribe()
     // Under `rest` the scale is 1 and an anchor must not leave rows scaled; follow the policy live.
     this.#unsubscribePolicy = ConveyMotionPolicy.subscribe(() => this.#apply(false))
@@ -198,9 +195,8 @@ export class ConveyThreadElement extends ConveyElementBase {
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#unsubscribePolicy?.()

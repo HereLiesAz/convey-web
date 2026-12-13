@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
 import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import type { ConveyJob } from './employment.js'
+import { employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { nearestOriginRegistry } from './enter.js'
 import { playRefuseShake } from './escort.js'
 import { ConveyColorVar } from './tokens/color.js'
@@ -337,7 +338,7 @@ export class ConveyBatonElement extends ConveyElementBase {
   #state: ConveyBatonState
   #unsubscribe: (() => void) | undefined
   #unsubscribePolicy: (() => void) | undefined
-  #employment: ConveyEmploymentRegistry | undefined
+  #releaseEmployment: (() => void) | undefined
   #cancelPending: (() => void) | undefined
   readonly #timers = new Map<string, ReturnType<typeof setTimeout>>()
   readonly #flights = new Map<string, Flight>()
@@ -381,7 +382,7 @@ export class ConveyBatonElement extends ConveyElementBase {
         .pill:focus-visible { outline: 2px solid ${ConveyColorVar.Primary}; outline-offset: 2px; }
         .reason { font-size: 0.6875rem; color: ${ConveyColorVar.Error}; }
         .reason:empty { display: none; }
-        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <slot></slot>
       <div class="dock" part="dock" role="group" aria-label="Active work"></div>
@@ -396,8 +397,7 @@ export class ConveyBatonElement extends ConveyElementBase {
   connectedCallback(): void {
     upgradeProperty(this, 'state')
     this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyBatonJobs))
+      this.#releaseEmployment = employ(this, ConveyBatonJobs)
       this.#sync()
     })
     this.#subscribe()
@@ -410,8 +410,8 @@ export class ConveyBatonElement extends ConveyElementBase {
 
   disconnectedCallback(): void {
     this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#unsubscribePolicy?.()

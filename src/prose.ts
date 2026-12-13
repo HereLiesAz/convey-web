@@ -6,7 +6,7 @@ import { grammarOf } from './system.js'
 import './yield.js'
 import type { ConveyOfferPhase } from './offer.js'
 import type { ConveyJob } from './employment.js'
-import { SR_ONLY, alpha, employ, f32, playRefuse, roundToInt } from './c5-support.js'
+import { SR_ONLY, alpha, employ, f32, playRefuse, roundToInt } from './invention-support.js'
 
 /**
  * ConveyProse: living, touchable sentences that replace wizards, rule builders and filter dialogs.

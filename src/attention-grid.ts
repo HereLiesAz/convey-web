@@ -6,7 +6,7 @@ import { followShape } from './tokens/shape.js'
 import { ConveyMotionPolicy, safeAnimate, toCss } from './tokens/motion.js'
 import { conveyScaleOnPress, type ConveyTransformHandle } from './transform.js'
 import { grammarOf } from './system.js'
-import { Emitter } from './c5-support.js'
+import { Emitter } from './invention-support.js'
 
 /**
  * ConveyAttentionGrid: a grid where attention IS Primary status, temporarily, structurally and

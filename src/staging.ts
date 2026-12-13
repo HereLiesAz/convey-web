@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
-import { whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import type { ConveyJob } from './employment.js'
+import { Emitter, employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { upgradeProperties } from './upgrade.js'
@@ -68,11 +68,11 @@ export function conveyStagingHeldLabel(item: ConveyStagingItem): string {
 }
 
 /** State holder for `<convey-staging>`. Subscribe with `onChange`. */
-export class ConveyStagingState<T = unknown> {
+export class ConveyStagingState<T = unknown> extends Emitter {
   #items: readonly ConveyStagingItem<T>[]
-  #listeners = new Set<() => void>()
 
   constructor(items: readonly ConveyStagingItem<T>[] = []) {
+    super()
     this.#items = Object.freeze([...items])
   }
 
@@ -80,14 +80,9 @@ export class ConveyStagingState<T = unknown> {
     return this.#items
   }
 
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
-  }
-
   updateItems(items: readonly ConveyStagingItem<T>[]): void {
     this.#items = Object.freeze([...items])
-    for (const listener of [...this.#listeners]) listener()
+    this.notify()
   }
 
   get readyItems(): ConveyStagingItem<T>[] {
@@ -122,8 +117,7 @@ export class ConveyStagingElement extends ConveyElementBase {
   #readyRows = new Map<string, HTMLElement>()
   #heldRows = new Map<string, HTMLElement>()
   #heldItems = new Map<string, ConveyStagingItem>()
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -149,7 +143,7 @@ export class ConveyStagingElement extends ConveyElementBase {
         .row:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
         .name { font-size: 13px; }
         .reason { font-size: 11px; color: ${ConveyColorVar.Error}; text-align: end; }
-        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="lanes" part="lanes">
         <section class="lane ready" part="ready" hidden>
@@ -175,17 +169,13 @@ export class ConveyStagingElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'items'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyStagingJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyStagingJobs)
     this.#bind(this.#state)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
   }

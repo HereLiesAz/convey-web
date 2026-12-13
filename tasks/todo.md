@@ -35,9 +35,8 @@ internals), `AGENTS.md`'s parity notes and each element's docs say so.
 - [x] C3: Delta, HorizonLine, Lens, Shortlist, Strata, Tradeoff (#35; `docs/INVENTIONS-C3.md`)
 - [x] C4: Burn, Fidelity, Graft, Margin, Nucleation, Scope (#36; `docs/INVENTIONS-C4.md`)
 - [x] C5: AttentionGrid, Chemistry, Prose, Sieve, TopographicalLayout, Tug (#40; `docs/INVENTIONS-C5.md`)
-- [ ] InventionSupport as one shared helper module: each group wrote its helpers privately
-      (`c3-support.ts`, `c4-support.ts`, `c5-support.ts`, and inline in C1/C2), so they are duplicated.
-      Consolidating them is a refactor with no behaviour change; not done.
+- [x] InventionSupport as one shared helper module (`src/invention-support.ts`); the private `c3`/`c4`/`c5`
+      support files and the inline copies in C1/C2 are gone, with no behaviour change.
 
 ## Per tranche
 

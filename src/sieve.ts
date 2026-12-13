@@ -4,7 +4,7 @@ import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, SR_ONLY, alpha, employ, f32, playRefuse } from './c5-support.js'
+import { Emitter, SR_ONLY, alpha, employ, f32, playRefuse } from './invention-support.js'
 
 /**
  * ConveySieve: faceted filtering with no dead ends. The web port of convey's `ConveySieve`.

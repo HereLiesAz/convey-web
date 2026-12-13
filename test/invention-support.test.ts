@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { f32, refuseShakeKeyframes, refuseShakeOffset, roundToInt } from '../src/c5-support.js'
+import { f32, refuseShakeKeyframes, refuseShakeOffset, roundToInt } from '../src/invention-support.js'
 
 describe('refuseShakeOffset (convey conveyRefuseShakeOffset)', () => {
   it('starts and ends at rest', () => {

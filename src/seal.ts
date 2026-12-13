@@ -1,7 +1,8 @@
 import { ConveyElementBase } from './base.js'
 import { ConveyAct, type ConveyActWeight } from './act.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { Emitter, employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { ConveyMotionPolicy, animateChange, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
@@ -93,10 +94,9 @@ export const SEAL_STEP_MS = 30
 const COMMIT_PULSE_MS = 20
 
 /** State holder for `<convey-seal>`. Subscribe with `onChange`. */
-export class ConveySealState {
+export class ConveySealState extends Emitter {
   #progress = 0
   #sealed = false
-  #listeners = new Set<() => void>()
 
   get progress(): number {
     return this.#progress
@@ -104,11 +104,6 @@ export class ConveySealState {
 
   get sealed(): boolean {
     return this.#sealed
-  }
-
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
   }
 
   updateProgress(fraction: number): void {
@@ -133,7 +128,7 @@ export class ConveySealState {
     if (progress === this.#progress && sealed === this.#sealed) return
     this.#progress = progress
     this.#sealed = sealed
-    for (const listener of [...this.#listeners]) listener()
+    this.notify()
   }
 }
 
@@ -163,8 +158,7 @@ export class ConveySealElement extends ConveyElementBase {
   /** A press of ours (pointer or key) is under way, so the click that ends it is not a new one. */
   #pressed = false
   #drawn = 0
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -188,7 +182,7 @@ export class ConveySealElement extends ConveyElementBase {
           background: color-mix(in srgb, ${ConveyColorVar.Primary} 28%, transparent);
         }
         .text { position: relative; }
-        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .sr { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <button class="seal" part="seal" type="button" aria-describedby="sd">
         <span class="fill" part="fill" aria-hidden="true"></span>
@@ -208,17 +202,13 @@ export class ConveySealElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['act', 'state'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveySealJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveySealJobs)
     this.#bind(this.#state)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#stop()

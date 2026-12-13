@@ -4,7 +4,7 @@ import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, SR_ONLY, alpha, employ, playRefuse } from './c5-support.js'
+import { Emitter, SR_ONLY, alpha, employ, playRefuse } from './invention-support.js'
 
 /**
  * ConveyChemistry: verbs emerge from contact between Subjects, eliminating toolbars and context

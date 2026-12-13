@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
@@ -160,8 +161,7 @@ export class ConveyBenchElement<T = unknown> extends ConveyElementBase {
   #status: HTMLElement
   #state: ConveyBenchState<T>
   #unsubscribe: (() => void) | undefined
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
   #render: ((item: ConveyBenchItem<T>, release: () => void) => Node | string) | undefined
   #lastDescription = ''
   #lastHeight = 0
@@ -196,7 +196,7 @@ export class ConveyBenchElement<T = unknown> extends ConveyElementBase {
           cursor: pointer;
         }
         .slot:focus-visible { outline: 2px solid ${ConveyColorVar.Primary}; outline-offset: 2px; }
-        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="bench" part="bench" role="group"></div>
       <div class="status" role="status" aria-live="polite"></div>
@@ -208,18 +208,14 @@ export class ConveyBenchElement<T = unknown> extends ConveyElementBase {
   connectedCallback(): void {
     upgradeProperty(this, 'state')
     upgradeProperty(this, 'renderItem')
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyBenchJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyBenchJobs)
     this.#subscribe()
     this.#draw(false)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
   }

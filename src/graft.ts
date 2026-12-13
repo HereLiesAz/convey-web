@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming, setExpanded } from './c4-support.js'
+import { alpha, employ, meaningTiming, setExpanded } from './invention-support.js'
 
 /**
  * `ConveyGraft` — cut-free structural relocation for authoring and composition UIs; the web port
@@ -158,7 +158,7 @@ export class ConveyGraftSeamElement extends ConveyElementBase {
         [hidden] { display: none !important; }
         .seam { display: block; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.375rem 0.75rem; cursor: pointer;
           font: inherit; font-size: 0.75rem; text-align: center; color: ${ConveyColorVar.Primary};
-          background: ${mix(ConveyColorVar.Primary, 12)}; border: 1px solid ${mix(ConveyColorVar.Primary, 50)};
+          background: ${alpha(ConveyColorVar.Primary, 12)}; border: 1px solid ${alpha(ConveyColorVar.Primary, 50)};
           ${followShape('control', '0.5rem')} }
         .seam:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       </style>
@@ -173,7 +173,7 @@ export class ConveyGraftSeamElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'targetIndex'])
-    this.#undoJobs = registerJobs(this, ConveyGraftJobs)
+    this.#undoJobs = employ(this, ConveyGraftJobs)
     this.#subscribe()
     this.#render(false)
   }

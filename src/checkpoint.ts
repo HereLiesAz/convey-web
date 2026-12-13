@@ -1,6 +1,7 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf, whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import { grammarOf } from './context.js'
+import type { ConveyJob } from './employment.js'
+import { Emitter, employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { safeAnimate, toCss } from './tokens/motion.js'
 import { followShape } from './tokens/shape.js'
@@ -84,21 +85,16 @@ export function conveyCheckpointTone(stage: ConveyCheckpointStage, isOpen: boole
 }
 
 /** Which stage is open. Share one among checkpoints. Subscribe with `onChange`. */
-export class ConveyCheckpointState {
+export class ConveyCheckpointState extends Emitter {
   #openStageId: string | null
-  #listeners = new Set<() => void>()
 
   constructor(initialOpenId: string | null = null) {
+    super()
     this.#openStageId = initialOpenId
   }
 
   get openStageId(): string | null {
     return this.#openStageId
-  }
-
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
   }
 
   open(id: string): void {
@@ -124,7 +120,7 @@ export class ConveyCheckpointState {
   #set(id: string | null): void {
     if (this.#openStageId === id) return
     this.#openStageId = id
-    for (const listener of [...this.#listeners]) listener()
+    this.notify()
   }
 }
 
@@ -149,8 +145,7 @@ export class ConveyCheckpointElement extends ConveyElementBase {
   #token = 0
   #anim: Animation | undefined
   #fallbackId = `checkpoint-${++counter}`
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -175,7 +170,7 @@ export class ConveyCheckpointElement extends ConveyElementBase {
         .badge { font-size: 12px; color: ${ConveyColorVar.Error}; text-align: end; }
         .frame[data-satisfied] .badge { color: ${ConveyColorVar.Primary}; }
         .body[hidden] { display: none; }
-        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .sr { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="frame" part="frame">
         <button class="header" part="header" type="button" aria-expanded="false">
@@ -199,17 +194,13 @@ export class ConveyCheckpointElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['state', 'stage'])
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyCheckpointJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyCheckpointJobs)
     this.#bind(this.#state)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
     this.#token++

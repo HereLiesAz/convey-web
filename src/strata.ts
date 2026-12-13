@@ -5,7 +5,7 @@ import { ConveyMotionPolicy, animateChange, safeAnimate, toCss } from './tokens/
 import { followShape } from './tokens/shape.js'
 import { grammarOf } from './system.js'
 import type { ConveyJob } from './employment.js'
-import { Emitter, SR_ONLY, alpha, employ } from './c3-support.js'
+import { Emitter, SR_ONLY, alpha, employ } from './invention-support.js'
 
 /**
  * ConveyStrata: local in-place revision depth for authoring and composition UIs. The web port of

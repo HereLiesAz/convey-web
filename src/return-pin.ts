@@ -1,6 +1,6 @@
 import { ConveyElementBase } from './base.js'
-import { whenContextReady } from './context.js'
-import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from './employment.js'
+import type { ConveyJob } from './employment.js'
+import { employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { ConveyViolationError } from './weight.js'
 import { upgradeProperty } from './upgrade.js'
@@ -140,8 +140,7 @@ export class ConveyReturnPinElement extends ConveyElementBase {
   #status: HTMLElement
   #state = new ConveyReturnPinState()
   #unsubscribe: (() => void) | undefined
-  #employment: ConveyEmploymentRegistry | undefined
-  #cancelPending: (() => void) | undefined
+  #releaseEmployment: (() => void) | undefined
 
   constructor() {
     super()
@@ -166,7 +165,7 @@ export class ConveyReturnPinElement extends ConveyElementBase {
           border-end-end-radius: 0;
         }
         .tab:focus-visible { outline: 2px solid ${ConveyColorVar.Primary}; outline-offset: 2px; }
-        .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="rail" part="rail" role="group"></div>
       <div class="status" role="status" aria-live="polite"></div>
@@ -177,18 +176,14 @@ export class ConveyReturnPinElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperty(this, 'state')
-    this.#cancelPending = whenContextReady(this, () => {
-      this.#employment = nearestEmploymentRegistry(this)
-      this.#employment?.register(this, new Set(ConveyReturnPinJobs))
-    })
+    this.#releaseEmployment = employ(this, ConveyReturnPinJobs)
     this.#subscribe()
     this.#draw(undefined)
   }
 
   disconnectedCallback(): void {
-    this.#cancelPending?.()
-    this.#employment?.unregister(this)
-    this.#employment = undefined
+    this.#releaseEmployment?.()
+    this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
   }

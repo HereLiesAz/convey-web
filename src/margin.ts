@@ -3,7 +3,7 @@ import { upgradeProperties } from './upgrade.js'
 import { ConveyColorVar } from './tokens/color.js'
 import { followShape } from './tokens/shape.js'
 import type { ConveyJob } from './employment.js'
-import { mix, registerJobs, meaningTiming, setExpanded, visuallyHiddenCss } from './c4-support.js'
+import { alpha, employ, meaningTiming, setExpanded, VISUALLY_HIDDEN_CSS } from './invention-support.js'
 
 /**
  * `ConveyMargin` — breathable in-place annotation and review layer for authoring UIs; the web port
@@ -132,14 +132,14 @@ export class ConveyMarginElement extends ConveyElementBase {
         .row { display: flex; justify-content: space-between; align-items: flex-start; }
         .body { flex: 1 1 0; min-width: 0; }
         .tick { position: relative; font: inherit; font-size: 0.75rem; background: none; border: 0; cursor: pointer;
-          padding: 0.125rem 0.375rem; color: ${mix('currentColor', 60)}; ${followShape('control', '0.375rem')} }
+          padding: 0.125rem 0.375rem; color: ${alpha('currentColor', 60)}; ${followShape('control', '0.375rem')} }
         .tick::after { content: ''; position: absolute; inset: -0.5rem -0.25rem; }
         .tick[aria-expanded="true"] { color: ${ConveyColorVar.Primary}; }
         .tick:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
         .thread { box-sizing: border-box; display: flex; flex-direction: column; gap: 0.375rem; padding: 0.625rem; font-size: 0.75rem;
-          background: ${ConveyColorVar.SurfaceContainerLow}; border: 1px solid ${mix(ConveyColorVar.Primary, 25)};
+          background: ${ConveyColorVar.SurfaceContainerLow}; border: 1px solid ${alpha(ConveyColorVar.Primary, 25)};
           ${followShape('surface', '0.625rem')} }
-        .status { ${visuallyHiddenCss} }
+        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
       <div class="col" part="column">
         <div class="row">
@@ -163,7 +163,7 @@ export class ConveyMarginElement extends ConveyElementBase {
 
   connectedCallback(): void {
     upgradeProperties(this, ['notes', 'state'])
-    this.#undoJobs = registerJobs(this, ConveyMarginJobs)
+    this.#undoJobs = employ(this, ConveyMarginJobs)
     this.#subscribe()
     this.#render(false)
   }
