@@ -65,3 +65,8 @@ export type { ConveySvoParts } from './svo-scene.js'
 
 export { ConveyBodyElement, ConveyBodyClassifier } from './body.js'
 export type { ConveyBodyRole, ConveyBodyLine, ConveyBodyWordClassification } from './body.js'
+
+// Parity group C5: importing this entry wires <convey-topographical-layout>'s `auto` mode to the
+// verb lexicon. A named export, not a bare import: the package's `sideEffects` list would let the
+// library build drop a module that nothing uses.
+export { topographicalLayoutWired } from './topographical.js'

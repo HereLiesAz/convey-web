@@ -1178,6 +1178,21 @@ reconstruction of `convey`'s undocumented generator, matching it on all but 10 r
 senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
 replays, and dragging a verb onto a sentence.
 
+<!-- parity-c5:begin -->
+## Parity tranche C, group C5 (sieve, tug, chemistry, prose, attention grid, topographical layout)
+
+`<convey-sieve>` (`src/sieve.ts`), `<convey-tug>` (`tug.ts`), `<convey-chemistry>` (`chemistry.ts`), `<convey-prose>`
+(`prose.ts`), `<convey-attention-grid>` (`attention-grid.ts`) and `<convey-topographical-layout>`
+(`topographical-layout.ts`), each with convey's pure functions (32-bit float where convey's are `Float`), a state
+class and the element. Private helpers (`f32`, `alpha`, `employ`, `Emitter`, the Refuse shake) are in
+`src/c5-support.ts`, not exported. The topographical layout's `auto` mode asks a resolver that importing the
+kinetic entry point installs (`src/kinetic/topographical.ts`, exported by name from `kinetic/index.ts` because the
+package's `sideEffects` list lets the library build drop a bare side-effect import). Tests:
+`test/{sieve,tug,chemistry,prose,attention-grid,topographical-layout,c5-support}.test.ts` and
+`test-browser/c5.test.ts` / `c5.reduced.test.ts`. Detail and every parity difference:
+[`docs/INVENTIONS-C5.md`](docs/INVENTIONS-C5.md). Demo: `demo/inventions-c5.html`, copied by `pages.yml`; checked in
+headless Chromium at 1440 px and at 390 px with reduced motion (no page errors, no horizontal overflow), not on a real display.
+<!-- parity-c5:end -->
 <!-- tranche C1: commitment elements (begin) -->
 ## Commitment elements (tranche C1: ledger, checkpoint, staging, seal, receipt, sweep)
 

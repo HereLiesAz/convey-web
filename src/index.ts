@@ -323,6 +323,45 @@ export {
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
 
+// ── Parity tranche C, group C5: chemistry, sieve, tug, prose, attention grid, topographical layout ──
+export {
+  ConveyChemistryElement, ConveyChemistryState, ConveyChemistryJobs, conveyChemistryAnnouncement,
+} from './chemistry.js'
+export type {
+  ConveyValence, ConveyReaction, ConveyDropOutcome, ConveyChemistryDropDetail, ConveyRect, ConveyPoint,
+} from './chemistry.js'
+export {
+  ConveySieveElement, ConveySieveState, ConveySieveJobs, conveySieveYield, SIEVE_GHOST_WINDOW_MS,
+} from './sieve.js'
+export type {
+  ConveyFacetSpec, ConveyFacetEvaluation, ConveySievePressResult, ConveySieveChangeDetail,
+} from './sieve.js'
+export {
+  ConveyTugElement, ConveyTugState, ConveyTugJobs, conveyTugOffset, conveyTugAnnouncement,
+  TUG_HOVER_TENSION, TUG_PRESS_TENSION, TUG_MAX_DISPLACEMENT_PX,
+} from './tug.js'
+export type { ConveyTugLink, ConveyTugPoint, ConveyTugThreadLink, ConveyTugJumpDetail } from './tug.js'
+export {
+  ConveyProseElement, ConveyProseJobs, conveyProseStepQuantity, conveyProsePlainText, proseLiteral, proseChoice,
+  proseQuantity, proseAction, proseChoiceLabel, proseChoiceNextIndex, proseQuantityText, PROSE_DRAG_STEP_PX,
+} from './prose.js'
+export type {
+  ConveyProseToken, ConveyProseLiteral, ConveyProseChoice, ConveyProseQuantity, ConveyProseAction,
+  ConveyProseRange, ConveyProseChangeDetail,
+} from './prose.js'
+export {
+  ConveyAttentionGridElement, ConveyAttentionGridState, attentionOriginInsets, attentionColumns, attentionSpan,
+} from './attention-grid.js'
+export type { ConveyInsets, ConveyBox, ConveyAttentionEventDetail } from './attention-grid.js'
+export {
+  ConveyTopographicalLayoutElement, ConveyTopographicalPaths, placeTopographicalWords, topographicalWords,
+  topographicalCategoryOf, setTopographicalResolver,
+} from './topographical-layout.js'
+export type {
+  ConveyTopographicalPath, ConveyTopographicalCategoryName, PlacedWord, ConveyIntOffset, ConveyIntSize,
+  ConveyTopographicalPlacement, ConveyTopographicalChangeDetail,
+} from './topographical-layout.js'
+// ── end C5 ──
 // --- Tranche C1: the commitment elements (Ledger, Checkpoint, Staging, Seal, Receipt, Sweep) ---
 export { ConveyLedgerElement, ConveyLedgerState, ConveyLedgerJobs, conveyLedgerSummary } from './ledger.js'
 export type { ConveyLedgerEntry } from './ledger.js'
