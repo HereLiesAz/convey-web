@@ -15,6 +15,7 @@ describe('package entry point (src/index.ts)', () => {
       'convey-expressive-offer', 'convey-fuse', 'convey-shoal', 'convey-summons', 'convey-tether',
       'convey-scrub-field',
       'convey-dog-ear', 'convey-palimpsest',
+      'convey-state-host', 'convey-tell', 'convey-input-message',
     ]
     for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined()
   })
@@ -31,6 +32,10 @@ describe('package entry point (src/index.ts)', () => {
     expect(customElements.get('convey-scrub-field')).toBe(api.ConveyScrubFieldElement)
     expect(customElements.get('convey-dog-ear')).toBe(api.ConveyDogEarElement)
     expect(customElements.get('convey-palimpsest')).toBe(api.ConveyPalimpsestElement)
+    expect(customElements.get('convey-state-host')).toBe(api.ConveyStateHostElement)
+    expect(customElements.get('convey-tell')).toBe(api.ConveyTellElement)
+    expect(customElements.get('convey-input-message')).toBe(api.ConveyInputMessageElement)
+    expect(customElements.get('convey-tell')!.prototype).toBeInstanceOf(api.ConveyStatefulElement)
   })
 
   it('exports the runtime vocabulary a consumer is told about', () => {
@@ -48,6 +53,11 @@ describe('package entry point (src/index.ts)', () => {
       'tetherGeometry', 'ConveyTetherJobs', 'PULL_BACK_PX',
       'dogEarSize', 'cloneDraft', 'ConveyDogEarJobs', 'TEAR_PX',
       'palimpsestDiff', 'palimpsestOffsets', 'ConveyPalimpsestJobs', 'REGISTER_FRACTION',
+      'ConveyState', 'ConveyStates', 'ConveyStateController', 'parseConveyState', 'isTransient', 'acceptsAct',
+      'labelForState', 'parseConveyLabels', 'conveyInPlaceReason', 'conveyStateDescription', 'conveyFieldSubmit',
+      'applyStateMotion', 'applyYieldFill', 'applyInputYieldPulse', 'attachFocusRing', 'refuseShakeSteps',
+      'refuseShakeDurations', 'ConveyStatefulElement', 'ConveyTellJobs', 'tellFrame', 'tellDecay',
+      'tellShouldTeach', 'tellDotPosition', 'providePracticeRegistry', 'nearestPracticeRegistry',
     ]
     for (const name of names) expect((api as Record<string, unknown>)[name], name).toBeDefined()
   })

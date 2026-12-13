@@ -1,6 +1,7 @@
 import type { AnimationSpec, SpringSpec, TweenSpec } from './tokens/motion.js'
 import { applyConveyAffordance, ConveyAffordance, type ConveyAffordanceHandle, type ConveyAffordanceKind } from './affordance.js'
 import { ConveyGrammar } from './grammar.js'
+import { lookupProvided } from './context.js'
 
 /**
  * Practice-decay (the Conveyance clauses `practice.decay`, and `practice.thresholds` for the
@@ -113,4 +114,20 @@ export function conveyPracticedAffordance(
   const practiced = registry.operationCount(key) > 0
   const effectiveAffordance = practiced ? ConveyAffordance.None : affordance
   return applyConveyAffordance(el, effectiveAffordance, grammar)
+}
+
+const registryOfElement = new WeakMap<Element, ConveyPracticeRegistry>()
+
+/**
+ * Associates `registry` with `root` so descendant `<convey-tell>`s count their uses in it: the web
+ * counterpart of convey's `LocalConveyPracticeRegistry`. `<convey-system>` provides one, so a
+ * practice count is shared across the surface the way Compose's ambient registry is.
+ */
+export function providePracticeRegistry(root: Element, registry: ConveyPracticeRegistry): void {
+  registryOfElement.set(root, registry)
+}
+
+/** The nearest ancestor `ConveyPracticeRegistry` for `el`, walking up through shadow-DOM boundaries. */
+export function nearestPracticeRegistry(el: Element): ConveyPracticeRegistry | undefined {
+  return lookupProvided(registryOfElement, el)
 }
