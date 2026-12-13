@@ -127,7 +127,7 @@ export class ConveyFieldElement extends ConveyStatefulElement {
       :host([hidden]) { display: none; }
       .surface {
         position: relative; height: var(--cv-field-h); overflow: hidden; box-sizing: border-box;
-        ${followShape('surface', ConveyShape.Medium.borderRadius!)}
+        ${followShape('surface', ConveyShape.ExtraLarge.borderRadius!)}
         background: ${ConveyColorVar.SurfaceContainerHigh}; cursor: text;
       }
       :host([state="blocked"]) .surface { cursor: not-allowed; }
@@ -158,7 +158,7 @@ export class ConveyFieldElement extends ConveyStatefulElement {
       .surface[data-mark] .mark { opacity: 1; }
       .message { margin: 0; }
       /* The engine's yield fill covers the field, not the message under it. */
-      .fillbox { inset: 0 0 auto 0; bottom: auto; height: var(--cv-field-h); ${followShape('surface', ConveyShape.Medium.borderRadius!)} }
+      .fillbox { inset: 0 0 auto 0; bottom: auto; height: var(--cv-field-h); ${followShape('surface', ConveyShape.ExtraLarge.borderRadius!)} }
       ${focusRingCss(ConveyColorVar.Primary)}
       .fill { background-color: color-mix(in srgb, ${ConveyColorVar.Primary} 18%, transparent) !important; }
     `

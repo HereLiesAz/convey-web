@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../src/system.js'
+import '../src/field.js'
 import '../src/components/chip.js'
 import '../src/components/card.js'
 import '../src/components/switch.js'
@@ -162,6 +163,7 @@ describe('components read the family, with their own look as the fallback', () =
     ['convey-navigation-bar', '.pill {', 'control', '999px'],
     ['convey-card', '.surface {', 'surface', '12px'],
     ['convey-list-item', '.row {', 'surface', '0'],
+    ['convey-field', '.surface {', 'surface', '28px'],
   ])('%s %s follows %s (default %s)', (tag, selector, kind, legacy) => {
     const block = radiusRule(tag, selector)
     expect(block).toContain(`var(--convey-shape-${kind}, ${legacy})`)
