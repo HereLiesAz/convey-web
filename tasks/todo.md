@@ -51,3 +51,5 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 ## Review
 
 (Filled in as tranches land.)
+
+- Tranche C2 ported (docs/INVENTIONS-C2.md): [x] Baton, [x] Bench, [x] Pleat, [x] ReturnPin, [x] Thread (unit and browser tests, demo/inventions-c2.html).

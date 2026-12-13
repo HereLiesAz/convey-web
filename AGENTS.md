@@ -1076,3 +1076,22 @@ replays, and dragging a verb onto a sentence.
 Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
 @.entire/agent-guide.md
 <!-- entire-agent:end -->
+
+## Master-detail inventions (tranche C2)
+
+<!-- c2:begin -->
+`<convey-pleat>`, `<convey-bench>`, `<convey-return-pin>`, `<convey-baton>` and `<convey-thread>` are the
+web ports of convey's `ConveyPleat`, `ConveyBench`, `ConveyReturnPinRail`, `ConveyBatonHost`/`Dock`/`State`
+and `Modifier.conveyThreadItem`; one module each (`src/pleat.ts`, `bench.ts`, `return-pin.ts`, `baton.ts`,
+`thread.ts`), all re-exported from `src/index.ts` under a `Tranche C2` comment. Kotlin's state holders are
+plain classes with a `subscribe`; the pure rules (`conveyPleatNextDepth`, `ConveyBenchState` capacity and
+eviction, return-pin ordering and clamping, `conveyBatonInterpolatedRect`, `conveyBatonAnnouncement`,
+`conveyThreadScale` and the thread postures) are 1:1 with the Kotlin tests, repeated in `test/*.test.ts`.
+Browser behaviour (flight geometry, region growth, tab layout, thread scale) is in
+`test-browser/baton*.test.ts` and `test-browser/master-detail*.test.ts`, each with a reduced-motion twin.
+Everything paints with `ConveyColorVar` and the corner families (Kotlin's radii are the fallbacks). Detail,
+and every parity difference (the pleat's header is the button; the baton's percent is truncated from a
+32-bit float; `Infinity` for `Long.MAX_VALUE`; NaN refused in return-pin fractions; one dock part in the
+baton host), is in [`docs/INVENTIONS-C2.md`](docs/INVENTIONS-C2.md); the live page is
+[`demo/inventions-c2.html`](demo/inventions-c2.html), which `pages.yml` copies beside the others.
+<!-- c2:end -->

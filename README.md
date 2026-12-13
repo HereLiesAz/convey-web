@@ -212,6 +212,8 @@ checked into the Kotlin repo); it matches the sibling's data on all but 10 refin
 [`src/kinetic/data/README.md`](src/kinetic/data/README.md) for the honest current-state
 accounting.
 
+Master-detail inventions (`<convey-pleat>`, `<convey-bench>`, `<convey-return-pin>`, `<convey-baton>`, `<convey-thread>`): see [docs/INVENTIONS-C2.md](docs/INVENTIONS-C2.md).
+
 ## License
 
 [Apache License 2.0](LICENSE).

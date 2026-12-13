@@ -291,3 +291,43 @@ export {
   accentWeightFor,
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
+
+// ── Tranche C2: the master-detail inventions (docs/INVENTIONS-C2.md) ────────────────────────────
+export {
+  ConveyPleatElement,
+  ConveyPleatState,
+  ConveyPleatJobs,
+  conveyPleatNextDepth,
+  isConveyPleatDepth,
+  providePleatState,
+  nearestPleatState,
+} from './pleat.js'
+export type { ConveyPleatDepth, ConveyPleatChangeDetail } from './pleat.js'
+export {
+  ConveyBenchElement,
+  ConveyBenchState,
+  ConveyBenchJobs,
+  conveyBenchDescription,
+  conveyBenchSlotDescription,
+} from './bench.js'
+export type { ConveyBenchItem, ConveyBenchChangeDetail, ConveyBenchReleaseDetail } from './bench.js'
+export { ConveyReturnPinElement, ConveyReturnPinState, ConveyReturnPinJobs, conveyReturnPinDescription } from './return-pin.js'
+export type { ConveyReturnPinEntry, ConveyReturnPinReturnDetail, ConveyReturnPinChangeDetail } from './return-pin.js'
+export {
+  ConveyBatonElement,
+  ConveyBatonState,
+  ConveyBatonJobs,
+  conveyBatonInterpolatedRect,
+  conveyBatonAnnouncement,
+  isConveyBatonDocked,
+} from './baton.js'
+export type {
+  ConveyBatonPhase,
+  ConveyBatonItem,
+  ConveyBatonRect,
+  ConveyBatonItemDetail,
+  ConveyBatonChangeDetail,
+} from './baton.js'
+export { ConveyThreadElement, ConveyThreadState, ConveyThreadJobs, conveyThreadScale } from './thread.js'
+export type { ConveyThreadLink, ConveyThreadPosture, ConveyThreadChangeDetail } from './thread.js'
+// ── end tranche C2 ──────────────────────────────────────────────────────────────────────────────
