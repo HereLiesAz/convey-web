@@ -1292,6 +1292,17 @@ Read .entire/agent-guide.md for this repository's workflow, source inspection, a
 @.entire/agent-guide.md
 <!-- entire-agent:end -->
 
+<!-- slider:begin -->
+## Slider parity notes (`<convey-slider>`, `docs/SLIDER.md`)
+
+`src/components/slider.ts` ports `ConveySlider.kt`'s pure functions 1:1 (`conveySlider*`, same numbers, tested with convey's own cases in
+`test/slider.test.ts`), `src/wiggle.ts` ports `ConveyWiggleRegistry` (ms and a clock function instead of `Duration`/`TimeSource`;
+`<convey-system>` provides one, else one per page). Web differences: pointer events with `touch-action` (`pan-y`/`pan-x` on the area,
+`none` on the handle) and no `preventDefault` for cross-axis drags, so scrolling parents scroll (a `pointercancel` ends the gesture);
+no `setProgress`; vertical length defaults to 240px; a locked attempt while `blocked` refuses by itself. The base gained three hooks for it
+(`defaultLean`, `motionStateFor`, `refreshMotion`) so a slider's own parts move instead of the whole host. Browser tests drive real touch
+through CDP (`test-browser/slider.scroll.test.ts`).
+<!-- slider:end -->
 ## Master-detail inventions (tranche C2)
 
 <!-- c2:begin -->

@@ -168,6 +168,10 @@ tabs, rail, fab, morph control and slider are still to come. Motion honours `Con
 `prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
 from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 
+<!-- slider:begin -->
+`<convey-slider>`: value, orientation, locked ranges, no-jump touch, idle wiggle: [docs/SLIDER.md](docs/SLIDER.md). Live: [demo/slider.html](demo/slider.html).
+<!-- slider:end -->
+
 ## Typeface
 
 [Azrienoch](https://github.com/HereLiesAz/Azrienoch) is this library's official typeface — a
