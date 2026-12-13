@@ -225,6 +225,31 @@ export function conveySliderTitleAtMinEnd(fraction: number): boolean {
   return fraction >= 0.5
 }
 
+/**
+ * Which end the title is written at, `true` for the minimum end: `preferAtMin` (the side the handle
+ * is not on) unless the title would sit on a hatched locked band, then the other end if that one is
+ * clear of the bands and the handle. Spans are px along the slider from its minimum end; the title
+ * keeps a few px from a band. With neither end clear the preferred one stands.
+ */
+export function conveySliderTitleEnd(
+  preferAtMin: boolean,
+  extent: number,
+  length: number,
+  bands: ReadonlyArray<readonly [number, number]>,
+  handle: readonly [number, number],
+): boolean {
+  const gap = 4
+  const span = (atMin: boolean): [number, number] => (atMin ? [0, extent] : [length - extent, length])
+  const hits = (atMin: boolean, other: readonly [number, number]): boolean => {
+    const [s, e] = span(atMin)
+    return s < other[1] + gap && e > other[0] - gap
+  }
+  const clearOfBands = (atMin: boolean): boolean => !bands.some((b) => hits(atMin, b))
+  if (clearOfBands(preferAtMin)) return preferAtMin
+  const other = !preferAtMin
+  return clearOfBands(other) && !hits(other, handle) ? other : preferAtMin
+}
+
 /** The centre of the handle, in px from the minimum end of an area `length` long, for a handle `diameter` wide. It travels from half a diameter in to half a diameter short of the far end. */
 export function conveySliderHandleCentre(fraction: number, length: number, diameter: number): number {
   return diameter / 2 + Math.min(1, Math.max(0, fraction)) * Math.max(0, length - diameter)
@@ -899,7 +924,14 @@ export class ConveySliderElement extends ConveyStatefulElement {
     this.#slot.style.left = `${centre.x - handleW / 2}px`
     this.#slot.style.top = `${centre.y - handleH / 2}px`
 
-    const atMin = conveySliderTitleAtMinEnd(fraction)
+    const usable = Math.max(0, along - d)
+    const locks = this.#locks()
+    const bands = locks
+      .map((lock) => [d / 2 + usable * conveySliderFraction(lock[0], this.range), d / 2 + usable * conveySliderFraction(lock[1], this.range)] as const)
+      .filter(([a0, a1]) => a1 > a0)
+    const hc = conveySliderHandleCentre(fraction, along, d)
+    // The title stays off the hatched bands: it takes the other end when its own lies on one.
+    const atMin = conveySliderTitleEnd(conveySliderTitleAtMinEnd(fraction), titleExtent, along, bands, [hc - d / 2, hc + d / 2])
     const place = (): void => {
       const c = screen(conveySliderTitleCentre(atMin ? 1 : 0, titleExtent, along))
       this.#title.style.left = `${c.x - titleW / 2}px`
@@ -913,7 +945,6 @@ export class ConveySliderElement extends ConveyStatefulElement {
     this.#atMin = atMin
 
     // The locked stretches, a hatched band each.
-    const locks = this.#locks()
     while (this.#locksEl.children.length > locks.length) this.#locksEl.lastElementChild!.remove()
     while (this.#locksEl.children.length < locks.length) {
       const band = document.createElement('div')
@@ -921,7 +952,6 @@ export class ConveySliderElement extends ConveyStatefulElement {
       band.style.opacity = this.#lockLook ? '1' : '0.5'
       this.#locksEl.appendChild(band)
     }
-    const usable = Math.max(0, along - d)
     const band = CONVEY_SLIDER_LOCK_BAND_PX
     locks.forEach((lock, i) => {
       const el = this.#locksEl.children[i] as HTMLElement

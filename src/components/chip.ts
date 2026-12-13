@@ -61,7 +61,9 @@ export class ConveyChipElement extends ConveyElementBase {
           display: inline-flex;
           align-items: center;
           gap: ${ConveySize.XSmall};
-          padding: ${ConveySize.Small} ${ConveySize.Medium};
+          box-sizing: border-box;
+          height: ${ConveySize.Component.ButtonSmall}; /* 32dp, convey's: 8dp padding around a 16dp line */
+          padding: 0 ${ConveySize.Medium};
           ${followShape('control', ConveyShape.Pill.borderRadius!)}
           cursor: default;
           user-select: none;

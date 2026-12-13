@@ -67,6 +67,7 @@ Checked against each one's Kotlin counterpart.
 | `<convey-segmented-control>` | control | `999px` track and indicator | |
 | `<convey-navigation-bar>` | control | `999px` | the selected destination's pill |
 | `<convey-card>` | surface | `12px` (Medium) | convey's card also keeps its own default under Pill |
+| `<convey-field>` | surface | `28px` (ExtraLarge) | the box and its fill; convey clips the field with `shape.surface` |
 | `<convey-list-item>` | surface | `0` | see the parity notes |
 | `<convey-top-bar>` | none | | convey's top bar reads no family either |
 | `<convey-scrub-field>` | none | | its own `shape` (`circle`, `square`, `rounded`), as `ConveyScrubShape` |
@@ -162,4 +163,7 @@ properties are available in CSS as `--convey-chip-outline-color` and `--convey-c
 
 `min-touch-target` (default `3rem`, convey's `MinTouchTarget`; `none` to opt out, like `Dp.Unspecified`)
 sets that box. Behaviour change: an interactive chip is now at least 48px tall and wide, as convey's is, where
-it was about 35px tall before; a chip that is neither `clickable` nor `removable` is unchanged.
+it was about 35px tall before; a chip that is neither `clickable` nor `removable` is unchanged in width.
+
+The visible chip is 32px tall (`ButtonSmall`: 8dp padding around a 16dp line, as convey's), not the 36px it was; the
+48px touch target is unchanged and holds the chip centred, so only the drawn height shrank.

@@ -273,6 +273,21 @@ describe('a press elsewhere', () => {
   })
 })
 
+describe('the title stays off the locked bands', () => {
+  const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+  it.each([
+    ['a lock at the maximum end (the title would sit there)', 'value="40" locked-ranges="[[80,100]]"'],
+    ['a lock at the minimum end, handle past half-way', 'value="70" locked-ranges="[[0,20]]"'],
+  ])('%s', (_name, attrs) => {
+    const m = mount(`${attrs} diameter="56"`)
+    const title = m.title.getBoundingClientRect()
+    for (const band of m.el.shadowRoot!.querySelectorAll('.lock')) {
+      expect(overlaps(title, band.getBoundingClientRect())).toBe(false)
+    }
+  })
+})
+
 describe('locked ranges', () => {
   it('stop a drag at the edge, give elastically, report once per reach and settle back on release', async () => {
     const m = mount('value="70" step="1" locked-ranges="[[80,100]]"')
