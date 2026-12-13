@@ -98,9 +98,12 @@ export const ConveyColor = {
   OnSuccessContainer: '#C2F0C2',
 
   Surface: BaseSurface,
+  SurfaceDim: '#141218',
+  SurfaceBright: '#3B383E',
   OnSurface: '#E6E1E5',
   SurfaceVariant: '#49454F',
   OnSurfaceVariant: '#CAC4D0',
+  SurfaceContainerLowest: '#0F0D13',
   SurfaceContainerLow: elevatedSurface(0.05),
   SurfaceContainer: elevatedSurface(0.08),
   SurfaceContainerHigh: elevatedSurface(0.11),
@@ -117,16 +120,60 @@ export const ConveyColor = {
   Shadow: '#000000',
 } as const
 
-/** `ConveyColor` keys, camelCase, as the CSS custom property they map to (`--convey-*`). */
+/** `ConveyColor` keys as the CSS custom property they map to (`--convey-*`). */
 export const cssVariables: Readonly<Record<keyof typeof ConveyColor, string>> = Object.fromEntries(
-  (Object.keys(ConveyColor) as (keyof typeof ConveyColor)[]).map((key) => [
-    key,
-    `--convey-${key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`,
-  ]),
+  (Object.keys(ConveyColor) as (keyof typeof ConveyColor)[]).map((key) => [key, cssVariableOf(key)]),
 ) as Readonly<Record<keyof typeof ConveyColor, string>>
 
+/** The role names of `ConveyColor` (and of `ConveyPalette`), PascalCase. */
+export type ConveyColorRole = keyof typeof ConveyColor
+
+/**
+ * One colour per role: the web port of convey's `ConveyPalette`. `ConveyColor` is the default
+ * (the reference palette); a partial one overrides single roles (see `resolvePalette`).
+ */
+export type ConveyPalette = Readonly<Record<ConveyColorRole, string>>
+
+/**
+ * Every role as a CSS `var()` that falls back to the reference value: `ConveyColorVar.Primary` is
+ * `var(--convey-primary, #D0BCFF)`. This is what the components draw with, so the palette can be
+ * overridden by setting `--convey-primary` (and the rest) on `<convey-system>` or any ancestor,
+ * and costs nothing when it is not: with no override the fallback is the reference colour.
+ */
+export const ConveyColorVar: ConveyPalette = Object.fromEntries(
+  (Object.keys(ConveyColor) as ConveyColorRole[]).map((key) => [key, `var(${cssVariableOf(key)}, ${ConveyColor[key]})`]),
+) as ConveyPalette
+
+function cssVariableOf(key: string): string {
+  return `--convey-${key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`
+}
+
+/** `"onSurface"`, `"OnSurface"`, `"on-surface"` or `"on_surface"` to the role `OnSurface`; `undefined` if it is none. */
+export function colorRoleOf(name: string): ConveyColorRole | undefined {
+  const flat = name.replace(/[-_\s]/g, '').toLowerCase()
+  return (Object.keys(ConveyColor) as ConveyColorRole[]).find((role) => role.toLowerCase() === flat)
+}
+
+/**
+ * The reference palette with `overrides` applied: the web port of `ConveyPalette.Default.copy(...)`.
+ * Keys may be written in any case or kebab-case (`onSurface`, `on-surface`); an unknown key or an
+ * empty value is ignored (and reported to `onUnknown`).
+ */
+export function resolvePalette(
+  overrides: Readonly<Record<string, string | undefined>> = {},
+  onUnknown?: (key: string) => void,
+): ConveyPalette {
+  const out: Record<string, string> = { ...ConveyColor }
+  for (const [key, value] of Object.entries(overrides)) {
+    const role = colorRoleOf(key)
+    if (role === undefined) onUnknown?.(key)
+    else if (value !== undefined && value.trim() !== '') out[role] = value.trim()
+  }
+  return out as ConveyPalette
+}
+
 /** A `:root { ... }` CSS text block defining every `ConveyColor` token as a custom property. */
-export function toCssVariableBlock(palette: Readonly<Record<keyof typeof ConveyColor, string>> = ConveyColor): string {
+export function toCssVariableBlock(palette: ConveyPalette = ConveyColor): string {
   const lines = (Object.keys(ConveyColor) as (keyof typeof ConveyColor)[]).map(
     (key) => `  ${cssVariables[key]}: ${palette[key]};`,
   )
@@ -143,32 +190,32 @@ export function toCssVariableBlock(palette: Readonly<Record<keyof typeof ConveyC
  *
  * This is a starting point. Your product will override this mapping.
  */
-export function containerFor(weight: ConveyWeight): string {
+export function containerFor(weight: ConveyWeight, palette: ConveyPalette = ConveyColor): string {
   switch (weight) {
     case 'heroic':
-      return ConveyColor.Primary
+      return palette.Primary
     case 'primary':
-      return ConveyColor.PrimaryContainer
+      return palette.PrimaryContainer
     case 'secondary':
-      return ConveyColor.SecondaryContainer
+      return palette.SecondaryContainer
     case 'tertiary':
-      return ConveyColor.TertiaryContainer
+      return palette.TertiaryContainer
     case 'supporting':
-      return ConveyColor.SurfaceContainer
+      return palette.SurfaceContainer
   }
 }
 
-export function contentFor(weight: ConveyWeight): string {
+export function contentFor(weight: ConveyWeight, palette: ConveyPalette = ConveyColor): string {
   switch (weight) {
     case 'heroic':
-      return ConveyColor.OnPrimary
+      return palette.OnPrimary
     case 'primary':
-      return ConveyColor.OnPrimaryContainer
+      return palette.OnPrimaryContainer
     case 'secondary':
-      return ConveyColor.OnSecondaryContainer
+      return palette.OnSecondaryContainer
     case 'tertiary':
-      return ConveyColor.OnTertiaryContainer
+      return palette.OnTertiaryContainer
     case 'supporting':
-      return ConveyColor.OnSurfaceVariant
+      return palette.OnSurfaceVariant
   }
 }

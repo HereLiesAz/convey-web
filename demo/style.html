@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web style</title>
+<meta name="description" content="The style levers of convey-web, each one live: corner families, palette, typeface and the chip's outline." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .set convey-card { width: 14rem; color: var(--convey-on-surface, #E6E1E5); }
+  convey-segmented-control { width: 14rem; }
+  convey-segmented-control button { color: inherit; }
+  convey-segmented-control button[aria-checked="true"] { color: var(--convey-on-primary, #381E72); }
+  /* The touch-target box, drawn only so the chip's outline can be seen to sit inside it. */
+  #touch convey-chip::part(target) { outline: 1px dashed #555; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Style</h1>
+  </header>
+
+  <section aria-labelledby="h-shape">
+    <h2 id="h-shape">Corner families</h2>
+    <p><code>&lt;convey-system shape&gt;</code>: one radius for what you press, one for what you read. The same
+      five elements under each family.</p>
+
+    <h3>pill (the default)</h3>
+    <convey-system>
+      <div class="set" id="fam-pill">
+        <convey-chip clickable removable selected>Draft</convey-chip>
+        <convey-switch aria-label="Notifications" checked></convey-switch>
+        <convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar>
+        <convey-card min-height="3rem">Card</convey-card>
+        <convey-segmented-control selected="a" aria-label="View"><button value="a">One</button><button value="b">Two</button></convey-segmented-control>
+      </div>
+    </convey-system>
+
+    <h3>soft</h3>
+    <convey-system shape="soft">
+      <div class="set" id="fam-soft">
+        <convey-chip clickable removable selected>Draft</convey-chip>
+        <convey-switch aria-label="Notifications" checked></convey-switch>
+        <convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar>
+        <convey-card min-height="3rem">Card</convey-card>
+        <convey-segmented-control selected="a" aria-label="View"><button value="a">One</button><button value="b">Two</button></convey-segmented-control>
+      </div>
+    </convey-system>
+
+    <h3>organic</h3>
+    <convey-system shape="organic">
+      <div class="set" id="fam-organic">
+        <convey-chip clickable removable selected>Draft</convey-chip>
+        <convey-switch aria-label="Notifications" checked></convey-switch>
+        <convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar>
+        <convey-card min-height="3rem">Card</convey-card>
+        <convey-segmented-control selected="a" aria-label="View"><button value="a">One</button><button value="b">Two</button></convey-segmented-control>
+      </div>
+    </convey-system>
+
+    <h3>rectangle</h3>
+    <convey-system shape="rectangle">
+      <div class="set" id="fam-rectangle">
+        <convey-chip clickable removable selected>Draft</convey-chip>
+        <convey-switch aria-label="Notifications" checked></convey-switch>
+        <convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar>
+        <convey-card min-height="3rem">Card</convey-card>
+        <convey-segmented-control selected="a" aria-label="View"><button value="a">One</button><button value="b">Two</button></convey-segmented-control>
+      </div>
+    </convey-system>
+
+    <h3>any two shapes: <code>shape="cut-small, 8px"</code></h3>
+    <convey-system shape="cut-small, 8px">
+      <div class="set" id="fam-custom">
+        <convey-chip clickable removable selected>Draft</convey-chip>
+        <convey-switch aria-label="Notifications" checked></convey-switch>
+        <convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar>
+        <convey-card min-height="3rem">Card</convey-card>
+        <convey-segmented-control selected="a" aria-label="View"><button value="a">One</button><button value="b">Two</button></convey-segmented-control>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-palette">
+    <h2 id="h-palette">Palette</h2>
+    <p>One colour per role, as <code>--convey-*</code> custom properties; the reference palette until you override
+      roles with <code>palette</code> on <code>&lt;convey-system&gt;</code>.</p>
+    <h3>reference</h3>
+    <convey-system>
+      <div class="set">
+        <convey-chip selected>Selected</convey-chip>
+        <convey-chip>Unselected</convey-chip>
+        <convey-switch aria-label="On" checked></convey-switch>
+        <convey-badge count="3"><convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar></convey-badge>
+      </div>
+    </convey-system>
+    <h3>overridden</h3>
+    <convey-system id="warm" palette='{"secondaryContainer":"#5b3a1e","onSecondaryContainer":"#ffe0c2","surfaceContainerHigh":"#2a1c10","primary":"#ffb870","onPrimary":"#3b1d00","error":"#7ad7c3","onError":"#00382e"}'>
+      <div class="set">
+        <convey-chip selected>Selected</convey-chip>
+        <convey-chip>Unselected</convey-chip>
+        <convey-switch aria-label="On" checked></convey-switch>
+        <convey-badge count="3"><convey-avatar name="Ada Lovelace" size="2.5rem"></convey-avatar></convey-badge>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-font">
+    <h2 id="h-font">Typeface</h2>
+    <p><code>font-family</code> on <code>&lt;convey-system&gt;</code> reaches the text inside; unset leaves the page's own.</p>
+    <convey-system font-family="Georgia, 'Times New Roman', serif">
+      <div class="set">
+        <convey-chip selected>Set in Georgia</convey-chip>
+        <convey-card min-height="3rem">A card, too</convey-card>
+      </div>
+    </convey-system>
+  </section>
+
+  <section id="touch" aria-labelledby="h-outline">
+    <h2 id="h-outline">Chip outline</h2>
+    <p>The outline is drawn on the visible chip. The dashed line is the 48dp touch-target box around it, which a
+      border on the element would have ringed instead.</p>
+    <convey-system>
+      <div class="set">
+        <convey-chip clickable outline-color="#ececec" outline-width="2px">Outlined</convey-chip>
+        <convey-chip clickable removable outline-color="#d0bcff">Outlined, removable</convey-chip>
+      </div>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import './convey-web.js'
+</script>
+</body>
+</html>

@@ -15,15 +15,21 @@ export type { AnimationSpec, SpringSpec, TweenSpec, SnapSpec, ConveyMotionLevel 
 
 export { whenContextReady } from './context.js'
 
-export { ConveyShape, shapeScale, escalate, deescalate, applyShape } from './tokens/shape.js'
-export type { ConveyShapeToken } from './tokens/shape.js'
+export {
+  ConveyShape, shapeScale, escalate, deescalate, applyShape,
+  ConveyShapeSets, shapeSet, isPillSet, shapeVariables, followShape, shapeSetVariables, parseShape, parseShapeSet, resolveShape,
+} from './tokens/shape.js'
+export type { ConveyShapeToken, ConveyShapeSet } from './tokens/shape.js'
 
 export { ConveyExpressiveShape } from './tokens/expressive-shape.js'
 
 export { ConveyExpressiveType, step as expressiveTypeStep, applyExpressiveType } from './tokens/expressive-type.js'
 export type { ConveyExpressiveTextStyle } from './tokens/expressive-type.js'
 
-export { ConveyColor, cssVariables, toCssVariableBlock, containerFor, contentFor } from './tokens/color.js'
+export {
+  ConveyColor, ConveyColorVar, cssVariables, toCssVariableBlock, containerFor, contentFor, resolvePalette, colorRoleOf,
+} from './tokens/color.js'
+export type { ConveyPalette, ConveyColorRole } from './tokens/color.js'
 
 export { ConveySize } from './tokens/size.js'
 

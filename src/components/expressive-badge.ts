@@ -1,7 +1,7 @@
 import { ConveyExpressiveShape } from '../tokens/expressive-shape.js'
 import { applyShape } from '../tokens/shape.js'
 import { step, applyExpressiveType } from '../tokens/expressive-type.js'
-import { containerFor, contentFor } from '../tokens/color.js'
+import { ConveyColorVar, containerFor, contentFor } from '../tokens/color.js'
 import { parseConveyWeight, type ConveyWeight } from '../weight.js'
 import { ConveyElementBase } from '../base.js'
 
@@ -69,11 +69,11 @@ export class ConveyExpressiveBadgeElement extends ConveyElementBase {
 
     this.#box.style.width = size
     this.#box.style.height = size
-    this.#box.style.backgroundColor = containerFor(weight)
+    this.#box.style.backgroundColor = containerFor(weight, ConveyColorVar)
     applyShape(this.#box, ConveyExpressiveShape.shapeOfIn(this.#shadow, shapeName))
 
     this.#label.textContent = this.getAttribute('label') ?? ''
-    this.#label.style.color = contentFor(weight)
+    this.#label.style.color = contentFor(weight, ConveyColorVar)
     applyExpressiveType(this.#label, step('labelLarge'))
   }
 }
@@ -175,12 +175,12 @@ export class ConveyExpressiveCompoundBadgeElement extends ConveyElementBase {
     const accentWeight = accentWeightFor(weight)
 
     applyShape(this.#primary, ConveyExpressiveShape.shapeOfIn(this.#shadow, shapeName))
-    this.#primary.style.backgroundColor = containerFor(weight)
+    this.#primary.style.backgroundColor = containerFor(weight, ConveyColorVar)
     applyShape(this.#accent, ConveyExpressiveShape.shapeOfIn(this.#shadow, accentName))
-    this.#accent.style.backgroundColor = containerFor(accentWeight)
+    this.#accent.style.backgroundColor = containerFor(accentWeight, ConveyColorVar)
 
     this.#label.textContent = this.getAttribute('label') ?? ''
-    this.#label.style.color = contentFor(weight)
+    this.#label.style.color = contentFor(weight, ConveyColorVar)
     applyExpressiveType(this.#label, step('labelLarge'))
   }
 }
@@ -238,10 +238,10 @@ export class ConveyExpressiveTileElement extends ConveyElementBase {
     await ConveyExpressiveShape.ensureLoaded()
     const weight = parseConveyWeight(this.getAttribute('weight'), 'secondary')
     const shapeName = this.getAttribute('shape') ?? 'circle'
-    const content = contentFor(weight)
+    const content = contentFor(weight, ConveyColorVar)
 
     applyShape(this.#box, ConveyExpressiveShape.shapeOfIn(this.#shadow, shapeName))
-    this.#box.style.backgroundColor = containerFor(weight)
+    this.#box.style.backgroundColor = containerFor(weight, ConveyColorVar)
 
     this.#title.textContent = this.getAttribute('label') ?? ''
     this.#title.style.color = content

@@ -1,7 +1,8 @@
 import { ConveyElementBase } from '../base.js'
 import { upgradeProperties } from '../upgrade.js'
 import { animateChange, toCss } from '../tokens/motion.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { followShape } from '../tokens/shape.js'
 import { grammarOf } from '../system.js'
 import {
   announceRefusal,
@@ -73,15 +74,15 @@ export class ConveySwitchElement extends ConveyElementBase {
         :host { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
         :host([disabled]), :host(:disabled) { opacity: 0.5; pointer-events: none; }
         :host(:focus-visible) { outline: none; }
-        :host(:focus-visible) .track { outline: 2px solid ${ConveyColor.Primary}; outline-offset: 2px; }
+        :host(:focus-visible) .track { outline: 2px solid ${ConveyColorVar.Primary}; outline-offset: 2px; }
         .track {
           box-sizing: border-box;
-          border-radius: 999px;
+          ${followShape('control', '999px')}
           display: flex;
           align-items: center;
           flex: none;
         }
-        .thumb { border-radius: 50%; }
+        .thumb { ${followShape('control', '50%')} }
       </style>
       <span class="track" part="track" aria-hidden="true"><span class="thumb" part="thumb"></span></span>
       <slot></slot>
@@ -193,8 +194,8 @@ export class ConveySwitchElement extends ConveyElementBase {
     const checked = this.checked
     this.setAttribute('aria-checked', String(checked))
     this.#syncForm()
-    const trackColor = checked ? ConveyColor.Primary : ConveyColor.SurfaceContainerHighest
-    const thumbColor = checked ? ConveyColor.OnPrimary : ConveyColor.OnSurfaceVariant
+    const trackColor = checked ? ConveyColorVar.Primary : ConveyColorVar.SurfaceContainerHighest
+    const thumbColor = checked ? ConveyColorVar.OnPrimary : ConveyColorVar.OnSurfaceVariant
     const { trackWidth, trackHeight } = this.#dims()
     // The thumb has padding on both sides, so it travels the track's width less its height
     // (track - thumb - 2 * ((track height - thumb) / 2)); calc() keeps any unit exact.

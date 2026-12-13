@@ -1,5 +1,6 @@
 import { ConveyElementBase } from '../base.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { ConveyWeightBinding } from '../weight.js'
 import { fromNestedControl } from '../nested-control.js'
@@ -58,11 +59,12 @@ export class ConveyListItemElement extends ConveyElementBase {
           width: 100%;
           box-sizing: border-box;
           padding: ${ConveySize.Small} ${ConveySize.Medium};
+          ${followShape('surface', '0')}
         }
         :host([clickable]) .row { cursor: pointer; }
         .text { flex: 1; display: flex; flex-direction: column; gap: ${ConveySize.XSmall}; min-width: 0; }
-        ::slotted([slot="title"]) { color: ${ConveyColor.OnSurface}; }
-        ::slotted([slot="subtitle"]) { color: ${ConveyColor.OnSurfaceVariant}; }
+        ::slotted([slot="title"]) { color: ${ConveyColorVar.OnSurface}; }
+        ::slotted([slot="subtitle"]) { color: ${ConveyColorVar.OnSurfaceVariant}; }
       </style>
       <div class="row" part="row" tabindex="-1">
         <slot name="leading"></slot>

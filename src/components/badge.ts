@@ -1,6 +1,7 @@
 import { ConveyElementBase } from '../base.js'
 import { animateChange, safeAnimate, toCss } from '../tokens/motion.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { followShape } from '../tokens/shape.js'
 import { grammarOf } from '../system.js'
 
 /**
@@ -19,7 +20,7 @@ import { grammarOf } from '../system.js'
  * Attributes:
  * - `count` — omit for a bare dot. `0` hides the badge entirely. A positive count renders as
  *   text, capped at `max-count` (shown as `"${maxCount}+"`).
- * - `color` / `content-color` — CSS color values. Default to `ConveyColor.Error`/`OnError`.
+ * - `color` / `content-color` — CSS color values. Default to `ConveyColor.Error`/`OnError` (the palette's `--convey-error`).
  * - `max-count` — defaults to `99`.
  * - `label` — what is being counted, for assistive technology (default `notifications`; a dot
  *   reads as `New`).
@@ -60,7 +61,7 @@ export class ConveyBadgeElement extends ConveyElementBase {
           min-width: 16px;
           min-height: 16px;
           padding: 0 4px;
-          border-radius: 50%;
+          ${followShape('control', '50%')}
           font-size: 10px;
           font-weight: 500;
           line-height: 1;
@@ -105,8 +106,8 @@ export class ConveyBadgeElement extends ConveyElementBase {
   }
 
   #render(): void {
-    this.#badge.style.backgroundColor = this.getAttribute('color') ?? ConveyColor.Error
-    this.#label.style.color = this.getAttribute('content-color') ?? ConveyColor.OnError
+    this.#badge.style.backgroundColor = this.getAttribute('color') ?? ConveyColorVar.Error
+    this.#label.style.color = this.getAttribute('content-color') ?? ConveyColorVar.OnError
 
     const count = this.#count()
     const visible = count === null || count > 0

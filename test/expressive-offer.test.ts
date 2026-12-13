@@ -69,14 +69,14 @@ describe('convey-expressive-offer', () => {
 
 describe('convey-expressive-offer colours', () => {
   it('paints the weight\'s container colours by default, so the shape swap is visible', async () => {
-    const { containerFor, contentFor } = await import('../src/tokens/color.js')
+    const { ConveyColorVar, containerFor, contentFor } = await import('../src/tokens/color.js')
     document.body.innerHTML = offerHtml('invite').replace('<convey-expressive-offer ', '<convey-expressive-offer weight="primary" ')
     const el = document.querySelector('convey-expressive-offer') as ConveyExpressiveOfferElement
     await flush()
     const box = el.shadowRoot!.querySelector('.box') as HTMLElement
     const probe = document.createElement('div')
-    probe.style.backgroundColor = containerFor('primary')
-    probe.style.color = contentFor('primary')
+    probe.style.backgroundColor = containerFor('primary', ConveyColorVar)
+    probe.style.color = contentFor('primary', ConveyColorVar)
     expect(box.style.backgroundColor).toBe(probe.style.backgroundColor)
     expect(box.style.color).toBe(probe.style.color)
   })

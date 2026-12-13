@@ -11,7 +11,7 @@ import { upgradeProperty } from './kinetic-text.js'
 import { ConveyLife, applyConveyLife, type ConveyLifeProfile } from '../life.js'
 import { ConveyScrollParallaxController, type ConveyParallaxDirection } from '../scroll-parallax.js'
 import { ConveyType, fontVariationSettings } from '../tokens/type.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
 import { ConveyGrammar } from '../grammar.js'
 import { toCss } from '../tokens/motion.js'
 
@@ -144,7 +144,7 @@ export class ConveyBodyElement extends ConveyElementBase {
   #viewport: HTMLElement
   #column: HTMLElement
   #lines: ConveyBodyLine[] | undefined
-  #color: string = ConveyColor.OnSurface
+  #color: string = ConveyColorVar.OnSurface
   #baseSizeSp = 16
   #parallaxDistancePx = 48
   #entranceZoneFraction = 0.5

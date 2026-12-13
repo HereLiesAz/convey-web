@@ -8,7 +8,7 @@ import '../src/offer.js'
 import '../src/components/expressive-offer.js'
 import '../src/components/expressive-badge.js'
 import { ConveyViolationError, ConveyWeightRegistry, observePlacement, type ConveyWeight } from '../src/weight.js'
-import { containerFor } from '../src/tokens/color.js'
+import { ConveyColorVar, containerFor } from '../src/tokens/color.js'
 import type { ConveySystemElement } from '../src/system.js'
 
 afterEach(() => {
@@ -258,14 +258,14 @@ describe('resolved weight reflection', () => {
     system('<convey-expressive-offer id="offer" weight="heroic"></convey-expressive-offer>')
     const offer = document.getElementById('offer')!
     const box = offer.shadowRoot!.querySelector('.box') as HTMLElement
-    expect(box.style.backgroundColor).toBe(painted(containerFor('heroic')))
+    expect(box.style.backgroundColor).toBe(painted(containerFor('heroic', ConveyColorVar)))
     const rival = document.createElement('convey-weight')
     rival.setAttribute('weight', 'heroic')
     document.querySelector('convey-system')!.appendChild(rival)
     expect(offer.getAttribute('resolved-weight')).toBe('primary')
-    expect(box.style.backgroundColor).toBe(painted(containerFor('primary')))
+    expect(box.style.backgroundColor).toBe(painted(containerFor('primary', ConveyColorVar)))
     rival.remove()
-    expect(box.style.backgroundColor).toBe(painted(containerFor('heroic')))
+    expect(box.style.backgroundColor).toBe(painted(containerFor('heroic', ConveyColorVar)))
   })
 })
 
@@ -292,7 +292,7 @@ describe('expressive badges stay out of the contest', () => {
       expect(badge.hasAttribute('resolved-weight')).toBe(false)
       const fill = badge.shadowRoot!.querySelector(part) as HTMLElement
       // The shape vocabulary loads on first use, so the first paint can take more than a tick.
-      await vi.waitFor(() => expect(fill.style.backgroundColor).toBe(painted(containerFor('heroic'))))
+      await vi.waitFor(() => expect(fill.style.backgroundColor).toBe(painted(containerFor('heroic', ConveyColorVar))))
     })
   }
 })

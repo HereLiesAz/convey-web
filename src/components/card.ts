@@ -1,6 +1,6 @@
 import { ConveyElementBase } from '../base.js'
-import { ConveyColor } from '../tokens/color.js'
-import { ConveyShape, applyShape } from '../tokens/shape.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { ConveyShape, followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { ConveyWeightBinding } from '../weight.js'
 import { fromNestedControl } from '../nested-control.js'
@@ -55,6 +55,7 @@ export class ConveyCardElement extends ConveyElementBase {
         .surface {
           box-sizing: border-box;
           padding: ${ConveySize.Medium};
+          ${followShape('surface', ConveyShape.Medium.borderRadius!)}
         }
         :host([clickable]) .surface { cursor: pointer; }
       </style>
@@ -63,7 +64,6 @@ export class ConveyCardElement extends ConveyElementBase {
       </div>
     `
     this.#surface = shadow.querySelector('.surface')!
-    applyShape(this.#surface, ConveyShape.Medium)
     this.#surface.addEventListener('click', (e) => {
       if (!fromNestedControl(e, this.#surface)) this.#handleActivate()
     })
@@ -95,7 +95,7 @@ export class ConveyCardElement extends ConveyElementBase {
 
   #applyStyle(): void {
     const elevation = this.getAttribute('elevation') ?? ConveySize.Elevation.XSmall
-    const color = this.getAttribute('color') ?? ConveyColor.SurfaceContainer
+    const color = this.getAttribute('color') ?? ConveyColorVar.SurfaceContainer
     const minHeight = this.getAttribute('min-height') ?? ConveySize.Component.CardMinHeight
     this.#surface.style.backgroundColor = color
     this.#surface.style.minHeight = minHeight

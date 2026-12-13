@@ -1,7 +1,7 @@
 import { ConveyElementBase } from '../base.js'
 import { animateChange, toCss } from '../tokens/motion.js'
-import { ConveyColor } from '../tokens/color.js'
-import { ConveyShape } from '../tokens/shape.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { ConveyShape, followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { grammarOf } from '../system.js'
 
@@ -66,8 +66,8 @@ export class ConveyNavigationBarElement extends ConveyElementBase {
         .pill {
           width: 60%;
           height: 32px;
-          border-radius: ${ConveyShape.Pill.borderRadius};
-          background: ${ConveyColor.SecondaryContainer};
+          ${followShape('control', ConveyShape.Pill.borderRadius!)}
+          background: ${ConveyColorVar.SecondaryContainer};
         }
         ::slotted(*) {
           flex: 1;
@@ -109,7 +109,7 @@ export class ConveyNavigationBarElement extends ConveyElementBase {
 
   #applyStyle(): void {
     this.#bar.style.height = this.getAttribute('height') ?? ConveySize.Component.NavigationBar
-    this.#bar.style.backgroundColor = this.getAttribute('color') ?? ConveyColor.SurfaceContainer
+    this.#bar.style.backgroundColor = this.getAttribute('color') ?? ConveyColorVar.SurfaceContainer
   }
 
   #destinations(): Element[] {

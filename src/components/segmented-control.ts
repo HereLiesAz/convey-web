@@ -1,7 +1,7 @@
 import { ConveyElementBase } from '../base.js'
 import { animateChange, toCss } from '../tokens/motion.js'
-import { ConveyColor } from '../tokens/color.js'
-import { ConveyShape } from '../tokens/shape.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { ConveyShape, followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 import { grammarOf } from '../system.js'
 
@@ -53,8 +53,8 @@ export class ConveySegmentedControlElement extends ConveyElementBase {
         .track {
           position: relative;
           display: flex;
-          background: ${ConveyColor.SurfaceContainerHigh};
-          border-radius: ${ConveyShape.Pill.borderRadius};
+          background: ${ConveyColorVar.SurfaceContainerHigh};
+          ${followShape('control', ConveyShape.Pill.borderRadius!)}
           padding: ${ConveySize.XSmall};
           box-sizing: border-box;
         }
@@ -63,8 +63,8 @@ export class ConveySegmentedControlElement extends ConveyElementBase {
           top: ${ConveySize.XSmall};
           bottom: ${ConveySize.XSmall};
           left: ${ConveySize.XSmall};
-          background: ${ConveyColor.Primary};
-          border-radius: ${ConveyShape.Pill.borderRadius};
+          background: ${ConveyColorVar.Primary};
+          ${followShape('control', ConveyShape.Pill.borderRadius!)}
           z-index: 0;
         }
         ::slotted(*) {

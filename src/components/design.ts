@@ -1,6 +1,6 @@
 import { ConveyElementBase } from '../base.js'
 import { upgradeProperties } from '../upgrade.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
 import { ConveyType, ConveyTypeWidthCondensed, fontVariationSettings } from '../tokens/type.js'
 
 /**
@@ -574,7 +574,7 @@ export class ConveyDesignElement extends ConveyElementBase {
   #fullWidthSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP * 20
   #baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP
   #ratio = ConveyDesignSolver.DEFAULT_RATIO
-  #color: string = ConveyColor.OnSurface
+  #color: string = ConveyColorVar.OnSurface
   #measure: ConveyDesignMeasure = createDomMeasurer()
 
   constructor() {
@@ -736,7 +736,7 @@ export class ConveyDesignPageElement extends ConveyElementBase {
   #fullWidthSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP * 20
   #baseSizeSp = ConveyDesignSolver.DEFAULT_BASE_SIZE_SP
   #ratio = ConveyDesignSolver.DEFAULT_RATIO
-  #color: string = ConveyColor.OnSurface
+  #color: string = ConveyColorVar.OnSurface
   #blockSpacingPx = 24
   #measure: ConveyDesignMeasure = createDomMeasurer()
 

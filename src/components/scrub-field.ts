@@ -3,7 +3,7 @@ import { upgradeProperties } from '../upgrade.js'
 import { grammarOf } from '../context.js'
 import { playRefuseShake } from '../escort.js'
 import { nearestEmploymentRegistry, type ConveyEmploymentRegistry, type ConveyJob } from '../employment.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
 import { safeAnimate, springPosition, estimatedDurationMs, toCss, type AnimationSpec } from '../tokens/motion.js'
 
 // ── Public vocabulary ───────────────────────────────────────────────────────
@@ -510,9 +510,9 @@ export class ConveyScrubFieldElement extends ConveyElementBase {
     }
     const m = this.#metrics()
     const shape = readEnum(this, 'shape', SHAPES, 'circle')
-    const fill = this.getAttribute('fill-color') ?? ConveyColor.OnSurface
-    const outline = this.getAttribute('outline-color') ?? ConveyColor.OnSurface
-    const text = this.getAttribute('text-color') ?? ConveyColor.Surface
+    const fill = this.getAttribute('fill-color') ?? ConveyColorVar.OnSurface
+    const outline = this.getAttribute('outline-color') ?? ConveyColorVar.OnSurface
+    const text = this.getAttribute('text-color') ?? ConveyColorVar.Surface
     const showFill = !this.hasAttribute('no-fill')
     const showOutline = this.hasAttribute('outline')
     const tether = scrubTetherColor(fill, outline, showOutline)

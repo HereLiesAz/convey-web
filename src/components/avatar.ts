@@ -1,5 +1,6 @@
 import { ConveyElementBase } from '../base.js'
-import { ConveyColor } from '../tokens/color.js'
+import { ConveyColorVar } from '../tokens/color.js'
+import { followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
 
 /**
@@ -38,7 +39,7 @@ export class ConveyAvatarElement extends ConveyElementBase {
       <style>
         :host { display: inline-block; }
         .circle {
-          border-radius: 50%;
+          ${followShape('control', '50%')}
           display: flex;
           align-items: center;
           justify-content: center;
@@ -69,8 +70,8 @@ export class ConveyAvatarElement extends ConveyElementBase {
 
   #render(): void {
     const size = this.getAttribute('size') ?? ConveySize.Component.IconXLarge
-    const background = this.getAttribute('background-color') ?? ConveyColor.SecondaryContainer
-    const content = this.getAttribute('content-color') ?? ConveyColor.OnSecondaryContainer
+    const background = this.getAttribute('background-color') ?? ConveyColorVar.SecondaryContainer
+    const content = this.getAttribute('content-color') ?? ConveyColorVar.OnSecondaryContainer
 
     this.#circle.style.width = size
     this.#circle.style.height = size
