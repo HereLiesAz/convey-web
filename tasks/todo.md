@@ -57,6 +57,11 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 
 (Filled in as tranches land.)
 
+<!-- tranche C1 (begin) -->
+- [x] C1 of Tranche C: Checkpoint, Ledger, Receipt, Seal, Staging, Sweep (`src/{checkpoint,ledger,receipt,seal,staging,sweep}.ts`;
+      `docs/INVENTIONS-C1.md`; `demo/inventions-c1.html`). Tick the matching names in the Tranche C list above when the whole
+      tranche lands.
+<!-- tranche C1 (end) -->
 - Tranche C2 ported (docs/INVENTIONS-C2.md): [x] Baton, [x] Bench, [x] Pleat, [x] ReturnPin, [x] Thread (unit and browser tests, demo/inventions-c2.html).
 **Tranche A** (corner families, palette, `fontFamily`, chip outline; `docs/STYLE.md`) landed in #34.
 

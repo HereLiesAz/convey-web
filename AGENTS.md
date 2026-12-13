@@ -1178,6 +1178,29 @@ reconstruction of `convey`'s undocumented generator, matching it on all but 10 r
 senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
 replays, and dragging a verb onto a sentence.
 
+<!-- tranche C1: commitment elements (begin) -->
+## Commitment elements (tranche C1: ledger, checkpoint, staging, seal, receipt, sweep)
+
+Ports of `ConveyLedger`, `ConveyCheckpoint`, `ConveyStaging`, `ConveySeal`, `ConveyReceipt` and `ConveySweep`, one
+module each (`src/ledger.ts`, `checkpoint.ts`, `staging.ts`, `seal.ts`, `receipt.ts`, `sweep.ts`), tags
+`<convey-ledger>`, `<convey-checkpoint>`, `<convey-staging>`, `<convey-seal>`, `<convey-receipt>`, `<convey-sweep>`. Details,
+the table of pure functions and every difference from convey are in [`docs/INVENTIONS-C1.md`](docs/INVENTIONS-C1.md);
+live in `demo/inventions-c1.html` (copied by `pages.yml`). Tests: `test/{ledger,checkpoint,staging,seal,receipt,sweep}.test.ts`
+(the Kotlin `ConveyCommitmentTest` and `ConveyMasterDetailTest` cases, act for act, then each element) and
+`test-browser/commitment-c1.test.ts` / `commitment-c1.reduced.test.ts` (layout, family and palette from
+`<convey-system>`, the animations, a real held Enter on the seal, and `rest`).
+
+Parity notes: the pure rules are convey's numbers (seal 0/450/900/1600 ms by the act's inertia weight and
+reversibility, sweep row padding 6/16, the ledger and staging wordings, the checkpoint badge and state description).
+Where the web differs on purpose: the checkpoint toggles from its header only and keeps a closed stage's content in
+the DOM (Kotlin's whole card is clickable and removes it under `rest`, which would lose what was typed); the receipt
+keeps its drafting surface; the seal's hold works from the keyboard (Enter or Space held) and from assistive
+technology (a click with no press before it runs the hold itself for the same time), where Kotlin's is pointer-only;
+shapes follow `<convey-system>`'s corner family (`surface` for the read surfaces, `control` for the seal) with convey's
+12dp/14dp as the fallback, where Kotlin hard-codes them; `<convey-receipt>` takes `label` for Kotlin's `title`; the
+sweep keeps a private minimal nucleation (phase, seed, radius) because `ConveyNucleation` is another element's port,
+and announces "Entered Triage mode" only, as Kotlin's host does.
+<!-- tranche C1: commitment elements (end) -->
 <!-- parity-c3:begin -->
 ## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)
 

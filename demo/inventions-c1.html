@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web commitment</title>
+<meta name="description" content="Ledger, checkpoint, staging, seal, receipt and sweep of convey-web, each one live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* Black on black, as the other pages: the elements inside each <convey-system> keep convey's reference palette. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 760px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 24px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .fields { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+  .fields label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 300; }
+  input, select { padding: 8px 10px; background: #0b0b0b; border: 1px solid #333; border-radius: 6px; min-height: 40px; }
+  .act {
+    align-self: flex-start; min-height: 44px; padding: 8px 18px; background: #0b0b0b; border: 1px solid #555; border-radius: 12px;
+    cursor: pointer; font-weight: 560; font-stretch: 90%;
+  }
+  .act[disabled] { opacity: 0.4; cursor: default; }
+  .rows { border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
+  .row { padding-block: var(--convey-sweep-row-padding, 16px); padding-inline: 14px; background: #0b0b0b; border-top: 1px solid var(--hairline); }
+  .row:first-child { border-top: 0; }
+  .row small { display: block; font-weight: 240; opacity: 0.8; }
+  .row[data-triage-only] { display: none; }
+  convey-sweep[posture="triage"] .row[data-triage-only] { display: block; }
+  convey-sweep[posture="triage"] .row small { display: none; }
+  .row .sweep { margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Commitment</h1>
+  </header>
+
+  <section aria-labelledby="h-checkout">
+    <h2 id="h-checkout">Checkout</h2>
+    <p>A ledger keeps the total in view while stages open in any order, a seal holds for as long as the act weighs,
+      and a receipt takes the form's place.</p>
+    <convey-system>
+      <convey-receipt id="receipt" label="Order" reversible>
+        <div class="stack">
+          <convey-ledger id="ledger"></convey-ledger>
+          <convey-checkpoint id="cp-address" stage-id="address" label="Address">
+            <div class="fields">
+              <label>Street <input id="street" autocomplete="street-address" /></label>
+              <label>City <input id="city" autocomplete="address-level2" /></label>
+            </div>
+          </convey-checkpoint>
+          <convey-checkpoint id="cp-pay" stage-id="pay" label="Payment">
+            <div class="fields"><label>Card <input id="card" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" /></label></div>
+          </convey-checkpoint>
+          <convey-checkpoint id="cp-ship" stage-id="ship" label="Shipping">
+            <div class="fields">
+              <label>Speed
+                <select id="speed"><option value="std">Standard (free)</option><option value="two">2-Day ($12)</option><option value="next">Next day ($30)</option></select>
+              </label>
+            </div>
+          </convey-checkpoint>
+          <convey-seal id="seal" label="Place order" hidden></convey-seal>
+        </div>
+      </convey-receipt>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-deploy">
+    <h2 id="h-deploy">Deploy</h2>
+    <p>One blocked service does not hold the others: ready items go now and the held one waits beside its reason.</p>
+    <convey-system>
+      <div class="stack">
+        <convey-staging id="staging"></convey-staging>
+        <button class="act" id="deploy" type="button">Deploy ready</button>
+        <convey-ledger id="deployed"></convey-ledger>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-sweep">
+    <h2 id="h-sweep">Inbox</h2>
+    <p>Triage clears compact rows with the sweep; deep reading has room. One surface, a front that starts where you press.</p>
+    <convey-system>
+      <div class="stack">
+        <button class="act" id="posture" type="button">Triage</button>
+        <convey-sweep id="sweep" posture="deep">
+          <div class="rows">
+            <div class="row">Ada Lovelace<small>Notes on the engine, the second set</small></div>
+            <div class="row">Grace Hopper<small>Compiler status and a nanosecond of wire</small></div>
+            <div class="row">Margaret Hamilton<small>Priority display, the landing</small></div>
+            <div class="row" data-triage-only>Triage: archive, snooze, reply later</div>
+          </div>
+        </convey-sweep>
+      </div>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import { ConveyAct, ConveyLedgerState, ConveyCheckpointState, ConveyStagingState, ConveyReceiptState } from './convey-web.js'
+
+  // Checkout: the stages say what is satisfied, the ledger what it costs, the seal what weight it takes.
+  const $ = (id) => document.getElementById(id)
+  const prices = { std: 0, two: 12, next: 30 }
+  const names = { std: 'Standard', two: '2-Day', next: 'Next day' }
+  const ledger = new ConveyLedgerState([
+    { id: 'items', label: 'Subtotal', value: '$400' },
+    { id: 'ship', label: 'Shipping', value: 'Free' },
+    { id: 'total', label: 'Total', value: '$400', emphasized: true },
+  ])
+  const checkpoints = new ConveyCheckpointState()
+  const receipt = new ConveyReceiptState()
+  $('ledger').state = ledger
+  $('receipt').state = receipt
+  for (const id of ['cp-address', 'cp-pay', 'cp-ship']) $(id).state = checkpoints
+
+  const order = ConveyAct.send({ id: 'order.place', subject: 'order.42', to: 'store' })
+  $('seal').act = order
+
+  function stages() {
+    const street = $('street').value.trim()
+    const city = $('city').value.trim()
+    const card = $('card').value.replace(/\s/g, '')
+    const speed = $('speed').value
+    return [
+      street && city
+        ? { id: 'address', label: 'Address', satisfied: true, committedSummary: `${street}, ${city}` }
+        : { id: 'address', label: 'Address', satisfied: false, missingReason: 'Street and city needed' },
+      card.length >= 12
+        ? { id: 'pay', label: 'Payment', satisfied: true, committedSummary: `Card ending ${card.slice(-4)}` }
+        : { id: 'pay', label: 'Payment', satisfied: false, missingReason: 'Card needed' },
+      { id: 'ship', label: 'Shipping', satisfied: true, committedSummary: names[speed] },
+    ]
+  }
+  function refresh() {
+    const list = stages()
+    $('cp-address').stage = list[0]
+    $('cp-pay').stage = list[1]
+    $('cp-ship').stage = list[2]
+    const cost = prices[$('speed').value]
+    ledger.put({ id: 'ship', label: 'Shipping', value: cost === 0 ? 'Free' : `$${cost}` })
+    ledger.put({ id: 'total', label: 'Total', value: `$${400 + cost}`, emphasized: true })
+    $('seal').hidden = !checkpoints.allSatisfied(list)
+  }
+  for (const id of ['street', 'city', 'card', 'speed']) $(id).addEventListener('input', refresh)
+  refresh()
+  checkpoints.open('address')
+  $('seal').addEventListener('convey-seal', () => {
+    receipt.seal('Order placed, packing')
+    setTimeout(() => receipt.settle('Order placed, shipping ' + names[$('speed').value].toLowerCase()), 4000)
+  })
+  $('receipt').addEventListener('convey-reverse', () => {
+    $('seal').reset()
+  })
+
+  // Deploy: readiness is per item.
+  const services = [
+    { id: 'api', label: 'API Service', value: 'api', ready: true },
+    { id: 'web', label: 'Web', value: 'web', ready: true },
+    { id: 'worker', label: 'Worker', value: 'worker', ready: false, blockedReason: 'Missing secret' },
+  ]
+  const staging = new ConveyStagingState(services)
+  $('staging').state = staging
+  const deployed = new ConveyLedgerState()
+  $('deployed').state = deployed
+  $('staging').addEventListener('convey-staging-resolve', (e) => {
+    const next = staging.items.map((i) => (i.id === e.detail.item.id ? { ...i, ready: true, blockedReason: null } : i))
+    staging.updateItems(next)
+  })
+  $('deploy').addEventListener('click', () => {
+    const ready = staging.readyItems
+    if (ready.length === 0) return
+    for (const item of ready) deployed.put({ id: item.id, label: item.label, value: 'Deployed' })
+    staging.updateItems(staging.items.filter((i) => !i.ready))
+  })
+
+  // Inbox: the front starts where it is pressed.
+  $('posture').addEventListener('click', (e) => {
+    $('sweep').toggle(e)
+    $('posture').textContent = $('sweep').posture === 'triage' ? 'Deep' : 'Triage'
+  })
+</script>
+</body>
+</html>
