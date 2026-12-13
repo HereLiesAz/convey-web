@@ -1,0 +1,24 @@
+{
+  "repository": "HereLiesAz/convey-web",
+  "repository_id": "1352170302",
+  "workflow_path": ".github/workflows/build.yml",
+  "execution_repository": "HereLiesAz/workflows",
+  "run_id": "49152799830",
+  "attempt": "1",
+  "created_at": "2026-12-13T19:22:40Z",
+  "conclusion": "success",
+  "target_sha": "3f3bec7e84e03d0cc63e6a2a4b19c5b4c5d37240",
+  "target_ref": "claude/parity-b3-overlays",
+  "event": "workflow_dispatch",
+  "archive": {
+    "status": "complete",
+    "bytes": 70543,
+    "parts": [
+      {
+        "name": "logs.zip",
+        "bytes": 70543,
+        "sha": "b02ed2a5360f1721faae55921a73a9ece75cee6d"
+      }
+    ]
+  }
+}
