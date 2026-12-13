@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web authoring elements</title>
+<meta name="description" content="Margin, Fidelity, Scope, Graft, Nucleation and Burn: convey's authoring elements, each live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 760px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body { margin: 0; min-height: 100svh; background: var(--black); color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-x: hidden; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-weight: 560; font-stretch: 90%; text-decoration: none; color: inherit; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.4rem, 8vw, 4.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 48px 0 56px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 24px; font-size: clamp(1.5rem, 4vw, 2.2rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  p { margin: 0 0 12px; max-width: 36rem; font-weight: 240; }
+  convey-system { display: block; }
+  .control { margin: 0 0 16px; padding: 12px 18px; min-height: 44px; background: none; border: 1px solid #555; border-radius: 999px; cursor: pointer; }
+  textarea { width: 100%; min-height: 4rem; background: #0b0b0b; border: 1px solid var(--hairline); padding: 8px; }
+  #nucleation convey-nucleation { height: 14rem; border: 1px solid var(--hairline); padding: 12px; }
+  .blocks p { margin: 0; padding: 8px 0; }
+  .blocks convey-graft { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Authoring</h1>
+  </header>
+
+  <convey-system>
+    <section id="margin">
+      <h2>Review comments</h2>
+      <convey-margin block-id="p1"><p>The paragraph under review reads on without a highlight or a sidebar.</p></convey-margin>
+    </section>
+
+    <section id="fidelity">
+      <h2>Edit and preview tabs</h2>
+      <convey-fidelity>
+        <pre slot="raw" style="margin:0">**Bold**, _italic_ and a [link](#).</pre>
+        <p slot="rendered" style="margin:0"><strong>Bold</strong>, <em>italic</em> and a <a href="#">link</a>.</p>
+      </convey-fidelity>
+    </section>
+
+    <section id="scope">
+      <h2>Zen mode</h2>
+      <convey-scope>
+        <convey-scope-block block-id="s1" landmark="1. Introduction"><p style="margin:0">Why this exists.</p></convey-scope-block>
+        <convey-scope-block block-id="s2" landmark="2. Method"><textarea aria-label="Method">Press here, or type, and the others fold to one line.</textarea></convey-scope-block>
+        <convey-scope-block block-id="s3" landmark="3. Result"><p style="margin:0">What happened.</p></convey-scope-block>
+      </convey-scope>
+    </section>
+
+    <section id="graft">
+      <h2>Cut and paste</h2>
+      <button class="control" id="lift">Lift the last block</button>
+      <div class="blocks" id="blocks"></div>
+    </section>
+
+    <section id="nucleation">
+      <h2>Modes</h2>
+      <p>Press anywhere to nucleate a mode from that point. Escape leaves.</p>
+      <convey-nucleation id="surface"><button class="control" id="melt">Leave</button></convey-nucleation>
+    </section>
+
+    <section id="burn">
+      <h2>Cleaning up old items</h2>
+      <button class="control" id="run">Burn what is cold</button>
+      <convey-burn id="edge" ghost-window-ms="8000" cold-after-ms="60000"></convey-burn>
+      <ul id="tabs"></ul>
+    </section>
+  </convey-system>
+</main>
+<script type="module">
+  import {
+    ConveyGraftState, ConveyNucleationState, ConveyBurnState,
+  } from './convey-web.js'
+
+  document.querySelector('#margin convey-margin').notes = [
+    { id: 'n1', author: 'Ada', body: 'Cut the second clause.' },
+    { id: 'n2', author: 'Bo', body: 'Agreed.' },
+  ]
+
+  // Graft: lifting leaves the document as it is; a seam grafts the block into its new place.
+  let blocks = ['Intro', 'Body', 'Conclusion']
+  const graft = new ConveyGraftState()
+  const host = document.getElementById('blocks')
+  const render = () => {
+    host.replaceChildren()
+    blocks.forEach((text, i) => {
+      const seam = document.createElement('convey-graft')
+      seam.state = graft
+      seam.targetIndex = i
+      seam.addEventListener('convey-graft', (e) => { blocks = [...graft.graftInto(blocks, e.detail.index)]; render() })
+      host.append(seam)
+      const p = document.createElement('p')
+      p.textContent = text
+      host.append(p)
+    })
+  }
+  render()
+  document.getElementById('lift').addEventListener('click', () => {
+    const last = blocks.length - 1
+    graft.lift(`b${last}`, blocks[last], last, blocks[last])
+  })
+
+  // Nucleation
+  const mode = new ConveyNucleationState()
+  const surface = document.getElementById('surface')
+  surface.state = mode
+  surface.addEventListener('pointerdown', (e) => {
+    if (!mode.isActive && e.target === surface) mode.nucleate('Select', { x: e.clientX, y: e.clientY })
+  })
+  document.getElementById('melt').addEventListener('click', () => mode.meltImmediately())
+
+  // Burn
+  const now = Date.now()
+  let tabs = [
+    { id: 't1', value: 'Inbox', label: 'Inbox', lastTouchedAtMillis: now - 5_000 },
+    { id: 't2', value: 'Old draft', label: 'Old draft', lastTouchedAtMillis: now - 9 * 60_000 },
+    { id: 't3', value: 'Stale note', label: 'Stale note', lastTouchedAtMillis: now - 30 * 60_000 },
+  ]
+  const burn = new ConveyBurnState(60_000, 8_000)
+  const edge = document.getElementById('edge')
+  edge.state = burn
+  const list = document.getElementById('tabs')
+  const draw = () => { list.replaceChildren(...tabs.map((t) => Object.assign(document.createElement('li'), { textContent: t.label }))) }
+  draw()
+  document.getElementById('run').addEventListener('click', () => { tabs = burn.runBurn(tabs, Date.now()); draw() })
+  edge.addEventListener('convey-burn-restore', (e) => { tabs = [...tabs, ...e.detail.items]; draw() })
+</script>
+</body>
+</html>

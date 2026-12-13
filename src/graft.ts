@@ -1,0 +1,244 @@
+import { ConveyElementBase } from './base.js'
+import { upgradeProperties } from './upgrade.js'
+import { ConveyColorVar } from './tokens/color.js'
+import { followShape } from './tokens/shape.js'
+import type { ConveyJob } from './employment.js'
+import { mix, registerJobs, meaningTiming, setExpanded } from './c4-support.js'
+
+/**
+ * `ConveyGraft` — cut-free structural relocation for authoring and composition UIs; the web port
+ * of convey's `ConveyGraft` (`ConveyGraftState`, `ConveyGraftSeam`, `conveyGraftRelocate`).
+ *
+ * Replaces Cut/Paste clipboard anxiety: lifting a block never removes it from the document, so
+ * there is no clipboard to lose; an insertion seam opens between blocks only while a block is
+ * lifted, and pressing any seam grafts the block there. Cancelling returns it to where it was.
+ *
+ * ```ts
+ * const graft = new ConveyGraftState<string>()
+ * graft.lift('b3', 'Conclusion', 2, 'Conclusion')       // blocks.indexOf
+ * seam.state = graft; seam.targetIndex = 0
+ * seam.addEventListener('convey-graft', (e) => { blocks = graft.graftInto(blocks, e.detail.index) })
+ * ```
+ * ```html
+ * <convey-graft-seam target-index="0"></convey-graft-seam>   <!-- or <convey-graft>, the same element -->
+ * ```
+ *
+ * `<convey-graft-seam>`: property `state` (a `ConveyGraftState`, shared between the seams) and
+ * `targetIndex` (attribute `target-index`). It has no box while nothing is lifted; when a block is
+ * lifted it opens (the `reveal` meaning, `dismiss` on the way out; no motion under `rest`). Pressing
+ * it fires `convey-graft` (`detail: { index }`): the caller grafts with `state.graftInto(items,
+ * index)` and re-renders, as in Kotlin, where `onGraft` is the caller's.
+ *
+ * Accessibility: a native `<button>` named "Graft <label> here", in a polite live region (so the
+ * seams opening are announced), reading `Place "<label>" here`.
+ *
+ * Not ported: Kotlin's doc comment also mentions a faint ghost outline at the origin and the live
+ * body riding at the viewport edge, but no composable in convey draws either (there is no
+ * `ConveyGraftBanner`); neither does this.
+ *
+ * Jobs (`employment.jobs`): Navigate, Report, Confirm, Interrupt (declared), Invite, Receive
+ * (derived in Kotlin).
+ */
+
+/** Everything a graft relocation does (`employment.jobs`). */
+export const ConveyGraftJobs: readonly ConveyJob[] = Object.freeze([
+  'navigate',
+  'report',
+  'confirm',
+  'interrupt',
+  'invite',
+  'receive',
+])
+
+/** One lifted block currently riding in a `ConveyGraftState`. */
+export interface ConveyGraftPayload<T> {
+  readonly id: string
+  readonly label: string
+  readonly originIndex: number
+  readonly value: T
+}
+
+const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n))
+
+/**
+ * Pure list relocation: moves the item at `fromIndex` to `toIndex` (clamped into the list) and
+ * returns a new array; an out-of-range `fromIndex`, or no move, returns `items` itself.
+ */
+export function conveyGraftRelocate<T>(items: readonly T[], fromIndex: number, toIndex: number): readonly T[] {
+  if (!Number.isInteger(fromIndex) || fromIndex < 0 || fromIndex >= items.length) return items
+  const to = clamp(Math.trunc(toIndex), 0, items.length - 1)
+  if (fromIndex === to) return items
+  const out = [...items]
+  const [moved] = out.splice(fromIndex, 1)
+  out.splice(to, 0, moved as T)
+  return out
+}
+
+type Listener = () => void
+
+/** State holder shared by the seams. */
+export class ConveyGraftState<T> {
+  #lifted: ConveyGraftPayload<T> | null = null
+  #listeners = new Set<Listener>()
+
+  get lifted(): ConveyGraftPayload<T> | null {
+    return this.#lifted
+  }
+
+  get isLifted(): boolean {
+    return this.#lifted !== null
+  }
+
+  lift(id: string, label: string, originIndex: number, value: T): void {
+    this.#lifted = Object.freeze({ id, label, originIndex, value })
+    this.#notify()
+  }
+
+  /** Grafts the lifted payload into `items` at `targetIndex`, clears the lift, returns the result. */
+  graftInto(items: readonly T[], targetIndex: number): readonly T[] {
+    const payload = this.#lifted
+    if (payload === null) return items
+    this.#lifted = null
+    this.#notify()
+    return conveyGraftRelocate(items, payload.originIndex, targetIndex)
+  }
+
+  /** Returns the lifted block to its origin (nothing was moved, so nothing needs undoing). */
+  cancel(): void {
+    if (this.#lifted === null) return
+    this.#lifted = null
+    this.#notify()
+  }
+
+  onChange(listener: Listener): () => void {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+
+  #notify(): void {
+    for (const l of [...this.#listeners]) l()
+  }
+}
+
+/** The seam's text, exactly convey's. */
+export function graftSeamText(label: string): string {
+  return `Place "${label}" here`
+}
+
+/** The seam's accessible name, exactly convey's. */
+export function graftSeamDescription(label: string): string {
+  return `Graft ${label} here`
+}
+
+export interface ConveyGraftEventDetail {
+  readonly index: number
+}
+
+export class ConveyGraftSeamElement extends ConveyElementBase {
+  static get observedAttributes(): string[] {
+    return ['target-index']
+  }
+
+  #shadow: ShadowRoot
+  #wrap: HTMLElement
+  #button: HTMLButtonElement
+  #state = new ConveyGraftState<unknown>()
+  #unsub: (() => void) | undefined
+  #undoJobs: (() => void) | undefined
+  #anim: Animation | undefined
+  #open = false
+
+  constructor() {
+    super()
+    this.#shadow = this.attachShadow({ mode: 'open' })
+    this.#shadow.innerHTML = `
+      <style>
+        :host { display: block; }
+        :host([hidden]) { display: none; }
+        [hidden] { display: none !important; }
+        .seam { display: block; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.375rem 0.75rem; cursor: pointer;
+          font: inherit; font-size: 0.75rem; text-align: center; color: ${ConveyColorVar.Primary};
+          background: ${mix(ConveyColorVar.Primary, 12)}; border: 1px solid ${mix(ConveyColorVar.Primary, 50)};
+          ${followShape('control', '0.5rem')} }
+        .seam:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+      </style>
+      <div class="wrap" hidden><button type="button" class="seam" part="seam" aria-live="polite"></button></div>
+    `
+    this.#wrap = this.#shadow.querySelector('.wrap')!
+    this.#button = this.#shadow.querySelector('.seam')!
+    this.#button.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent<ConveyGraftEventDetail>('convey-graft', { detail: { index: this.targetIndex } }))
+    })
+  }
+
+  connectedCallback(): void {
+    upgradeProperties(this, ['state', 'targetIndex'])
+    this.#undoJobs = registerJobs(this, ConveyGraftJobs)
+    this.#subscribe()
+    this.#render(false)
+  }
+
+  disconnectedCallback(): void {
+    this.#undoJobs?.()
+    this.#undoJobs = undefined
+    this.#unsub?.()
+    this.#unsub = undefined
+    this.#anim?.cancel()
+  }
+
+  attributeChangedCallback(): void {
+    // `target-index` is read when the seam is pressed.
+  }
+
+  get targetIndex(): number {
+    const n = Number.parseInt(this.getAttribute('target-index') ?? '', 10)
+    return Number.isFinite(n) ? n : 0
+  }
+
+  set targetIndex(value: number) {
+    this.setAttribute('target-index', String(value))
+  }
+
+  get state(): ConveyGraftState<unknown> {
+    return this.#state
+  }
+
+  set state(value: ConveyGraftState<unknown>) {
+    if (!(value instanceof ConveyGraftState)) throw new TypeError('<convey-graft-seam>.state must be a ConveyGraftState.')
+    this.#state = value
+    if (this.isConnected) {
+      this.#subscribe()
+      this.#render(false)
+    }
+  }
+
+  #subscribe(): void {
+    this.#unsub?.()
+    this.#unsub = this.#state.onChange(() => this.#render(true))
+  }
+
+  #render(animate: boolean): void {
+    const lifted = this.#state.lifted
+    if (lifted !== null) {
+      this.#button.textContent = graftSeamText(lifted.label)
+      this.#button.setAttribute('aria-label', graftSeamDescription(lifted.label))
+    }
+    const open = lifted !== null
+    if (open === this.#open) return
+    this.#open = open
+    if (!animate) {
+      this.#anim?.cancel()
+      this.#wrap.hidden = !open
+      return
+    }
+    this.#anim = setExpanded(this.#wrap, open, meaningTiming(this, open ? 'reveal' : 'dismiss'), this.#anim)
+  }
+}
+
+/** `<convey-graft>`: the same element under the family's own name (`<convey-graft-seam>` is convey's `ConveyGraftSeam`). */
+export class ConveyGraftElement extends ConveyGraftSeamElement {}
+
+if (typeof customElements !== 'undefined') {
+  if (!customElements.get('convey-graft-seam')) customElements.define('convey-graft-seam', ConveyGraftSeamElement)
+  if (!customElements.get('convey-graft')) customElements.define('convey-graft', ConveyGraftElement)
+}

@@ -177,6 +177,16 @@ language: the same five elements (chip, switch, avatar, card, segmented control)
 to sit inside it. `pages.yml` copies it beside the others. Checked in headless Chromium against a build
 (no console or page errors, a screenshot looked at); not checked on a real display or at 390px by eye.
 
+[`demo/states.html`](demo/states.html) is the fourth page: the state model live, in the same black-on-black
+language. The nine states side by side as one small element the page builds on `ConveyStatefulElement` (a
+blocked one that, pressed, shakes once and says why through a `<convey-input-message>`; one driven by
+`yieldWhile`, with a button that makes the next send fail), `<convey-state-host>` as the submit button that
+becomes its own check mark, and a `<convey-tell>` over a row swiped with `conveySwipe`, with the use count
+and a button to forget the practice. `pages.yml` copies it beside the others. Checked in headless Chromium
+against a build (no console or page errors, a full-page screenshot looked at: the nine states, the refused
+control with its reason arriving, the yielding fill at the trailing edge, the ghost finger on the row); not
+checked at 390px by eye, on a real display, or with a real touch swipe.
+
 To preview `demo/index.html` locally: `npm run build`, then copy every `dist/*.js`/`dist/*.css`
 file next to it (or symlink the whole `dist/` directory's contents in) and serve the directory
 with any static file server — opening it via `file://` won't work, since module scripts require
@@ -836,6 +846,79 @@ Plus two enforcement/audit primitives from convey's top-level package:
 - `practice.ts` — `ConveyPracticeRegistry`/`conveyPracticeDecay`/`decayed`: `practice.decay` —
   an element's recorded operation count decays a motion's ceremony (a tween shortens, a spring
   stiffens) toward a floor, never fully removing it.
+  `providePracticeRegistry`/`nearestPracticeRegistry` are convey's `LocalConveyPracticeRegistry`:
+  `<convey-system>` provides one (`system.practiceRegistry`) and `<convey-tell>` counts its uses in it.
+
+The state model, the layer the stateful elements are built on (tranche B of the parity plan, in
+`tasks/todo.md`), detailed in [`docs/STATES.md`](docs/STATES.md); it ports convey's `ConveyState.kt`,
+`ConveyStateMotion.kt`, `ConveyStateHost.kt` and `ConveyTell.kt` and the in-place helpers in `ConveyField.kt`:
+
+- `state.ts` — `ConveyState` (a const object of the nine words `rest`, `pressed`, `focused`, `selected`,
+  `blocked`, `yielding`, `settled`, `refused`, `residue`, in convey's order, and the union type),
+  `isTransient` (pressed, refused, settled), `acceptsAct` (rest, focused, selected, pressed),
+  `ConveyLabels` with `labelForState` (refused falls back to blocked, then rest) and
+  `parseConveyLabels`, `conveyInPlaceReason`, `conveyStateDescription` (convey's
+  `conveyFieldStateDescription`), `conveyFieldSubmit`, `refuseMillis`/`yieldPeriodMillis`/`yieldMaxMotion`
+  (read through `librarySpec`, so an older grammar still works) and `ConveyStateController` (`refuse`,
+  `yieldWhile`, 260 ms refuse and 500 ms settle by default, `cancel`). Convey defines no other rule on a
+  state (nothing called inert or loud): the membership of `isTransient` and `acceptsAct` is the whole of it.
+- `state-motion.ts` — `applyStateMotion(el, state, options)`, convey's `conveyStateMotion`: a blocked
+  element leans 10px toward its gate (`morph`), pressed squeezes to 96% (`confirm`), yielding compresses to
+  97% and fills in place, refused shakes once (6px; 20/30/25/25 % of the `refuse` duration, each step on
+  Compose's default tween easing, the parts summing exactly to the duration; a snap `refuse` plays
+  nothing), settled overshoots to 106% once (`confirm`). It writes the individual `translate` and `scale`
+  properties (never `transform`) and the shake is additive. Also `applyYieldFill`, `applyInputYieldPulse`
+  (1 to 0.45 opacity, convey's `rememberInputYieldPulse`) and `attachFocusRing`. Everything goes through
+  `safeAnimate`/`animateChange`, so under the `rest` policy nothing plays and every change lands (see the
+  parity notes below).
+- `stateful.ts` — `ConveyStatefulElement`, the base the later stateful elements extend (field, stepper,
+  choice, hold, notice, sheet, menu, disclosure, tabs, rail, fab, morph control, slider). It has no tag. It
+  owns `state` and `labels`, the controller (`refuse()`/`yieldWhile()`), `handlePress()`, the motion, a
+  clipped `fill` part, a `ring` part, `aria-description`/`aria-busy` and a hidden polite live region for the
+  reason, and registers `jobs`. It is never `disabled` and never `aria-disabled`. The shadow root is
+  `static bodyTemplate` plus `static stylesheet`; hooks are `describe()`, `stateChanged()`,
+  `labelsChanged()`, `semanticsTarget`, `jobs`, `publishSemantics()`. Attribute callbacks that an upgrade
+  fires before `connectedCallback` are ignored until it has run, so a field that is blocked in the markup
+  does not announce itself on load.
+- `input-message.ts` — `<convey-input-message text>`, convey's `ConveyInputMessage` (internal there): the
+  line that unfolds under an input on `reveal` and folds away, a polite live region, `aria-hidden` while
+  folding.
+- `state-host.ts` — `<convey-state-host state targets>`, convey's `ConveyStateHost`: one persistent element
+  whose shape, colour, content colour, size and content morph together on `morph` (`data-state` children,
+  a `targets` map; `animateChange` supplies the "from the size the content really had" that convey's
+  `WrapAwareExtent` computes by hand).
+- `tell.ts` — `<convey-tell>`, convey's `ConveyTell`: the first-use gesture hint. The pure functions
+  (`tellFrame`, `tellDecay`, `tellShouldTeach`, `tellDirection`, `tellDotPosition`, `tellDescription`)
+  carry convey's numbers (15 %/70 % breakpoints, 26px nudge, 14px finger, 0.667 travel, 900 ms replay
+  delay, decay 0.75, silent after 3); the element counts uses in the practice registry, plays the pulse
+  on the `tell` spec shortened by `decayed` (1400, 1050, 787 ms), and registers four jobs.
+
+**Parity notes (the state model).** Where this port differs from convey on purpose:
+`ConveyState` is a const object of lowercase words and a union, not an enum, and an unknown word reads as
+`rest`; the web has no `stateDescription`, so the state's words are `aria-description` on the control (with
+`aria-busy` while yielding) and a polite live region speaks a reason when it appears or a refusal happens,
+where Compose's `ConveyInputMessage` is itself the live region (the web one is not announced on first
+render, since an AT does not announce a region that arrives populated, and its old words are `aria-hidden`
+where Compose uses `clearAndSetSemantics`); the focus ring shows for `:focus-visible` (keyboard or switch),
+where Compose's `conveyFocusRing` shows for any focus; reduced motion is two things here, the
+`ConveyMotionPolicy` (`prefers-reduced-motion` maps to `rest`, which is how `<convey-yield>` and the
+reversal code already work) and a snap grammar meaning (a snap `refuse` plays no shake, a snap `yield`
+may not loop, a snap `tell` never teaches), where in Compose reduced motion is only the snap grammar; a
+blocked element's lean goes toward the inline end and mirrors in a right-to-left page (`leanToward` picks
+the other side), where Compose's caller mirrors the layer; the pressed squeeze follows pointer presses the
+base tracks, a subclass calls `setPressing` for keys; the Tell takes `used()` (a method and a bubbling
+`convey-tell-used` event) where Compose hands content a `used` callback, defaults its practice key to the
+element, paints the finger in `primary` since there is no `ConveyTone`, and registers its four jobs without
+convey's declared/derived split (the web registry has none); an invalid `decay-rate` throws a `RangeError`
+that is reported, not thrown to the caller (see "A real platform difference from Compose"); the controller
+returns promises and `cancel()` stops a pending move, where Compose cancels the coroutine; `<convey-state-host>`'s
+`state` is any word the page declares, with a `targets` map, and clips with `overflow: hidden` and the shape;
+`ConveySubmitButton` is not ported (the demo builds it from the host); `ConveyInputMessage` is a public
+element. One inconsistency remains and is known: convey says every refusal in the library shakes through
+`playRefuseShake`, so the engine, the escort and the offer agree. Here the engine's shake is convey's
+20/30/25/25 split, but `escort.ts`'s `playRefuseShake` (used by the offer, switch, summons, tether and scrub
+field) still plays its earlier equal-time -6/6/0 on the `refuse` spec's easing. Same duration and amplitude;
+unifying them changes the tested motion of six elements, so it is left for the element changes to do.
 
 And the remaining supporting primitives, completing `convey`'s enforcement/motion vocabulary:
 
@@ -1026,6 +1109,31 @@ constructs one); `getComputedStyle(el).position` returns `''` rather than the re
 guards against both); and setting `.style.width = '0'` round-trips as `'0px'` per the CSSOM
 spec's own serialization (not a bug — `yield.ts` just sets `'0px'` directly).
 
+## Authoring elements (tranche C4: margin, fidelity, scope, graft, nucleation, burn)
+
+Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `ConveyNucleation` and
+`ConveyBurn`. Full detail, the Compose-to-web mapping and every deliberate difference are in
+[`docs/INVENTIONS-C4.md`](docs/INVENTIONS-C4.md); live in [`demo/inventions-c4.html`](demo/inventions-c4.html)
+(copied beside the other pages by `pages.yml`).
+
+- One module each: `margin.ts`, `fidelity.ts`, `scope.ts`, `graft.ts`, `nucleation.ts`, `burn.ts`,
+  exported from `index.ts` (state holders, elements, pure functions, `*Jobs`). `c4-support.ts` holds
+  the few `ConveyInventionSupport.kt`-style helpers they share (`mix`, `registerJobs`, `meaningTiming`,
+  `setExpanded`); it is private, not exported, and another change consolidates helpers later.
+- Tags: `<convey-margin>`, `<convey-fidelity>`, `<convey-scope>` (provider) with `<convey-scope-block>`,
+  `<convey-graft-seam>` and `<convey-graft>` (the same element), `<convey-nucleation>`, `<convey-burn>`.
+  State holders are classes with `onChange`; set `el.state` to share one.
+- Pure rules pinned by `test/inventions-c4-pure.test.ts` (convey's own test cases plus boundaries);
+  element semantics by `test/inventions-c4-elements.test.ts`; layout, motion, palette and shape by
+  `test-browser/inventions-c4.test.ts`, and the reduced-motion twin `inventions-c4.reduced.test.ts`.
+- Parity notes (see the doc): Scope is a `button` only while compressed (a button cannot hold a field),
+  a `group` otherwise; Nucleation adds Escape and takes its seed in viewport coordinates; Graft ports the
+  state, `conveyGraftRelocate` and the seam only, because convey's ghost outline and riding banner are
+  described in its kdoc but drawn by nothing; touch targets reach 44 px; shapes and colours follow
+  `<convey-system>`. Checked by hand in headless Chromium against a build of the demo page at 1440 and
+  390 px (no console errors, no horizontal overflow, one screenshot looked at); not checked on a real
+  display, a touch device or a screen reader.
+
 ## A real platform difference from Compose, found while testing this
 
 Per the WHATWG custom elements spec, an exception thrown inside a reaction callback
@@ -1055,8 +1163,10 @@ the from-scratch scroll-linked-animation infrastructure (`scroll-parallax.ts`), 
 `components/expressive-offer.ts`), the Act model (`act.ts`) with `<convey-offer act>`, and the six
 invented mechanisms `<convey-fuse>`, `<convey-shoal>`, `<convey-summons>`, `<convey-tether>`,
 `<convey-dog-ear>`, `<convey-palimpsest>`, `<convey-aperture>` and `<convey-understudy>` —
-`npm test` passes: 1170 tests (jsdom, real-Chromium and reduced-motion projects together, the
-kinetic ones included), then the package check. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
+`npm test` passes: 1288 tests (1099 jsdom, 160 real-Chromium and 29 reduced-motion, the kinetic ones
+included), then the package check. The state model (`state.ts`, `state-motion.ts`, `stateful.ts`,
+`input-message.ts`, `state-host.ts`, `tell.ts`, see `docs/STATES.md`) is built and tested; the elements that
+extend `ConveyStatefulElement` are not yet. `npm audit` reports 0 vulnerabilities; the two moderate ones it used to report
 were `minimatch` under the dev-only `@microsoft/api-extractor`, fixed with an `overrides` entry in
 `package.json` (api-extractor declares minimatch 10.x, so 11.x is outside its tested range; the build and
 the emitted types pass the package check). The CI workflow runs the same commands.
@@ -1067,6 +1177,23 @@ than the Kotlin original — see its own doc comment). And the kinetic data pipe
 reconstruction of `convey`'s undocumented generator, matching it on all but 10 refined verb
 senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
 replays, and dragging a verb onto a sentence.
+
+<!-- parity-c3:begin -->
+## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)
+
+Six of convey's invention elements: `<convey-lens>` (`src/lens.ts`), `<convey-shortlist>` (`shortlist.ts`),
+`<convey-tradeoff>` (`tradeoff.ts`), `<convey-delta>` (`delta.ts`), `<convey-horizon-line>` (`horizon-line.ts`)
+and `<convey-strata>` (`strata.ts`), each with its pure functions (convey's numbers, in 32-bit float where
+convey's are `Float`), a state class with `onChange`, and the element. `src/c3-support.ts` holds the
+private helpers (`f32`, `alpha`, `employ`, `Emitter`) until a shared support module lands; it is not exported.
+Every element paints with `ConveyColorVar`, follows `followShape('control' | 'surface')`, animates through
+the system grammar (`reveal`/`dismiss`/`morph`) with `safeAnimate`/`animateChange`, and registers its
+`employment.jobs`. Tests: `test/{lens,shortlist,tradeoff,delta,horizon-line,strata}.test.ts` (jsdom, includes
+convey's `ConveyExplorationTest`/`ConveyAuthoringTest` cases) and `test-browser/c3.test.ts` /
+`c3.reduced.test.ts` (Chromium, full and reduced motion). Detail, the table and every parity difference:
+[`docs/INVENTIONS-C3.md`](docs/INVENTIONS-C3.md). Demo: `demo/inventions-c3.html`, copied beside the others by
+`pages.yml`; not checked by hand on a real display or at 390px by eye.
+<!-- parity-c3:end -->
 
 ## License
 
