@@ -1177,8 +1177,10 @@ Ports of `ConveyMargin`, `ConveyFidelity`, `ConveyScope`, `ConveyGraft`, `Convey
   `test-browser/inventions-c4.test.ts`, and the reduced-motion twin `inventions-c4.reduced.test.ts`.
 - Parity notes (see the doc): Scope is a `button` only while compressed (a button cannot hold a field),
   a `group` otherwise; Nucleation adds Escape and takes its seed in viewport coordinates; Graft ports the
-  state, `conveyGraftRelocate` and the seam only, because convey's ghost outline and riding banner are
-  described in its kdoc but drawn by nothing; touch targets reach 44 px; shapes and colours follow
+  state, `conveyGraftRelocate` and the seam, and the web adds `<convey-graft-ghost>` and
+  `<convey-graft-banner>` beyond convey: its kdoc describes the ghost outline and the viewport-edge
+  banner but draws neither and has no `ConveyGraftBanner` (convey documents it but does not draw it;
+  the web does; tests in `test/graft-ghost-banner.test.ts`, `test-browser/graft*.test.ts`); touch targets reach 44 px; shapes and colours follow
   `<convey-system>`. Checked by hand in headless Chromium against a build of the demo page at 1440 and
   390 px (no console errors, no horizontal overflow, one screenshot looked at); not checked on a real
   display, a touch device or a screen reader.

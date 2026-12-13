@@ -36,7 +36,7 @@
   textarea { width: 100%; min-height: 4rem; background: #0b0b0b; border: 1px solid var(--hairline); padding: 8px; }
   #nucleation convey-nucleation { height: 14rem; border: 1px solid var(--hairline); padding: 12px; }
   .blocks p { margin: 0; padding: 8px 0; }
-  .blocks convey-graft { margin: 6px 0; }
+  .blocks convey-graft, .blocks convey-graft-ghost { margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -73,6 +73,7 @@
       <h2>Cut and paste</h2>
       <button class="control" id="lift">Lift the last block</button>
       <div class="blocks" id="blocks"></div>
+      <convey-graft-banner id="banner"></convey-graft-banner>
     </section>
 
     <section id="nucleation">
@@ -111,12 +112,17 @@
       seam.targetIndex = i
       seam.addEventListener('convey-graft', (e) => { blocks = [...graft.graftInto(blocks, e.detail.index)]; render() })
       host.append(seam)
+      const ghost = document.createElement('convey-graft-ghost')
+      ghost.state = graft
+      ghost.itemId = `b${i}`
+      host.append(ghost)
       const p = document.createElement('p')
       p.textContent = text
       host.append(p)
     })
   }
   render()
+  document.getElementById('banner').state = graft
   document.getElementById('lift').addEventListener('click', () => {
     const last = blocks.length - 1
     graft.lift(`b${last}`, blocks[last], last, blocks[last])
