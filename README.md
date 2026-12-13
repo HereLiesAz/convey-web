@@ -156,6 +156,8 @@ tabs, rail, fab, morph control and slider are still to come. Motion honours `Con
 `prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
 from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 
+The first elements built on it, `<convey-field>`, `<convey-stepper>`, `<convey-choice>` and `<convey-hold>`: [docs/INPUTS.md](docs/INPUTS.md). Live: [demo/inputs.html](demo/inputs.html).
+
 ## Typeface
 
 [Azrienoch](https://github.com/HereLiesAz/Azrienoch) is this library's official typeface — a

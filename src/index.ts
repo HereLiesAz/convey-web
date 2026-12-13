@@ -322,3 +322,22 @@ export {
   accentWeightFor,
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
+
+// -- Inputs: the field, stepper, choice and hold (see docs/INPUTS.md) --
+export { ConveyFieldElement, conveyFieldLook, conveyFieldAcceptsInput } from './field.js'
+export type { ConveyFieldLook } from './field.js'
+export {
+  ConveyStepperElement, ConveyStepRefusals,
+  stepperResolve, stepperRollDirection, stepperMessage, stepperDescription, stepperRangeSteps,
+} from './stepper.js'
+export type { ConveyStepRefusal, ConveyStepRange, ConveyStepOutcome } from './stepper.js'
+export {
+  ConveyChoiceElement, ConveyChoiceOptionElement,
+  conveyChoiceOptionBlocked, conveyChoiceOptionReason, conveyChoiceTap, conveyChoiceCoerceSelection, conveyChoiceRowMotion,
+} from './choice.js'
+export type { ConveyChoiceMode, ConveyChoiceOption, ConveyChoiceTap } from './choice.js'
+export {
+  ConveyHoldElement, ConveyHoldTimer,
+  holdPressDecision, holdProgress, holdActionName, holdFaceLabel, holdUndoLabel, holdStatus,
+} from './hold.js'
+export type { ConveyHoldPress, ConveyHoldOutcome } from './hold.js'
