@@ -6,6 +6,7 @@ import {
   SETTLED_OVERSHOOT_SCALE,
   YIELDING_SCALE,
   applyStateMotion,
+  focusShowsRing,
   refuseShakeDurations,
   refuseShakeKeyframes,
   refuseShakeSteps,
@@ -130,5 +131,46 @@ describe('applyStateMotion without a layout engine (jsdom)', () => {
     expect(el.style.scale).toBe('')
     motion.destroy()
     el.remove()
+  })
+})
+
+describe('focusShowsRing (the base ring for a host whose focus is inside it)', () => {
+  const fake = (hostMatches: boolean | 'throws', inner?: { matches: boolean }) => {
+    const host = document.createElement('div')
+    ;(host as { matches: (s: string) => boolean }).matches = () => {
+      if (hostMatches === 'throws') throw new SyntaxError('no :focus-visible')
+      return hostMatches
+    }
+    const target = document.createElement('input')
+    ;(target as { matches: (s: string) => boolean }).matches = () => inner?.matches ?? false
+    const event = { composedPath: () => [target, host] } as unknown as Event
+    return { host, event }
+  }
+
+  it('shows for a host that is itself focus-visible', () => {
+    const { host, event } = fake(true, { matches: false })
+    expect(focusShowsRing(host, event)).toBe(true)
+  })
+
+  it('shows when the inner control that took focus is focus-visible, though the host is not', () => {
+    const { host, event } = fake(false, { matches: true })
+    expect(focusShowsRing(host, event)).toBe(true)
+  })
+
+  it('stays hidden when neither the host nor the inner control is focus-visible (a mouse press on a button)', () => {
+    const { host, event } = fake(false, { matches: false })
+    expect(focusShowsRing(host, event)).toBe(false)
+  })
+
+  it('counts any focus where :focus-visible is not supported', () => {
+    const { host, event } = fake('throws')
+    expect(focusShowsRing(host, event)).toBe(true)
+  })
+
+  it('a host that is the event target decides alone', () => {
+    const host = document.createElement('div')
+    ;(host as { matches: (s: string) => boolean }).matches = () => false
+    const event = { composedPath: () => [host] } as unknown as Event
+    expect(focusShowsRing(host, event)).toBe(false)
   })
 })

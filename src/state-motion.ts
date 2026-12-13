@@ -337,30 +337,47 @@ export function applyInputYieldPulse(el: HTMLElement, active: boolean, grammar: 
 // ---------------------------------------------------------------------------------------------
 
 /**
+ * Whether the focus that `event` reports should show a ring: the host itself is `:focus-visible`,
+ * or the element that really took focus (the first of the event's composed path, so one inside the
+ * host's shadow root or among its children) is. A host whose only focus is an inner `<input>`,
+ * `<button>` or spinbutton is `:focus` but never `:focus-visible` itself, so the host's own answer
+ * alone would hide the ring for exactly the elements that need it.
+ */
+export function focusShowsRing(host: Element, event: Event): boolean {
+  try {
+    if (host.matches(':focus-visible')) return true
+    const inner = event.composedPath()[0]
+    return inner instanceof Element && inner !== host && inner.matches(':focus-visible')
+  } catch {
+    // No :focus-visible (an old engine): any focus counts.
+    return true
+  }
+}
+
+/**
  * Shows `ring` (an absolutely positioned, `inset: 0`, bordered, pointer-transparent child of
- * `host`, drawn inside its bounds so a parent's clip cannot cut it) while `host` has keyboard or
- * switch focus (`:focus-visible`), fading with `morph`: convey's `conveyFocusRing`. Returns the
- * function that detaches it.
+ * `host`, drawn inside its bounds so a parent's clip cannot cut it) while `host`, or anything
+ * inside it (an inner control in its shadow root, or a child), has keyboard or switch focus
+ * (`:focus-visible`), fading with `morph`: convey's `conveyFocusRing`. It listens to `focusin` and
+ * `focusout`, so it follows focus into the shadow root, and keeps the ring while focus only moves
+ * between two controls inside `host`. Returns the function that detaches it.
  */
 export function attachFocusRing(host: HTMLElement, ring: HTMLElement, grammar?: GrammarSource): () => void {
   const show = (visible: boolean): void => {
     animateChange(ring, ['opacity'], () => (ring.style.opacity = visible ? '1' : '0'), timingOf(meaning(read(grammar), 'morph')))
   }
-  const onFocus = (): void => {
-    let visible = true
-    try {
-      visible = host.matches(':focus-visible')
-    } catch {
-      // No :focus-visible (an old engine): any focus counts.
-    }
-    show(visible)
+  const onFocus = (e: Event): void => show(focusShowsRing(host, e))
+  const onBlur = (e: FocusEvent): void => {
+    const next = e.relatedTarget
+    // Focus moving between two controls inside the host keeps the ring: the next focusin decides.
+    if (next instanceof Node && host.contains(next)) return
+    show(false)
   }
-  const onBlur = (): void => show(false)
   ring.style.opacity = '0'
-  host.addEventListener('focus', onFocus)
-  host.addEventListener('blur', onBlur)
+  host.addEventListener('focusin', onFocus)
+  host.addEventListener('focusout', onBlur)
   return () => {
-    host.removeEventListener('focus', onFocus)
-    host.removeEventListener('blur', onBlur)
+    host.removeEventListener('focusin', onFocus)
+    host.removeEventListener('focusout', onBlur)
   }
 }
