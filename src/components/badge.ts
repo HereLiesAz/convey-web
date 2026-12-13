@@ -1,4 +1,6 @@
-import { ConveyElementBase } from '../base.js'
+import { ConveyStatefulElement } from '../stateful.js'
+import { ConveyState } from '../state.js'
+import { applyStateMotion, type ConveyStateMotionHandle } from '../state-motion.js'
 import { animateChange, safeAnimate, toCss } from '../tokens/motion.js'
 import { ConveyColorVar } from '../tokens/color.js'
 import { followShape } from '../tokens/shape.js'
@@ -23,16 +25,20 @@ import { grammarOf } from '../system.js'
  * - `color` / `content-color` — CSS color values. Default to `ConveyColor.Error`/`OnError` (the palette's `--convey-error`).
  * - `max-count` — defaults to `99`.
  * - `label` — what is being counted, for assistive technology (default `notifications`; a dot
- *   reads as `New`).
+ *   reads as `New`). Without it, `labels.rest` is the noun (convey's `badgeDescription`).
+ * - `state` / `labels` — the nine states, drawn on the badge itself, never on what it is anchored to (convey's
+ *   badge): `yielding` compresses it while a count syncs, `refused` shakes it once, `settled` overshoots once,
+ *   `blocked` leans it. The badge is not pressable, so it has no `pressed` look. The state's words, if any, are
+ *   `aria-description` on its status text.
  *
  * The drawn badge is hidden from assistive technology; a visually hidden polite live region
  * says the same thing in words ("3 notifications") and speaks again when the count genuinely
  * changes. The bounce plays only for a real change of a visible count, never for re-setting the
  * same value, and is cancelled if the badge hides meanwhile.
  */
-export class ConveyBadgeElement extends ConveyElementBase {
+export class ConveyBadgeElement extends ConveyStatefulElement {
   static get observedAttributes(): string[] {
-    return ['count', 'color', 'content-color', 'max-count', 'label']
+    return [...ConveyStatefulElement.observedAttributes, 'count', 'color', 'content-color', 'max-count', 'label']
   }
 
   #badge!: HTMLElement
@@ -41,12 +47,11 @@ export class ConveyBadgeElement extends ConveyElementBase {
   #visible = false
   #lastCount: number | null | undefined = undefined
   #bounce: Animation | undefined
+  #motion: ConveyStateMotionHandle | undefined
 
-  constructor() {
-    super()
-    const shadow = this.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `
-      <style>
+  static get stylesheet(): string {
+    // The state is drawn on the badge (see `#motion`), and convey's badge has no yield fill.
+    return `
         :host { position: relative; display: inline-block; }
         ::slotted(*) { display: block; }
         .badge {
@@ -69,11 +74,22 @@ export class ConveyBadgeElement extends ConveyElementBase {
         }
         .badge.dot { min-width: 8px; min-height: 8px; padding: 0; }
         .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-      </style>
+      .body { display: contents; }
+      .fillbox, .ring { display: none; }
+    `
+  }
+
+  static get bodyTemplate(): string {
+    return `
       <slot></slot>
       <div class="badge" part="badge" aria-hidden="true"><span class="label"></span></div>
       <span class="status" role="status" aria-live="polite"></span>
     `
+  }
+
+  constructor() {
+    super()
+    const shadow = this.shadowRoot!
     this.#badge = shadow.querySelector('.badge')!
     this.#label = shadow.querySelector('.label')!
     this.#status = shadow.querySelector('.status')!
@@ -81,15 +97,43 @@ export class ConveyBadgeElement extends ConveyElementBase {
 
   connectedCallback(): void {
     this.#render()
+    this.#motion = applyStateMotion(this.#badge, this.state, { grammar: () => grammarOf(this) })
+    super.connectedCallback()
   }
 
   disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.#motion?.destroy()
+    this.#motion = undefined
     this.#bounce?.cancel()
     this.#bounce = undefined
   }
 
-  attributeChangedCallback(): void {
+  /** The state's words go on the status text, which is what a screen reader reads of the badge. */
+  protected override get semanticsTarget(): HTMLElement {
+    return this.#status
+  }
+
+  /** The host, with its anchor, never moves: the badge does. */
+  protected override motionStateFor(): ConveyState {
+    return ConveyState.Rest
+  }
+
+  /** A badge is not pressable. */
+  protected override setPressing(): void {}
+
+  protected override stateChanged(state: ConveyState): void {
+    this.#motion?.update(state)
+  }
+
+  protected override labelsChanged(): void {
     if (this.isConnected) this.#render()
+  }
+
+  attributeChangedCallback(name: string): void {
+    super.attributeChangedCallback(name)
+    if (!this.isConnected || name === 'state' || name === 'labels' || name === 'lean') return
+    this.#render()
   }
 
   #count(): number | null {
@@ -115,7 +159,7 @@ export class ConveyBadgeElement extends ConveyElementBase {
 
     const shown = count === null ? '' : count > this.#maxCount() ? `${this.#maxCount()}+` : String(count)
     this.#label.textContent = shown
-    const noun = this.getAttribute('label')
+    const noun = this.getAttribute('label') ?? this.labels.rest ?? null
     const spoken = !visible ? '' : count === null ? (noun ?? 'New') : `${shown} ${noun ?? 'notifications'}`
     if (this.#status.textContent !== spoken) this.#status.textContent = spoken
 

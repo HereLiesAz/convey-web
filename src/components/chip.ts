@@ -1,4 +1,8 @@
-import { ConveyElementBase } from '../base.js'
+import { ConveyStatefulElement } from '../stateful.js'
+import { ConveyState, acceptsAct } from '../state.js'
+import { applyStateMotion, type ConveyStateMotionHandle } from '../state-motion.js'
+import { EVOLVED_CHECK_GLYPH, EVOLVED_GLYPH_SIZE, EVOLVED_LOCK_GLYPH, setInert } from '../evolved.js'
+import { meaningTiming } from '../input-support.js'
 import { animateChange, toCss } from '../tokens/motion.js'
 import { ConveyColorVar } from '../tokens/color.js'
 import { ConveyShape, followShape } from '../tokens/shape.js'
@@ -36,26 +40,40 @@ import { grammarOf } from '../system.js'
  *   chip, centring the visible chip in it: a CSS length, default `3rem` (48dp, convey's
  *   `MinTouchTarget`); `none` sizes it by its content alone.
  *
+ * - `state` / `labels` — the nine states (convey's chip). The chip renders the state it is handed and is
+ *   never disabled. `selected` (the state) fills it with `OnSurface` (convey's default Mono tone) and grows a
+ *   tick in; the `selected` attribute keeps its own look. `blocked` leans the pill and shows a lock; pressing the
+ *   chip or its remove target then does not fire `convey-click`/`convey-remove`: it refuses (`convey-refuse`,
+ *   one shake, `labels.blocked` said). `yielding` compresses it and fills it in place, and presses do nothing.
+ *   `refused` shakes once. `residue` collapses the pill sideways and puts an Undo button in its place, labelled
+ *   `labels.residue` (default `Undo`); it fires `convey-undo`. The lean, squeeze, shake and fill are on the
+ *   pill, not the touch target, so the hit area stays put. The reason is `aria-description` on the chip.
+ *
  * Corners follow the system's corner family (`<convey-system shape>`): the chip and its remove
  * target take the family's control shape.
  *
  * Slots: default (the label), `leading` (optional icon/avatar before the label).
  */
-export class ConveyChipElement extends ConveyElementBase {
+export class ConveyChipElement extends ConveyStatefulElement {
   static get observedAttributes(): string[] {
-    return ['selected', 'clickable', 'removable', 'outline-color', 'outline-width', 'min-touch-target']
+    return [...ConveyStatefulElement.observedAttributes, 'selected', 'clickable', 'removable', 'outline-color', 'outline-width', 'min-touch-target']
   }
 
   #chip!: HTMLElement
   #target!: HTMLElement
   #labelSlot!: HTMLSlotElement
+  #collapseBox!: HTMLElement
+  #fill!: HTMLElement
+  #check!: HTMLElement
+  #lock!: HTMLElement
+  #undo!: HTMLButtonElement
   #removeButton: HTMLElement | null = null
+  #motion: ConveyStateMotionHandle | undefined
+  #pressed = false
 
-  constructor() {
-    super()
-    const shadow = this.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `
-      <style>
+  /** The chip's own states are drawn on the pill (see `motion`), so the host plays none of them. */
+  static get stylesheet(): string {
+    return `
         :host { display: inline-block; }
         .chip {
           display: inline-flex;
@@ -91,21 +109,61 @@ export class ConveyChipElement extends ConveyElementBase {
           padding: 0;
         }
         .remove:active { transform: scale(0.85); }
-      </style>
+        /* The states (convey's chip): the pill is the thing that leans, squeezes, shakes and fills. */
+        .collapse { display: inline-flex; }
+        .chip { position: relative; }
+        .pillbox { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+        .pillfill { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 0; pointer-events: none; }
+        .glyph {
+          display: inline-flex; flex: none; overflow: hidden; width: 0; height: ${EVOLVED_GLYPH_SIZE};
+          margin-inline-end: calc(-1 * ${ConveySize.XSmall});
+        }
+        .glyph svg { flex: none; width: ${EVOLVED_GLYPH_SIZE}; height: ${EVOLVED_GLYPH_SIZE}; }
+        .undo {
+          box-sizing: border-box; min-width: ${ConveySize.Component.MinTouchTarget}; min-height: ${ConveySize.Component.MinTouchTarget};
+          padding: ${ConveySize.Small}; border: none; background: transparent; cursor: pointer;
+          font: inherit; font-weight: 500; text-decoration: underline; color: ${ConveyColorVar.OnSurface};
+        }
+        .undo:active { transform: scale(0.94); }
+        .undo[hidden] { display: none; }
+      .body { display: contents; }
+      .fillbox, .ring { display: none; }
+    `
+  }
+
+  static get bodyTemplate(): string {
+    return `
       <div class="target" part="target">
-        <div class="chip" part="chip" tabindex="-1">
-          <slot name="leading"></slot>
-          <slot></slot>
+        <div class="collapse" part="collapse">
+          <div class="chip" part="chip" tabindex="-1">
+            <span class="pillbox" aria-hidden="true"><span class="pillfill" part="pill-fill"></span></span>
+            <span class="glyph" part="check" aria-hidden="true">${EVOLVED_CHECK_GLYPH}</span>
+            <span class="glyph" part="lock" aria-hidden="true">${EVOLVED_LOCK_GLYPH}</span>
+            <slot name="leading"></slot>
+            <slot></slot>
+          </div>
         </div>
+        <button class="undo" part="undo" type="button" hidden></button>
       </div>
     `
+  }
+
+  constructor() {
+    super()
+    const shadow = this.shadowRoot!
     this.#chip = shadow.querySelector('.chip')!
+    this.#collapseBox = shadow.querySelector('.collapse')!
+    this.#fill = shadow.querySelector('.pillfill')!
+    ;[this.#check, this.#lock] = Array.from(shadow.querySelectorAll<HTMLElement>('.glyph')) as [HTMLElement, HTMLElement]
+    this.#undo = shadow.querySelector('.undo')!
+    this.#undo.addEventListener('click', () => this.dispatchEvent(new CustomEvent('convey-undo')))
     this.#target = shadow.querySelector('.target')!
     this.#labelSlot = shadow.querySelector('slot:not([name])')!
     this.#labelSlot.addEventListener('slotchange', () => this.#labelRemoveButton())
     // On the touch-target box, so a tap on the room around the chip counts, as it does in convey.
     this.#target.addEventListener('click', (e) => {
-      if (e.target === this.#chip || e.target === this.#target || !this.#isInsideControl(e)) this.#click()
+      if (e.target === this.#undo) return
+      if (e.target === this.#chip || e.target === this.#target || e.target === this.#collapseBox || !this.#isInsideControl(e)) this.#click()
     })
     this.#chip.addEventListener('keydown', (e) => {
       if (e.target !== this.#chip) return
@@ -114,7 +172,7 @@ export class ConveyChipElement extends ConveyElementBase {
         this.#click()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.hasAttribute('removable')) {
         e.preventDefault()
-        this.dispatchEvent(new CustomEvent('convey-remove'))
+        this.#remove()
       }
     })
   }
@@ -124,10 +182,63 @@ export class ConveyChipElement extends ConveyElementBase {
     this.#applyColors(false)
     this.#syncClickable()
     this.#syncRemovable()
+    this.#syncGlyphs(false)
+    this.#syncResidue(false)
+    this.#motion = applyStateMotion(this.#chip, this.#ownMotionState(), {
+      lean: 8,
+      fill: this.#fill,
+      fillColor: 'color-mix(in srgb, currentColor 18%, transparent)',
+      grammar: () => grammarOf(this),
+    })
+    super.connectedCallback()
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.#motion?.destroy()
+    this.#motion = undefined
+    this.#pressed = false
+  }
+
+  protected override get semanticsTarget(): HTMLElement {
+    return this.#chip
+  }
+
+  /** The host stays put: the lean, squeeze, shake and fill are drawn on the pill (see `#motion`). */
+  protected override motionStateFor(): ConveyState {
+    return ConveyState.Rest
+  }
+
+  protected override setPressing(on: boolean): void {
+    super.setPressing(on)
+    this.#pressed = on && acceptsAct(this.state) && (this.hasAttribute('clickable') || this.hasAttribute('removable'))
+    this.#motion?.update(this.#ownMotionState())
+  }
+
+  protected override stateChanged(state: ConveyState, previous: ConveyState): void {
+    if (!this.isConnected || this.#motion === undefined) return
+    if (!acceptsAct(state)) this.#pressed = false
+    const animate = state !== previous
+    this.#motion.update(this.#ownMotionState())
+    this.#applyColors(animate)
+    this.#syncClickable()
+    this.#syncGlyphs(animate)
+    this.#syncResidue(animate)
+  }
+
+  protected override labelsChanged(): void {
+    if (this.#motion !== undefined) this.#syncResidue(false)
+  }
+
+  #ownMotionState(): ConveyState {
+    const state = this.state
+    return this.#pressed && state !== ConveyState.Pressed ? ConveyState.Pressed : state
   }
 
   attributeChangedCallback(name: string): void {
+    super.attributeChangedCallback(name)
     if (!this.isConnected) return
+    if (name === 'state' || name === 'labels') return
     if (name === 'selected') {
       this.#applyColors(true)
       this.#syncClickable()
@@ -151,9 +262,11 @@ export class ConveyChipElement extends ConveyElementBase {
   }
 
   #applyColors(animate: boolean): void {
+    // The state `selected` wears convey's default (Mono) tone: OnSurface with Surface on it. The flag keeps the older look.
+    const toned = this.state === ConveyState.Selected
     const selected = this.hasAttribute('selected')
-    const background = selected ? ConveyColorVar.SecondaryContainer : ConveyColorVar.SurfaceContainerHigh
-    const content = selected ? ConveyColorVar.OnSecondaryContainer : ConveyColorVar.OnSurfaceVariant
+    const background = toned ? ConveyColorVar.OnSurface : selected ? ConveyColorVar.SecondaryContainer : ConveyColorVar.SurfaceContainerHigh
+    const content = toned ? ConveyColorVar.Surface : selected ? ConveyColorVar.OnSecondaryContainer : ConveyColorVar.OnSurfaceVariant
 
     const { durationMs, easing } = toCss(grammarOf(this).get('morph'))
     animateChange(
@@ -172,8 +285,21 @@ export class ConveyChipElement extends ConveyElementBase {
     return this.#removeButton !== null && e.composedPath().includes(this.#removeButton)
   }
 
+  /** Whether a press does its act now: `blocked` refuses (and says why), anything that does not take the act is ignored. */
+  #accepts(): boolean {
+    if (this.state === ConveyState.Blocked) {
+      this.handlePress()
+      return false
+    }
+    return this.acceptsAct
+  }
+
   #click(): void {
-    if (this.hasAttribute('clickable')) this.dispatchEvent(new CustomEvent('convey-click'))
+    if (this.hasAttribute('clickable') && this.#accepts()) this.dispatchEvent(new CustomEvent('convey-click'))
+  }
+
+  #remove(): void {
+    if (this.#accepts()) this.dispatchEvent(new CustomEvent('convey-remove'))
   }
 
   #syncClickable(): void {
@@ -184,7 +310,56 @@ export class ConveyChipElement extends ConveyElementBase {
     }
     this.#chip.setAttribute('role', 'button')
     this.#chip.setAttribute('tabindex', '0')
-    this.#chip.setAttribute('aria-pressed', String(this.hasAttribute('selected')))
+    this.#chip.setAttribute('aria-pressed', String(this.hasAttribute('selected') || this.state === ConveyState.Selected))
+  }
+
+  /** The tick grows in while `selected`, the lock while `blocked`, each on `morph` (convey's `tick` and `lock`). */
+  #syncGlyphs(animate: boolean): void {
+    const open = (el: HTMLElement, on: boolean): void => {
+      animateChange(
+        el,
+        ['width', 'marginInlineEnd'],
+        () => {
+          el.style.width = on ? EVOLVED_GLYPH_SIZE : '0px'
+          el.style.marginInlineEnd = on ? '0px' : `calc(-1 * ${ConveySize.XSmall})`
+        },
+        { ...meaningTiming(this, 'morph'), animate },
+      )
+    }
+    open(this.#check, this.state === ConveyState.Selected)
+    open(this.#lock, this.state === ConveyState.Blocked)
+  }
+
+  /**
+   * `residue`: the pill collapses sideways to nothing (`dismiss`) and the Undo button takes its place,
+   * labelled `labels.residue` (default `Undo`). The collapsed pill is `inert`: it leaves the tab order.
+   */
+  #syncResidue(animate: boolean): void {
+    const residue = this.state === ConveyState.Residue
+    const box = this.#collapseBox
+    const wasResidue = this.#undo.hidden === false
+    this.#undo.textContent = this.labels.residue?.trim() ? this.labels.residue : 'Undo'
+    const anim = animateChange(
+      box,
+      ['width', 'opacity'],
+      () => {
+        box.style.overflow = 'hidden'
+        box.style.width = residue ? '0px' : ''
+        box.style.opacity = residue ? '0' : ''
+        setInert(box, residue)
+      },
+      { ...meaningTiming(this, 'dismiss'), animate },
+    )
+    const release = (): void => {
+      if (this.state !== ConveyState.Residue) box.style.overflow = ''
+    }
+    if (anim === undefined) release()
+    else void anim.finished.then(release, release)
+    this.#undo.hidden = !residue
+    if (residue && !wasResidue && animate) {
+      const { duration, easing } = meaningTiming(this, 'reveal')
+      this.#undo.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration, easing })
+    }
   }
 
   #labelRemoveButton(): void {
@@ -205,7 +380,7 @@ export class ConveyChipElement extends ConveyElementBase {
     button.textContent = '×'
     button.addEventListener('click', (e) => {
       e.stopPropagation()
-      this.dispatchEvent(new CustomEvent('convey-remove'))
+      this.#remove()
     })
     this.#chip.appendChild(button)
     this.#removeButton = button

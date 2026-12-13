@@ -1,4 +1,7 @@
-import { ConveyElementBase } from '../base.js'
+import { ConveyStatefulElement } from '../stateful.js'
+import { ConveyState } from '../state.js'
+import { meaningTiming } from '../input-support.js'
+import { animateChange } from '../tokens/motion.js'
 import { ConveyColorVar } from '../tokens/color.js'
 import { followShape } from '../tokens/shape.js'
 import { ConveySize } from '../tokens/size.js'
@@ -22,21 +25,23 @@ import { ConveySize } from '../tokens/size.js'
  *   is present.
  * - `size` — diameter, a CSS length. Defaults to `ConveySize.Component.IconXLarge` (2.5rem).
  * - `background-color` / `content-color` — CSS color values.
+ * - `state` / `labels` — the nine states, drawn on the avatar (convey's avatar): `selected` inverts it to `OnSurface`
+ *   with `Surface` initials (convey's default Mono tone; an explicit `background-color`/`content-color` still wins),
+ *   `yielding` compresses it, `refused` shakes it, `blocked` leans it, `settled` overshoots once. The avatar is not
+ *   pressable. The state's words are `aria-description`; `aria-label` stays the name.
  */
-export class ConveyAvatarElement extends ConveyElementBase {
+export class ConveyAvatarElement extends ConveyStatefulElement {
   static get observedAttributes(): string[] {
-    return ['name', 'size', 'background-color', 'content-color']
+    return [...ConveyStatefulElement.observedAttributes, 'name', 'size', 'background-color', 'content-color']
   }
 
   #circle!: HTMLElement
   #initials!: HTMLElement
   #slot!: HTMLSlotElement
 
-  constructor() {
-    super()
-    const shadow = this.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `
-      <style>
+  static get stylesheet(): string {
+    // The avatar has no yield fill (convey's is transparent) and is not focusable.
+    return `
         :host { display: inline-block; }
         .circle {
           ${followShape('control', '50%')}
@@ -48,12 +53,23 @@ export class ConveyAvatarElement extends ConveyElementBase {
         }
         ::slotted(*) { width: 100%; height: 100%; object-fit: cover; }
         .initials { font-weight: 500; }
-      </style>
+      .body { display: contents; }
+      .fillbox, .ring { display: none; }
+    `
+  }
+
+  static get bodyTemplate(): string {
+    return `
       <div class="circle" part="circle">
         <slot></slot>
         <span class="initials" part="initials" aria-hidden="true"></span>
       </div>
     `
+  }
+
+  constructor() {
+    super()
+    const shadow = this.shadowRoot!
     this.#circle = shadow.querySelector('.circle')!
     this.#initials = shadow.querySelector('.initials')!
     this.#slot = shadow.querySelector('slot')!
@@ -61,22 +77,38 @@ export class ConveyAvatarElement extends ConveyElementBase {
   }
 
   connectedCallback(): void {
-    this.#render()
+    this.#render(false)
+    super.connectedCallback()
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) this.#render()
+  /** An avatar is not pressable. */
+  protected override setPressing(): void {}
+
+  protected override stateChanged(state: ConveyState, previous: ConveyState): void {
+    if (this.isConnected && state !== previous) this.#render(true)
   }
 
-  #render(): void {
+  attributeChangedCallback(name: string): void {
+    super.attributeChangedCallback(name)
+    if (this.isConnected && name !== 'state' && name !== 'labels' && name !== 'lean') this.#render(false)
+  }
+
+  #render(animate: boolean): void {
     const size = this.getAttribute('size') ?? ConveySize.Component.IconXLarge
-    const background = this.getAttribute('background-color') ?? ConveyColorVar.SecondaryContainer
-    const content = this.getAttribute('content-color') ?? ConveyColorVar.OnSecondaryContainer
+    // `selected` inverts the avatar to the Mono tone; a colour you pass still wins, as convey's explicit colour does.
+    const toned = this.state === ConveyState.Selected
+    const background = this.getAttribute('background-color') ?? (toned ? ConveyColorVar.OnSurface : ConveyColorVar.SecondaryContainer)
+    const content = this.getAttribute('content-color') ?? (toned ? ConveyColorVar.Surface : ConveyColorVar.OnSecondaryContainer)
 
     this.#circle.style.width = size
     this.#circle.style.height = size
-    this.#circle.style.backgroundColor = background
-    this.#initials.style.color = content
+    animateChange(
+      this.#circle,
+      ['backgroundColor'],
+      () => (this.#circle.style.backgroundColor = background),
+      { ...meaningTiming(this, 'morph'), animate },
+    )
+    animateChange(this.#initials, ['color'], () => (this.#initials.style.color = content), { ...meaningTiming(this, 'morph'), animate })
     // Compose scales font size to 40% of the diameter; calc() does that in any unit, laid out or not.
     this.#initials.style.fontSize = `calc(${size} * 0.4)`
     const name = this.getAttribute('name')

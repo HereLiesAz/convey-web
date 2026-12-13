@@ -8,8 +8,8 @@ the field, slider and choice share. Reference: convey's `foundation/ConveyState.
 `rememberInputYieldPulse`). Shown live in [`demo/states.html`](../demo/states.html).
 
 This is the layer the stateful elements are built on. It ships no field, stepper, choice, hold,
-notice, sheet, menu, disclosure, tabs, rail, fab, morph control or slider: those extend
-`ConveyStatefulElement` in later changes.
+notice, sheet, menu, disclosure, tabs, rail, fab, morph control, slider, chip, switch, card, badge or avatar: those
+extend `ConveyStatefulElement` in later changes.
 
 ## The nine states
 
@@ -209,6 +209,46 @@ class MyControl extends ConveyStatefulElement {
 }
 customElements.define('my-control', MyControl)
 ~~~
+
+## The evolved elements: chip, switch, card, badge and avatar
+
+`<convey-chip>`, `<convey-switch>`, `<convey-card>`, `<convey-badge>` and `<convey-avatar>` extend
+`ConveyStatefulElement` and render the state they are handed (`state`, `labels`; convey's "evolved" elements). The
+caller owns the state; none of them is ever `disabled` or `aria-disabled` for a state (the switch's own `disabled`
+attribute still exists and still means "cannot be used at all"). Pressing a `blocked` one does not run its act: it
+refuses (`convey-refuse` with `detail: { reason }`, one shake, `labels.blocked` said), exactly as the other
+stateful elements do. A `yielding`, `refused`, `settled` or `residue` one ignores a press.
+
+| | Where the motion is drawn | `blocked` | `yielding` | `selected` | `residue` |
+|---|---|---|---|---|---|
+| chip | the pill, not the touch target | leans 8px, lock grows in | compresses, fill washes the pill (18% of the content colour) | `OnSurface` fill, `Surface` content, tick grows in | pill collapses sideways, Undo (`labels.residue`, default `Undo`) fires `convey-undo` |
+| switch | the whole switch (leans 8px) | leans; says `labels.blocked` beside it | thumb stretches by half its width toward where it is going | none (`checked` is the flag) | none |
+| card | the card's own shape (leans 10px) | opens a `labels.blocked ›` line under the content (12px, 800); stays while `refused` | compresses, a wash (14%) clipped to the card | `OnSurface` fill, `Surface` content; an explicit `color` wins | flat, collapsed: `labels.residue` struck through and Undo (`undo-label`) fires `convey-undo` |
+| badge | the badge, never its anchor | leans 10px | compresses | none | none |
+| avatar | the whole avatar | leans 10px | compresses | `OnSurface` fill, `Surface` initials; explicit colours win | none |
+
+The switch draws the word for the state beside the track (14px, 800): `yielding`/`blocked`/`refused`/`settled`'s
+label, else `labels.selected` while on and `labels.rest` while off, nothing with no labels. The reason is
+`aria-description` on the control (the chip's pill, the switch, the card's surface, the avatar, the badge's status
+text); a badge's `labels.rest` is the noun it counts when it has no `label` attribute.
+
+Choices where convey is silent or the web differs, so they are on record:
+
+- **The default tone is Mono.** The web has no `ConveyTone`, so a `selected` state wears convey's default (Mono) tone:
+  `OnSurface` with `Surface` on it (see [STYLE.md](STYLE.md)). The chip's `selected` attribute is the older flag and
+  keeps `SecondaryContainer`; only the `selected` state wears the tone, and a colour passed explicitly wins.
+- **Reasons are never silent.** convey publishes only the words it was given. The base's `describe()` is kept, so a
+  `blocked` element with no `labels.blocked` still says "locked", a `yielding` one "checking" and a `settled` one
+  "accepted".
+- **`state` and the `selected`/`checked` flags are separate.** A chip's `aria-pressed` follows either; a switch's
+  `aria-checked` follows `checked` only.
+- **Residue's Undo is always drawn.** convey draws it only when it was given `onUndo`; markup cannot know whether anyone
+  listens for `convey-undo`, so it is there, and a page that does not want it does not use `residue`.
+- **A switch's `blocked` also escorts.** With a `gate` that is unmet it escorts to the gate after refusing, as a gate
+  does without a state.
+- **No yield fill on the switch, badge or avatar** (convey's is transparent there); the chip and card have one.
+- The host of a chip and a badge does not move (the hit area and the anchor stay put); a card or avatar is the thing,
+  so the host does.
 
 ## Differences from convey
 
