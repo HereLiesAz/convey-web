@@ -27,6 +27,7 @@ State model first: `ConveyState` (rest, focused, pressed, selected, blocked, yie
 refused, residue), `ConveyLabels`, state motion, and the state host.
 
 - [x] State, StateMotion, StateHost, Tell (PR "B1": `state.ts`, `state-motion.ts`, `stateful.ts`, `state-host.ts`, `tell.ts`, `input-message.ts`; `docs/STATES.md`)
+- [x] Field, Stepper, Choice, Hold (PR "B2": `field.ts`, `stepper.ts`, `choice.ts`, `hold.ts`; `docs/INPUTS.md`)
 - [ ] Field, Stepper, Choice, Hold
 - [ ] Notice, Sheet, Menu, Disclosure
 - [ ] Tabs, Rail, Fab, MorphControl
@@ -78,3 +79,12 @@ repo's own machinery: `safeAnimate`/`animateChange` for reduced motion, `decayed
 Not done, on purpose: the stateful elements themselves; unifying `escort.ts`'s `playRefuseShake` with the
 engine's 20/30/25/25 shake (it changes six elements' tested motion; noted in the parity notes); not checked on a
 real display, at 390px by eye, or with a real touch.
+
+<!-- B2 inputs: begin -->
+**Tranche B, inputs** (stacked on the state model): `<convey-field>`, `<convey-stepper>`, `<convey-choice>` (with
+`<convey-option>`) and `<convey-hold>`, with convey's pure functions ported 1:1 and pinned with its own test cases
+(`conveyFieldLook`, `stepperResolve`, `conveyChoiceTap`, `ConveyHoldTimer` and the rest), the elements tested in jsdom,
+and Chromium tests for layout, animation, keyboard and a reduced-motion variant. `docs/INPUTS.md`, `demo/inputs.html`.
+Not checked on a real display, at 390px by eye, with a real touch hold, or with a screen reader. Known differences are
+in `AGENTS.md` (the parity notes for the inputs) and `docs/INPUTS.md`.
+<!-- B2 inputs: end -->

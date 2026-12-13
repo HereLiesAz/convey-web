@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web inputs</title>
+<meta name="description" content="The field, stepper, choice and hold of convey-web, each one live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: flex-start; }
+  .cell { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+  .cell small { font-size: 0.8rem; font-weight: 240; opacity: 0.8; }
+  convey-field { width: min(22rem, 100%); }
+  convey-choice { width: min(22rem, 100%); }
+  button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
+  #log { margin-top: 18px; font-size: 0.85rem; font-weight: 240; opacity: 0.85; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Inputs</h1>
+  </header>
+
+  <section aria-labelledby="h-field">
+    <h2 id="h-field">Field</h2>
+    <p>The label travels up instead of vanishing. A blocked field is not greyed out: it leans toward its gate, stays
+      readable and, pressed, shakes once and says why in place. Type an address and press Enter: it checks in place
+      (the bar breathes, no spinner), then accepts or refuses.</p>
+    <convey-system>
+      <div class="row">
+        <div class="cell">
+          <convey-field id="email" label="Email" type="email" autocomplete="email"
+            labels='{"refused":"That is not an address. It needs an @ and a domain.","yielding":"Checking the address","settled":"Address accepted"}'></convey-field>
+          <small>rest, then yielding, settled or refused: press Enter</small>
+        </div>
+        <div class="cell">
+          <convey-field label="Account name" value="azrienoch" state="blocked"
+            labels='{"blocked":"Locked while the account is verified elsewhere."}'></convey-field>
+          <small>blocked: press it</small>
+        </div>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-stepper">
+    <h2 id="h-stepper">Stepper</h2>
+    <p>No dimmed minus at zero and no greyed plus at the cap: the press is refused, the control shakes and says the
+      limit. The number rolls the way it was pushed. A change is a write: the control compresses and a bar fills along
+      its bottom edge while it lands, then it settles.</p>
+    <convey-system>
+      <div class="row">
+        <div class="cell">
+          <convey-stepper id="qty" label="Quantity" value="2" min="0" max="5"
+            labels='{"refused":"Five is the most per order.","yielding":"Saving","settled":"Saved"}'></convey-stepper>
+          <small>0 to 5, refused at either end</small>
+        </div>
+        <div class="cell">
+          <convey-stepper label="Quantity" value="3" min="0" max="5" state="blocked" labels='{"blocked":"Locked while the order ships."}'></convey-stepper>
+          <small>blocked: every press is refused</small>
+        </div>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-choice">
+    <h2 id="h-choice">Choice</h2>
+    <p>Round marks for one-of, square for many-of, and the mark morphs between them. A blocked option is never
+      greyed: it leans toward its gate, shows a lock and carries its reason on the row.</p>
+    <convey-system>
+      <div class="row">
+        <div class="cell">
+          <convey-choice id="formats" label="Formats" auto value="print">
+            <convey-option key="print">Print</convey-option>
+            <convey-option key="poster">Poster</convey-option>
+            <convey-option key="sticker" blocked-reason="Needs Pro">Sticker</convey-option>
+          </convey-choice>
+          <button class="plain" id="mode" type="button">Switch to one-of</button>
+        </div>
+        <div class="cell">
+          <convey-choice label="Delivery" mode="one" auto value="post" state="rest" labels='{"refused":"Pick one."}'>
+            <convey-option key="post">Post</convey-option>
+            <convey-option key="courier">Courier</convey-option>
+            <convey-option key="drone" blocked-reason="Not in your area">Drone</convey-option>
+          </convey-choice>
+        </div>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-hold">
+    <h2 id="h-hold">Hold</h2>
+    <p>Confirm by holding: the cost is time, not a second decision in a second place. Release early and it springs
+      back; hold to the end and it confirms once, shrinks to a check, then collapses and leaves an Undo behind. Space
+      or Enter holds from the keyboard.</p>
+    <convey-system>
+      <div class="row">
+        <div class="cell">
+          <convey-hold id="hold" undo labels='{"rest":"Hold to delete","settled":"Deleted","residue":"Deleted. Undo"}'></convey-hold>
+          <small id="log" aria-live="off">Nothing yet.</small>
+        </div>
+        <div class="cell">
+          <convey-hold destructive="false" state="blocked" labels='{"rest":"Hold to publish","blocked":"Fix the errors first"}'></convey-hold>
+          <small>blocked: press it</small>
+        </div>
+      </div>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import './convey-web.js'
+
+  const say = (words) => { document.getElementById('log').textContent = words }
+
+  // Field: Enter checks the address in place.
+  const email = document.getElementById('email')
+  email.addEventListener('convey-submit', (e) => {
+    e.preventDefault()
+    email.yieldWhile(() => new Promise((r) => setTimeout(() => r(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value)), 900)), 'rest')
+  })
+  email.addEventListener('input', () => { if (email.state === 'refused' || email.state === 'settled') email.state = 'rest' })
+
+  // Stepper: a change is a write.
+  const qty = document.getElementById('qty')
+  qty.addEventListener('convey-change', (e) => {
+    qty.yieldWhile(async () => { await new Promise((r) => setTimeout(r, 700)); qty.value = e.detail.value; return true })
+  })
+
+  // Choice: switch the one group between many-of and one-of.
+  const formats = document.getElementById('formats')
+  document.getElementById('mode').addEventListener('click', (e) => {
+    formats.mode = formats.mode === 'many' ? 'one' : 'many'
+    e.currentTarget.textContent = formats.mode === 'many' ? 'Switch to one-of' : 'Switch to many-of'
+  })
+
+  // Hold: confirm, settle, leave an Undo.
+  const hold = document.getElementById('hold')
+  hold.addEventListener('convey-confirm', () => {
+    say('Confirmed.')
+    hold.state = 'settled'
+    setTimeout(() => { hold.state = 'residue' }, 1100)
+  })
+  hold.addEventListener('convey-cancel', () => say('Released early: nothing happened.'))
+  hold.addEventListener('convey-undo', () => { hold.state = 'rest'; say('Undone.') })
+</script>
+</body>
+</html>
