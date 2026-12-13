@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web navigation</title>
+<meta name="description" content="The tabs, rail, FAB and morph control of convey-web, each one live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: flex-start; }
+  .cell { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+  .cell small { font-size: 0.8rem; font-weight: 240; opacity: 0.8; }
+  convey-tabs { width: min(34rem, 100%); }
+  convey-rail { width: min(40rem, 100%); }
+  .to { font: inherit; color: inherit; background: transparent; border: 1px solid #333; border-radius: 999px; padding: 0.55rem 1rem; width: min(16rem, 100%); }
+  .spacer { min-height: 14rem; }
+  button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
+  #log { margin-top: 18px; font-size: 0.85rem; font-weight: 240; opacity: 0.85; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Navigation</h1>
+  </header>
+
+  <section aria-labelledby="h-tabs">
+    <h2 id="h-tabs">Tabs</h2>
+    <p>One indicator and one view. The indicator morphs from tab to tab and the view slides with it, so the direction is
+      never in doubt. Archive is not available yet: it is not greyed out. Press it and the bar leans toward it, the view
+      shakes once and the bar says why, in place. Arrow keys, Home and End move between the tabs.</p>
+    <convey-system>
+      <convey-tabs label="Studio" auto>
+        <convey-tab label="Sketches">Eleven drafts, two in progress.</convey-tab>
+        <convey-tab label="Walls" badge="4">Four permits pending, one approved.</convey-tab>
+        <convey-tab label="Roofs">Nothing waiting on you.</convey-tab>
+        <convey-tab label="Archive" blocked-reason="Needs a Pro studio to open">Needs a Pro studio to open.</convey-tab>
+      </convey-tabs>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-rail">
+    <h2 id="h-rail">Rail</h2>
+    <p>Where you are, what is done and what is still ahead. The current step unfolds its name, completed steps invert to
+      a tick and fill the line behind them. Send needs a recipient: press it, or Done, and the step refuses and carries
+      you to the field. Sending is a write: the node compresses and a bar fills along its bottom edge.</p>
+    <convey-system>
+      <div class="row" style="margin-bottom:18px">
+        <convey-gate-location identity="recipient"><input class="to" id="to" placeholder="Recipient" aria-label="Recipient" /></convey-gate-location>
+        <button class="plain" id="send" type="button">Send</button>
+        <button class="plain" id="reset" type="button">Start again</button>
+      </div>
+      <convey-rail id="rail" label="Sending" current="0" interactive auto>
+        <convey-rail-step>Draft</convey-rail-step>
+        <convey-rail-step>Review</convey-rail-step>
+        <convey-rail-step id="send-step" blocked-label="Needs a recipient">Send</convey-rail-step>
+        <convey-rail-step>Done</convey-rail-step>
+      </convey-rail>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-fab">
+    <h2 id="h-fab">Fab</h2>
+    <p>Not a button that spawns a sheet: the button is the sheet. Its own bounds grow to hold the actions and its corners
+      go from a circle to a card. Choose an action, or press Escape, and it folds back.</p>
+    <convey-system>
+      <div class="spacer">
+        <convey-fab id="fab" label="Create" auto>
+          <convey-fab-action label="New note" icon="N"></convey-fab-action>
+          <convey-fab-action label="New folder" icon="F"></convey-fab-action>
+          <convey-fab-action label="Import file" icon="I"></convey-fab-action>
+        </convey-fab>
+        <small id="log" style="display:block;margin-top:14px" aria-live="off">Nothing chosen yet.</small>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-morph">
+    <h2 id="h-morph">Morph control</h2>
+    <p>A compact button that sets a value becomes the slider that sets it precisely. Nothing is spawned and nothing is
+      dismissed: the button is the slider's collapsed form. Press Done (the value) or Escape to fold it back.</p>
+    <convey-system>
+      <convey-morph-control id="volume" label="Volume" value="50" auto>Set volume</convey-morph-control>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import './convey-web.js'
+  import { ConveyGate } from './convey-web.js'
+
+  // Rail: Send is gated on a recipient; sending is a write.
+  const rail = document.getElementById('rail')
+  const to = document.getElementById('to')
+  document.getElementById('send-step').gate = new ConveyGate('recipient', () => to.value.trim() !== '')
+  to.addEventListener('input', () => rail.refresh())
+  document.getElementById('send').addEventListener('click', async () => {
+    if (rail.current !== 2) { rail.current = 2; return }
+    rail.labels = { yielding: 'Sending' }
+    await rail.yieldWhile(() => new Promise((r) => setTimeout(() => r(true), 1400)), 'rest')
+    rail.current = 3
+  })
+  document.getElementById('reset').addEventListener('click', () => { rail.current = 0 })
+
+  // Fab: say what was chosen.
+  document.getElementById('fab').addEventListener('convey-action', (e) => {
+    document.getElementById('log').textContent = `Chose: ${e.detail.label}.`
+  })
+
+  // Morph control: show the volume as a percentage.
+  document.getElementById('volume').format = (n) => `${Math.round(n)}%`
+</script>
+</body>
+</html>
