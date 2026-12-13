@@ -341,3 +341,167 @@ export {
   holdPressDecision, holdProgress, holdActionName, holdFaceLabel, holdUndoLabel, holdStatus,
 } from './hold.js'
 export type { ConveyHoldPress, ConveyHoldOutcome } from './hold.js'
+// ── Parity tranche C, group C5: chemistry, sieve, tug, prose, attention grid, topographical layout ──
+export {
+  ConveyChemistryElement, ConveyChemistryState, ConveyChemistryJobs, conveyChemistryAnnouncement,
+} from './chemistry.js'
+export type {
+  ConveyValence, ConveyReaction, ConveyDropOutcome, ConveyChemistryDropDetail, ConveyRect, ConveyPoint,
+} from './chemistry.js'
+export {
+  ConveySieveElement, ConveySieveState, ConveySieveJobs, conveySieveYield, SIEVE_GHOST_WINDOW_MS,
+} from './sieve.js'
+export type {
+  ConveyFacetSpec, ConveyFacetEvaluation, ConveySievePressResult, ConveySieveChangeDetail,
+} from './sieve.js'
+export {
+  ConveyTugElement, ConveyTugState, ConveyTugJobs, conveyTugOffset, conveyTugAnnouncement,
+  TUG_HOVER_TENSION, TUG_PRESS_TENSION, TUG_MAX_DISPLACEMENT_PX,
+} from './tug.js'
+export type { ConveyTugLink, ConveyTugPoint, ConveyTugThreadLink, ConveyTugJumpDetail } from './tug.js'
+export {
+  ConveyProseElement, ConveyProseJobs, conveyProseStepQuantity, conveyProsePlainText, proseLiteral, proseChoice,
+  proseQuantity, proseAction, proseChoiceLabel, proseChoiceNextIndex, proseQuantityText, PROSE_DRAG_STEP_PX,
+} from './prose.js'
+export type {
+  ConveyProseToken, ConveyProseLiteral, ConveyProseChoice, ConveyProseQuantity, ConveyProseAction,
+  ConveyProseRange, ConveyProseChangeDetail,
+} from './prose.js'
+export {
+  ConveyAttentionGridElement, ConveyAttentionGridState, attentionOriginInsets, attentionColumns, attentionSpan,
+} from './attention-grid.js'
+export type { ConveyInsets, ConveyBox, ConveyAttentionEventDetail } from './attention-grid.js'
+export {
+  ConveyTopographicalLayoutElement, ConveyTopographicalPaths, placeTopographicalWords, topographicalWords,
+  topographicalCategoryOf, setTopographicalResolver,
+} from './topographical-layout.js'
+export type {
+  ConveyTopographicalPath, ConveyTopographicalCategoryName, PlacedWord, ConveyIntOffset, ConveyIntSize,
+  ConveyTopographicalPlacement, ConveyTopographicalChangeDetail,
+} from './topographical-layout.js'
+// ── end C5 ──
+// --- Tranche C1: the commitment elements (Ledger, Checkpoint, Staging, Seal, Receipt, Sweep) ---
+export { ConveyLedgerElement, ConveyLedgerState, ConveyLedgerJobs, conveyLedgerSummary } from './ledger.js'
+export type { ConveyLedgerEntry } from './ledger.js'
+export {
+  ConveyCheckpointElement,
+  ConveyCheckpointState,
+  ConveyCheckpointJobs,
+  conveyCheckpointBadge,
+  conveyCheckpointStateDescription,
+  conveyCheckpointTone,
+} from './checkpoint.js'
+export type { ConveyCheckpointStage } from './checkpoint.js'
+export {
+  ConveyStagingElement,
+  ConveyStagingState,
+  ConveyStagingJobs,
+  conveyStagingPartition,
+  conveyStagingAnnouncement,
+  conveyStagingHeldLabel,
+} from './staging.js'
+export type { ConveyStagingItem, ConveyStagingResolveDetail } from './staging.js'
+export {
+  ConveySealElement,
+  ConveySealState,
+  ConveySealJobs,
+  conveySealDurationMillis,
+  conveySealProgress,
+  SEAL_STEP_MS,
+} from './seal.js'
+export type { ConveySealDetail, ConveySealInertia } from './seal.js'
+export {
+  ConveyReceiptElement,
+  ConveyReceiptState,
+  ConveyReceiptJobs,
+  conveyReceiptDescription,
+  conveyReceiptShowsUndo,
+} from './receipt.js'
+export type { ConveyReceiptPhase } from './receipt.js'
+export { ConveySweepElement, ConveySweepState, ConveySweepJobs, conveySweepRowPadding, conveySweepFrontRadius } from './sweep.js'
+export type { ConveyPosture, ConveySweepSeed, ConveySweepFrontPhase, ConveySweepChangeDetail } from './sweep.js'
+// --- end Tranche C1 ---
+// ── Tranche C2: the master-detail inventions (docs/INVENTIONS-C2.md) ────────────────────────────
+export {
+  ConveyPleatElement,
+  ConveyPleatState,
+  ConveyPleatJobs,
+  conveyPleatNextDepth,
+  isConveyPleatDepth,
+  providePleatState,
+  nearestPleatState,
+} from './pleat.js'
+export type { ConveyPleatDepth, ConveyPleatChangeDetail } from './pleat.js'
+export {
+  ConveyBenchElement,
+  ConveyBenchState,
+  ConveyBenchJobs,
+  conveyBenchDescription,
+  conveyBenchSlotDescription,
+} from './bench.js'
+export type { ConveyBenchItem, ConveyBenchChangeDetail, ConveyBenchReleaseDetail } from './bench.js'
+export { ConveyReturnPinElement, ConveyReturnPinState, ConveyReturnPinJobs, conveyReturnPinDescription } from './return-pin.js'
+export type { ConveyReturnPinEntry, ConveyReturnPinReturnDetail, ConveyReturnPinChangeDetail } from './return-pin.js'
+export {
+  ConveyBatonElement,
+  ConveyBatonState,
+  ConveyBatonJobs,
+  conveyBatonInterpolatedRect,
+  conveyBatonAnnouncement,
+  isConveyBatonDocked,
+} from './baton.js'
+export type {
+  ConveyBatonPhase,
+  ConveyBatonItem,
+  ConveyBatonRect,
+  ConveyBatonItemDetail,
+  ConveyBatonChangeDetail,
+} from './baton.js'
+export { ConveyThreadElement, ConveyThreadState, ConveyThreadJobs, conveyThreadScale } from './thread.js'
+export type { ConveyThreadLink, ConveyThreadPosture, ConveyThreadChangeDetail } from './thread.js'
+// ── end tranche C2 ──────────────────────────────────────────────────────────────────────────────
+// ── Tranche C4: authoring elements (margin, fidelity, scope, graft, nucleation, burn) ──
+export { ConveyMarginElement, ConveyMarginState, ConveyMarginJobs, marginTickText, marginTickLabel, marginNoteText, marginIsOpen } from './margin.js'
+export type { ConveyMarginNote, ConveyMarginToggleDetail } from './margin.js'
+export { ConveyFidelityElement, ConveyFidelityState, ConveyFidelityJobs, fidelityLabelText, fidelityDescription } from './fidelity.js'
+export type { ConveyFidelityChangeDetail } from './fidelity.js'
+export { ConveyScopeElement, ConveyScopeBlockElement, ConveyScopeState, ConveyScopeJobs, scopeBlockState } from './scope.js'
+export type { ConveyScopeBlockState } from './scope.js'
+export {
+  ConveyGraftSeamElement, ConveyGraftElement, ConveyGraftState, ConveyGraftJobs, conveyGraftRelocate, graftSeamText, graftSeamDescription,
+} from './graft.js'
+export type { ConveyGraftPayload, ConveyGraftEventDetail } from './graft.js'
+export {
+  ConveyNucleationElement, ConveyNucleationState, ConveyNucleationJobs, conveyNucleationRadius, nucleationRingAlpha, nucleationTintAlpha,
+  nucleationAnnouncement,
+} from './nucleation.js'
+export type { ConveyNucleationPhase, ConveyNucleationPoint, ConveyNucleationBounds } from './nucleation.js'
+export {
+  ConveyBurnElement, ConveyBurnState, ConveyBurnJobs, conveyBurnPartition, conveyBurnAnnouncement, conveyBurnStripText,
+} from './burn.js'
+export type { ConveyBurnItem, ConveyBurnEventDetail } from './burn.js'
+// ── Parity tranche C, group C3: lens, shortlist, tradeoff, delta, horizon line, strata ──
+export {
+  ConveyLensElement, ConveyLensState, ConveyLensJobs, lensScale, LENS_HIGHLIGHT_SCALE, LENS_RECEDE_SCALE,
+} from './lens.js'
+export type { ConveyLensChangeDetail } from './lens.js'
+export {
+  ConveyShortlistElement, ConveyShortlistState, ConveyShortlistJobs, shortlistDescription, SHORTLIST_GHOST_WINDOW_MS,
+} from './shortlist.js'
+export type { ConveyShortlistItem, ConveyShortlistChangeDetail } from './shortlist.js'
+export {
+  ConveyTradeoffElement, ConveyTradeoffState, ConveyTradeoffJobs, conveyTradeoffRank, tradeoffNextWeight, TRADEOFF_MAX_WEIGHT,
+} from './tradeoff.js'
+export type { ConveyTradeoffAxis, ConveyTradeoffRanked, ConveyTradeoffChangeDetail } from './tradeoff.js'
+export {
+  ConveyDeltaElement, ConveyDeltaState, ConveyDeltaJobs, conveyDeltaText, conveyDeltaReading, conveyDeltaFavorable, DELTA_SAME_THRESHOLD,
+} from './delta.js'
+export {
+  ConveyHorizonLineElement, ConveyHorizonLineState, ConveyHorizonLineJobs, conveyHorizonPartition, horizonLabel,
+} from './horizon-line.js'
+export type { ConveyHorizonExpandDetail } from './horizon-line.js'
+export {
+  ConveyStrataElement, ConveyStrataState, ConveyStrataJobs, strataScale, strataDescription, STRATA_FANNED_SCALE,
+} from './strata.js'
+export type { ConveyStratum, ConveyStrataChangeDetail } from './strata.js'
+// ── end C3 ──

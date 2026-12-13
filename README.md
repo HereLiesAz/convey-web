@@ -128,6 +128,9 @@ stylesheet; set none and every element looks as it always did. `<convey-chip>` t
 Details, which elements follow which shape and how this differs from convey: [docs/STYLE.md](docs/STYLE.md).
 Live: [demo/style.html](demo/style.html).
 
+Tranche C, group C5 (`<convey-sieve>`, `-tug`, `-chemistry`, `-prose`, `-attention-grid`, `-topographical-layout`): [docs/INVENTIONS-C5.md](docs/INVENTIONS-C5.md), live at [demo/inventions-c5.html](demo/inventions-c5.html).
+Authoring elements (`<convey-margin>`, `-fidelity`, `-scope`, `-graft`, `-nucleation`, `-burn`): [docs/INVENTIONS-C4.md](docs/INVENTIONS-C4.md), live at [demo/inventions-c4.html](demo/inventions-c4.html).
+Tranche C, group C3 (`<convey-lens>`, `-shortlist`, `-tradeoff`, `-delta`, `-horizon-line`, `-strata`): [docs/INVENTIONS-C3.md](docs/INVENTIONS-C3.md), live at [demo/inventions-c3.html](demo/inventions-c3.html).
 ## States
 
 The state model convey's stateful elements are built on: nine states (`rest`, `pressed`, `focused`,
@@ -157,6 +160,11 @@ and slider are still to come (the field, stepper, choice and hold are in the inp
 from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 
 The first elements built on it, `<convey-field>`, `<convey-stepper>`, `<convey-choice>` and `<convey-hold>`: [docs/INPUTS.md](docs/INPUTS.md). Live: [demo/inputs.html](demo/inputs.html).
+
+`<convey-tell>` and `<convey-input-message>`; the field, stepper, choice, hold, notice, sheet, menu, disclosure,
+tabs, rail, fab, morph control and slider are still to come. Motion honours `ConveyMotionPolicy` and
+`prefers-reduced-motion`: nothing plays and every change still lands. Details, the numbers, and how this differs
+from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/states.html).
 
 ## Typeface
 
@@ -242,6 +250,9 @@ of `convey`'s own undocumented generator script rather than a port of it (that s
 checked into the Kotlin repo); it matches the sibling's data on all but 10 refined verb senses. See [AGENTS.md](AGENTS.md) and
 [`src/kinetic/data/README.md`](src/kinetic/data/README.md) for the honest current-state
 accounting.
+
+Commitment elements (`<convey-ledger>`, `<convey-checkpoint>`, `<convey-staging>`, `<convey-seal>`, `<convey-receipt>`, `<convey-sweep>`): [docs/INVENTIONS-C1.md](docs/INVENTIONS-C1.md), live in [demo/inventions-c1.html](demo/inventions-c1.html).
+Master-detail inventions (`<convey-pleat>`, `<convey-bench>`, `<convey-return-pin>`, `<convey-baton>`, `<convey-thread>`): see [docs/INVENTIONS-C2.md](docs/INVENTIONS-C2.md).
 
 ## License
 

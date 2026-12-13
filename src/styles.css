@@ -12,3 +12,8 @@ convey-weight,
 convey-system {
   display: contents;
 }
+
+/* C4: the scope provider has no box of its own. */
+convey-scope {
+  display: contents;
+}

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import '../src/palimpsest.js'
 import type { ConveyPalimpsestElement } from '../src/palimpsest.js'
 
@@ -117,9 +117,15 @@ it('inside a host that scrolls, the impressions stay on their field', async () =
   const time = document.querySelector('[data-field="time"]') as HTMLElement
   el.compare({ label: 'A', values: { time: '7 pm' } }, { label: 'B', values: { time: '8 pm' } })
   el.scrollTop = 40
-  await sleep(100)
-  const t = impression(el, 'theirs').getBoundingClientRect()
-  expect(t.top - time.getBoundingClientRect().top).toBeCloseTo(1.6, 0)
+  // The impressions are redrawn in an animation frame after the scroll; a runner that delays frames
+  // (many browser test files at once) can take longer than a fixed sleep, so wait for the result.
+  await vi.waitFor(
+    () => {
+      const t = impression(el, 'theirs').getBoundingClientRect()
+      expect(t.top - time.getBoundingClientRect().top).toBeCloseTo(1.6, 0)
+    },
+    { timeout: 3000, interval: 50 },
+  )
 })
 
 it('the impressions follow a field that moves and resizes while the host does not', async () => {
