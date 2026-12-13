@@ -40,6 +40,7 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 - [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
 - [ ] Scope, Seal, Shortlist, Sieve, Staging, Strata, Sweep, Thread, TopographicalLayout
 - [ ] Tradeoff, Tug, InventionSupport (shared helpers)
+- [x] C4 (Margin, Fidelity, Scope, Graft, Nucleation, Burn): `docs/INVENTIONS-C4.md`, `demo/inventions-c4.html`; tick them in the lists above when merged
 
 ## Per tranche
 
