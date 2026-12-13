@@ -1153,6 +1153,23 @@ reconstruction of `convey`'s undocumented generator, matching it on all but 10 r
 senses (see `src/kinetic/data/README.md`). Not built: a Reversal ghost trail when the SVO scene
 replays, and dragging a verb onto a sentence.
 
+<!-- parity-c3:begin -->
+## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)
+
+Six of convey's invention elements: `<convey-lens>` (`src/lens.ts`), `<convey-shortlist>` (`shortlist.ts`),
+`<convey-tradeoff>` (`tradeoff.ts`), `<convey-delta>` (`delta.ts`), `<convey-horizon-line>` (`horizon-line.ts`)
+and `<convey-strata>` (`strata.ts`), each with its pure functions (convey's numbers, in 32-bit float where
+convey's are `Float`), a state class with `onChange`, and the element. `src/c3-support.ts` holds the
+private helpers (`f32`, `alpha`, `employ`, `Emitter`) until a shared support module lands; it is not exported.
+Every element paints with `ConveyColorVar`, follows `followShape('control' | 'surface')`, animates through
+the system grammar (`reveal`/`dismiss`/`morph`) with `safeAnimate`/`animateChange`, and registers its
+`employment.jobs`. Tests: `test/{lens,shortlist,tradeoff,delta,horizon-line,strata}.test.ts` (jsdom, includes
+convey's `ConveyExplorationTest`/`ConveyAuthoringTest` cases) and `test-browser/c3.test.ts` /
+`c3.reduced.test.ts` (Chromium, full and reduced motion). Detail, the table and every parity difference:
+[`docs/INVENTIONS-C3.md`](docs/INVENTIONS-C3.md). Demo: `demo/inventions-c3.html`, copied beside the others by
+`pages.yml`; not checked by hand on a real display or at 390px by eye.
+<!-- parity-c3:end -->
+
 ## License
 
 [Apache License 2.0](LICENSE).

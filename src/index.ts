@@ -322,3 +322,29 @@ export {
   accentWeightFor,
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
+
+// ── Parity tranche C, group C3: lens, shortlist, tradeoff, delta, horizon line, strata ──
+export {
+  ConveyLensElement, ConveyLensState, ConveyLensJobs, lensScale, LENS_HIGHLIGHT_SCALE, LENS_RECEDE_SCALE,
+} from './lens.js'
+export type { ConveyLensChangeDetail } from './lens.js'
+export {
+  ConveyShortlistElement, ConveyShortlistState, ConveyShortlistJobs, shortlistDescription, SHORTLIST_GHOST_WINDOW_MS,
+} from './shortlist.js'
+export type { ConveyShortlistItem, ConveyShortlistChangeDetail } from './shortlist.js'
+export {
+  ConveyTradeoffElement, ConveyTradeoffState, ConveyTradeoffJobs, conveyTradeoffRank, tradeoffNextWeight, TRADEOFF_MAX_WEIGHT,
+} from './tradeoff.js'
+export type { ConveyTradeoffAxis, ConveyTradeoffRanked, ConveyTradeoffChangeDetail } from './tradeoff.js'
+export {
+  ConveyDeltaElement, ConveyDeltaState, ConveyDeltaJobs, conveyDeltaText, conveyDeltaReading, conveyDeltaFavorable, DELTA_SAME_THRESHOLD,
+} from './delta.js'
+export {
+  ConveyHorizonLineElement, ConveyHorizonLineState, ConveyHorizonLineJobs, conveyHorizonPartition, horizonLabel,
+} from './horizon-line.js'
+export type { ConveyHorizonExpandDetail } from './horizon-line.js'
+export {
+  ConveyStrataElement, ConveyStrataState, ConveyStrataJobs, strataScale, strataDescription, STRATA_FANNED_SCALE,
+} from './strata.js'
+export type { ConveyStratum, ConveyStrataChangeDetail } from './strata.js'
+// ── end C3 ──
