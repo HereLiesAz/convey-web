@@ -505,3 +505,20 @@ export {
 } from './strata.js'
 export type { ConveyStratum, ConveyStrataChangeDetail } from './strata.js'
 // ── end C3 ──
+// ── Parity tranche B, group B4: tabs, rail, fab, morph control (see docs/NAVIGATION.md) ──
+export {
+  ConveyTabsElement, ConveyTabElement, TABS_INDICATOR_LEAN_DP, TABS_PANEL_LEAN_DP, TABS_PULL_MILLIS,
+  conveyTabBlocked, tabPress, tabsClampSelected, tabsBlockedTarget, tabsLeanDirection, tabsIndicatorLeanDp, tabsPanelLeanDp,
+  tabsWhy, tabsVisiblePanels,
+} from './tabs.js'
+export type { ConveyTabItem, ConveyTabPress } from './tabs.js'
+export {
+  ConveyRailElement, ConveyRailStepElement, ConveyRailRoles,
+  railNodeRole, railClampCurrent, railSegmentFilled, railNodeState, railFirstBlocker, railPressDecision, railBlockedReason,
+  railSummary, railNodeDescription,
+} from './rail.js'
+export type { ConveyRailStep, ConveyRailRole, ConveyRailPress } from './rail.js'
+export { ConveyFabElement, ConveyFabActionElement, FAB_COLOR_SPRING, FAB_ACTIONS_IN } from './fab.js'
+export type { ConveyFabAction } from './fab.js'
+export { ConveyMorphControlElement } from './morph-control.js'
+// ── end B4 ──

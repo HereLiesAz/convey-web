@@ -31,6 +31,7 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 - [ ] Field, Stepper, Choice, Hold
 - [ ] Notice, Sheet, Menu, Disclosure
 - [ ] Tabs, Rail, Fab, MorphControl
+- [x] Tabs, Rail, Fab, MorphControl (PR "B4": `tabs.ts`, `rail.ts`, `fab.ts`, `morph-control.ts`; `docs/NAVIGATION.md`)
 - [ ] Slider: orientation, locked ranges, elastic, keyboard steps, default label with the decimals a
       narrow range needs, idle wiggle with a shared registry (one at a time, quiet gap after each)
 - [ ] Each: semantics, keyboard, reduced motion, palette and shape families from the start.

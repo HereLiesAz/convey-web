@@ -1310,3 +1310,46 @@ and every parity difference (the pleat's header is the button; the baton's perce
 baton host), is in [`docs/INVENTIONS-C2.md`](docs/INVENTIONS-C2.md); the live page is
 [`demo/inventions-c2.html`](demo/inventions-c2.html), which `pages.yml` copies beside the others.
 <!-- c2:end -->
+
+<!-- B4 navigation: begin -->
+The navigation elements, the second group built on `ConveyStatefulElement` (tranche B of the parity plan), detailed in
+[`docs/NAVIGATION.md`](docs/NAVIGATION.md); they port convey's `ConveyTabs.kt`, `ConveyRail.kt`, `ConveyFab.kt` and
+`ConveyMorphControl.kt`, and reuse `src/morph.ts` (`ConveyMorphController`) and `<convey-input-message>` instead of
+duplicating them:
+
+- `tabs.ts` - `<convey-tabs>` with `<convey-tab>` children: `tabPress`, `tabsClampSelected`, `tabsBlockedTarget`,
+  `tabsLeanDirection`, `tabsIndicatorLeanDp`, `tabsPanelLeanDp`, `tabsWhy` and `tabsVisiblePanels` are convey's logic 1:1
+  (convey's `ConveyTabsTest` is ported case for case in `test/tabs.test.ts`); one indicator that morphs, a view that slides,
+  a blocked tab that leans and refuses in place; a `tablist` of roving `tab` buttons.
+- `rail.ts` - `<convey-rail>` with `<convey-rail-step>` children: `railNodeRole`, `railClampCurrent`, `railSegmentFilled`,
+  `railNodeState`, `railFirstBlocker`, `railPressDecision`, `railBlockedReason`, `railSummary` and `railNodeDescription` are
+  convey's logic 1:1 (`ConveyRailLogicTest` ported); an ordered list of nodes and lines, a blocked step escorts to its gate.
+- `fab.ts` - `<convey-fab>` with `<convey-fab-action>` children: collapsed circle, expanded card, one element, a menu of
+  actions. Stateless, like convey's.
+- `morph-control.ts` - `<convey-morph-control>`: a button that becomes a native range slider with a value badge.
+  Stateless, like convey's.
+- `nav-support.ts` - internal: `conveyLength` and `conveyShortSideShape`. Not exported from the package entry point.
+
+**Parity notes (navigation).** Where this port differs from convey on purpose: callbacks are events and the elements are
+controlled with an `auto` opt-out (as the inputs); panels and steps are children in markup; changing tab by more than one
+slides only the panel left and the panel reached (convey composes the ones passed); the base's host motion is switched
+off on the tabs and the rail with `:host { translate: none !important; scale: none !important }` because convey moves
+only the view and each node, so a refused tab list shakes its view and a refused step shakes its node and nothing else;
+the rail's yield bar is the engine's looping fill confined to the bottom 4px; the tabs gain ARIA roving (arrows, Home,
+End, wrapping, manual activation); the FAB's icon rotation is visible (convey removes the icon in the same frame), and
+the FAB has a focus ring, menu semantics and Escape; the FAB and the morph control follow no corner family because convey's
+do not (the tabs' badge and view and the rail's nodes and lines do, `control` and `surface`), and a percentage radius is a
+share of the short side (Compose's rounded shape) written as `calc(height * p)`; convey documents `onCollapse` on the morph
+control but never calls it, so the value badge (a button) and Escape are the collapse affordance here; the slider is a
+native `<input type="range">`. Checked in headless Chromium: `test-browser/navigation.test.ts` and its reduced-motion twin
+(sizes and positions read once animations settled or polled, never after a fixed sleep); not checked with a screen reader
+or on a real display.
+<!-- B4 navigation: end -->
+
+<!-- B4 navigation demo: begin -->
+[`demo/navigation.html`](demo/navigation.html) is the sixth page: the tabs (Archive is blocked: press it), the rail (Send is
+gated on a recipient field; sending is a write that yields, then lands on Done), the FAB and the morph control, in the same
+black-on-black language. `pages.yml` copies it beside the others. Checked in headless Chromium against a build (no console
+or page errors, no horizontal overflow at 390px and 1100px, full-page screenshots looked at); not checked on a real display
+or with a real touch.
+<!-- B4 navigation demo: end -->
