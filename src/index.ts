@@ -235,7 +235,38 @@ export {
 } from './employment.js'
 export type { ConveyJob } from './employment.js'
 
-export { ConveyPracticeRegistry, conveyPracticeDecay, decayed, conveyPracticedAffordance } from './practice.js'
+export {
+  ConveyPracticeRegistry, conveyPracticeDecay, decayed, conveyPracticedAffordance,
+  providePracticeRegistry, nearestPracticeRegistry,
+} from './practice.js'
+
+export {
+  ConveyState, ConveyStates, ConveyStateController, SETTLE_MILLIS,
+  isConveyState, parseConveyState, isTransient, acceptsAct, labelForState, parseConveyLabels,
+  conveyInPlaceReason, conveyStateDescription, conveyFieldSubmit, refuseMillis, yieldPeriodMillis, yieldMaxMotion,
+} from './state.js'
+export type { ConveyLabels, ConveyFieldSubmit } from './state.js'
+
+export {
+  applyStateMotion, applyYieldFill, applyInputYieldPulse, attachFocusRing,
+  refuseShakeSteps, refuseShakeDurations, refuseShakeKeyframes, stateScale, stateLean,
+  BLOCKED_LEAN_PX, REFUSE_SHAKE_AMPLITUDE_PX, PRESSED_SCALE, SETTLED_OVERSHOOT_SCALE, YIELDING_SCALE, INPUT_PULSE_LOW,
+} from './state-motion.js'
+export type { ConveyStateMotionOptions, ConveyStateMotionHandle } from './state-motion.js'
+
+export { ConveyStatefulElement } from './stateful.js'
+
+export { ConveyInputMessageElement } from './input-message.js'
+
+export { ConveyStateHostElement } from './state-host.js'
+export type { ConveyStateTarget } from './state-host.js'
+
+export {
+  ConveyTellElement, ConveyTellJobs, ConveyTellGestures,
+  tellFrame, tellDecay, tellShouldTeach, tellDirection, tellDotPosition, tellDescription,
+  TELL_DOT_RADIUS, TELL_DOT_INSET, TELL_NUDGE, TELL_REPLAY_DELAY_MS, TELL_TRAVEL_FRACTION,
+} from './tell.js'
+export type { ConveyTellGesture, TellFrame } from './tell.js'
 
 export { ConveyActTextElement } from './decoration.js'
 
@@ -312,3 +343,28 @@ export {
   ConveyBurnElement, ConveyBurnState, ConveyBurnJobs, conveyBurnPartition, conveyBurnAnnouncement, conveyBurnStripText,
 } from './burn.js'
 export type { ConveyBurnItem, ConveyBurnEventDetail } from './burn.js'
+// ── Parity tranche C, group C3: lens, shortlist, tradeoff, delta, horizon line, strata ──
+export {
+  ConveyLensElement, ConveyLensState, ConveyLensJobs, lensScale, LENS_HIGHLIGHT_SCALE, LENS_RECEDE_SCALE,
+} from './lens.js'
+export type { ConveyLensChangeDetail } from './lens.js'
+export {
+  ConveyShortlistElement, ConveyShortlistState, ConveyShortlistJobs, shortlistDescription, SHORTLIST_GHOST_WINDOW_MS,
+} from './shortlist.js'
+export type { ConveyShortlistItem, ConveyShortlistChangeDetail } from './shortlist.js'
+export {
+  ConveyTradeoffElement, ConveyTradeoffState, ConveyTradeoffJobs, conveyTradeoffRank, tradeoffNextWeight, TRADEOFF_MAX_WEIGHT,
+} from './tradeoff.js'
+export type { ConveyTradeoffAxis, ConveyTradeoffRanked, ConveyTradeoffChangeDetail } from './tradeoff.js'
+export {
+  ConveyDeltaElement, ConveyDeltaState, ConveyDeltaJobs, conveyDeltaText, conveyDeltaReading, conveyDeltaFavorable, DELTA_SAME_THRESHOLD,
+} from './delta.js'
+export {
+  ConveyHorizonLineElement, ConveyHorizonLineState, ConveyHorizonLineJobs, conveyHorizonPartition, horizonLabel,
+} from './horizon-line.js'
+export type { ConveyHorizonExpandDetail } from './horizon-line.js'
+export {
+  ConveyStrataElement, ConveyStrataState, ConveyStrataJobs, strataScale, strataDescription, STRATA_FANNED_SCALE,
+} from './strata.js'
+export type { ConveyStratum, ConveyStrataChangeDetail } from './strata.js'
+// ── end C3 ──
