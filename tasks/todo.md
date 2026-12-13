@@ -9,24 +9,24 @@ internals), say so in `AGENTS.md`'s parity notes, as the existing ones do.
 
 ## Tranche A: recent convey changes on what exists
 
-- [ ] Corner families: a `ConveyShapeSet` equivalent (control, surface; presets Pill, Soft,
+- [x] Corner families: a `ConveyShapeSet` equivalent (control, surface; presets Pill, Soft,
       Organic, Rectangle; custom pair) as CSS custom properties on `<convey-system>`, read by the
       existing components (avatar, badge, card, chip, list-item, navigation-bar, segmented-control,
       switch, top-bar, scrub-field).
-- [ ] The chip's remove target, navigation pill and other round affordances follow the control shape.
-- [ ] Palette: `ConveyPalette` roles as CSS custom properties with the reference defaults;
+- [x] The chip's remove target, navigation pill and other round affordances follow the control shape.
+- [x] Palette: `ConveyPalette` roles as CSS custom properties with the reference defaults;
       every component and `styles.css` reads them instead of fixed values; overrides on
       `<convey-system>` (attribute or property).
-- [ ] `fontFamily` on the style (custom property), applied to text inside `<convey-system>`.
-- [ ] Chip `outline`: an outline on the visible chip inside the touch-target box, not the box.
-- [ ] Docs (AGENTS.md parity notes, README), tests (unit + browser), demo.
+- [x] `fontFamily` on the style (custom property), applied to text inside `<convey-system>`.
+- [x] Chip `outline`: an outline on the visible chip inside the touch-target box, not the box.
+- [x] Docs (AGENTS.md parity notes, README), tests (unit + browser), demo.
 
 ## Tranche B: the stateful elements convey has and convey-web lacks
 
 State model first: `ConveyState` (rest, focused, pressed, selected, blocked, yielding, settled,
 refused, residue), `ConveyLabels`, state motion, and the state host.
 
-- [ ] State, StateMotion, StateHost, Tell
+- [x] State, StateMotion, StateHost, Tell (PR "B1": `state.ts`, `state-motion.ts`, `stateful.ts`, `state-host.ts`, `tell.ts`, `input-message.ts`; `docs/STATES.md`)
 - [ ] Field, Stepper, Choice, Hold
 - [ ] Notice, Sheet, Menu, Disclosure
 - [ ] Tabs, Rail, Fab, MorphControl
@@ -40,6 +40,15 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 - [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, ~~Prose~~ (C5), Receipt, ReturnPin
 - [ ] Scope, Seal, Shortlist, ~~Sieve~~ (C5), Staging, Strata, Sweep, Thread, ~~TopographicalLayout~~ (C5)
 - [ ] Tradeoff, ~~Tug~~ (C5), InventionSupport (shared helpers)
+- [ ] AttentionGrid, Baton, Bench, Burn, Checkpoint, Chemistry, Delta, Fidelity, Graft
+- [ ] HorizonLine, Ledger, Lens, Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
+- [ ] Scope, Seal, Shortlist, Sieve, Staging, Strata, Sweep, Thread, TopographicalLayout
+- [ ] Tradeoff, Tug, InventionSupport (shared helpers)
+- [x] C4 (Margin, Fidelity, Scope, Graft, Nucleation, Burn): `docs/INVENTIONS-C4.md`, `demo/inventions-c4.html`; tick them in the lists above when merged
+- [ ] AttentionGrid, Baton, Bench, Burn, Checkpoint, Chemistry, ~~Delta~~ (done in C3), Fidelity, Graft
+- [ ] ~~HorizonLine~~ (C3), Ledger, ~~Lens~~ (C3), Margin, Nucleation, Pleat, Prose, Receipt, ReturnPin
+- [ ] Scope, Seal, ~~Shortlist~~ (C3), Sieve, Staging, ~~Strata~~ (C3), Sweep, Thread, TopographicalLayout
+- [ ] ~~Tradeoff~~ (C3), Tug, InventionSupport (shared helpers)
 
 ## Per tranche
 
@@ -51,3 +60,21 @@ refused, residue), `ConveyLabels`, state motion, and the state host.
 ## Review
 
 (Filled in as tranches land.)
+
+<!-- tranche C1 (begin) -->
+- [x] C1 of Tranche C: Checkpoint, Ledger, Receipt, Seal, Staging, Sweep (`src/{checkpoint,ledger,receipt,seal,staging,sweep}.ts`;
+      `docs/INVENTIONS-C1.md`; `demo/inventions-c1.html`). Tick the matching names in the Tranche C list above when the whole
+      tranche lands.
+<!-- tranche C1 (end) -->
+- Tranche C2 ported (docs/INVENTIONS-C2.md): [x] Baton, [x] Bench, [x] Pleat, [x] ReturnPin, [x] Thread (unit and browser tests, demo/inventions-c2.html).
+**Tranche A** (corner families, palette, `fontFamily`, chip outline; `docs/STYLE.md`) landed in #34.
+
+**Tranche B, state model** (this change): the nine states, labels and the in-place reason, the controller,
+the state engine (lean, squeeze, shake, overshoot, yield fill, focus ring), `<convey-state-host>`,
+`<convey-tell>` and `<convey-input-message>`, and `ConveyStatefulElement`, the base the later elements extend
+(`state`, `labels`, never `disabled`, `aria-description` and a live region for the reason, jobs). Done on the
+repo's own machinery: `safeAnimate`/`animateChange` for reduced motion, `decayed` and the practice registry
+(now ambient on `<convey-system>`) for the Tell. Tests: 1288 pass (1099 unit, 160 Chromium, 29 reduced-motion).
+Not done, on purpose: the stateful elements themselves; unifying `escort.ts`'s `playRefuseShake` with the
+engine's 20/30/25/25 shake (it changes six elements' tested motion; noted in the parity notes); not checked on a
+real display, at 390px by eye, or with a real touch.

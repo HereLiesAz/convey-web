@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web states</title>
+<meta name="description" content="The nine states, the state host and the Tell of convey-web, each one live." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* The page itself stays black on black, as index.html; the components inside each
+     <convey-system> are drawn with convey's reference palette unless a section overrides it. */
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--black);
+    color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  h3 { margin: 28px 0 10px; font-size: 1.05rem; font-weight: 560; font-stretch: 90%; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; min-width: 0; }
+  .set convey-card { width: 14rem; color: var(--convey-on-surface, #E6E1E5); }
+  /* The one stateful element this page builds on the library's base: a plain control. */
+  demo-control {
+    min-width: 7.5rem; padding: 0.7rem 1.2rem; text-align: center; cursor: pointer; user-select: none;
+    border-radius: var(--convey-shape-control, 999px);
+    background: var(--convey-surface-container-high, #2B2930); color: var(--convey-on-surface, #E6E1E5);
+    font-weight: 560; font-stretch: 90%;
+  }
+  demo-control[state="selected"] { background: var(--convey-secondary-container, #4A4458); color: var(--convey-on-secondary-container, #E8DEF8); }
+  demo-control[state="settled"] { background: var(--convey-primary, #D0BCFF); color: var(--convey-on-primary, #381E72); }
+  demo-control[state="refused"] { box-shadow: inset 0 0 0 2px var(--convey-error, #F2B8B5); }
+  demo-control[state="residue"] { background: transparent; box-shadow: inset 0 0 0 1px #3a3a3a; font-style: italic; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-start; }
+  .cell { display: grid; gap: 6px; justify-items: start; }
+  .cell small { font-size: 0.8rem; font-weight: 240; opacity: 0.8; }
+  .swipe { padding: 1rem 1.2rem; border: 1px solid #333; border-radius: 12px; background: #0b0b0b; touch-action: pan-y; }
+  convey-state-host { color: #000; font-weight: 700; cursor: pointer; }
+  button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>States</h1>
+  </header>
+
+  <section aria-labelledby="h-nine">
+    <h2 id="h-nine">The nine states</h2>
+    <p>One vocabulary. Nothing here is disabled: a blocked control leans toward its gate and, pressed, shakes once
+      and says why in place. The controls below are one small element built on <code>ConveyStatefulElement</code>.</p>
+    <convey-system>
+      <div class="row" id="nine">
+        <div class="cell"><demo-control tabindex="0" role="button" state="rest" labels='{"rest":"Send"}'></demo-control><small>rest</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="pressed" labels='{"rest":"Send"}'></demo-control><small>pressed</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="focused" labels='{"rest":"Send"}'></demo-control><small>focused (Tab to see the ring)</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="selected" labels='{"rest":"Send","selected":"Chosen"}'></demo-control><small>selected</small></div>
+        <div class="cell"><demo-control id="blocked" tabindex="0" role="button" state="blocked" labels='{"rest":"Send","blocked":"Needs a recipient"}'></demo-control><small>blocked: press it</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="yielding" labels='{"rest":"Send","yielding":"Sending"}'></demo-control><small>yielding</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="settled" labels='{"rest":"Send","settled":"Sent"}'></demo-control><small>settled</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="refused" labels='{"rest":"Send","refused":"Not sent"}'></demo-control><small>refused</small></div>
+        <div class="cell"><demo-control tabindex="0" role="button" state="residue" labels='{"rest":"Send","residue":"Removed. Undo"}'></demo-control><small>residue</small></div>
+      </div>
+      <convey-input-message id="why"></convey-input-message>
+      <h3>Drive it: <code>yieldWhile</code></h3>
+      <div class="row">
+        <div class="cell"><demo-control id="driven" tabindex="0" role="button" labels='{"rest":"Send","yielding":"Sending","settled":"Sent","refused":"Not sent"}'></demo-control><small>press: works, then settles</small></div>
+        <button class="plain" id="fail" type="button">Make the next send fail</button>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-host">
+    <h2 id="h-host">One element, many things</h2>
+    <p><code>&lt;convey-state-host&gt;</code>: the button does not vanish for a spinner. It becomes its own check mark.</p>
+    <convey-system>
+      <convey-state-host id="host" state="idle" role="button" tabindex="0" aria-label="Submit">
+        <span data-state="idle">Submit</span>
+        <span data-state="loading">Submitting</span>
+        <span data-state="done">&#10003;</span>
+      </convey-state-host>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-tell">
+    <h2 id="h-tell">A gesture, once</h2>
+    <p><code>&lt;convey-tell&gt;</code>: a ghost finger drags across the row, once, then once more. Each real swipe
+      makes it shorter; after three it never plays again. Swipe the row to the right (or press the button).</p>
+    <convey-system>
+      <convey-tell id="tell" practice-key="demo.archive" labels='{"rest":"Swipe to archive"}' style="display:block;max-width:24rem">
+        <div class="swipe" id="swipe">Groceries</div>
+      </convey-tell>
+      <p id="uses" style="margin-top:12px">Uses so far: 0</p>
+      <div class="row"><button class="plain" id="use" type="button">Archive without swiping</button><button class="plain" id="reset" type="button">Forget the practice</button></div>
+    </convey-system>
+  </section>
+</main>
+<script type="module">
+  import { ConveyStatefulElement, conveySwipe } from './convey-web.js'
+
+  class DemoControl extends ConveyStatefulElement {
+    static get bodyTemplate() { return '<span class="word"></span>' }
+    constructor() {
+      super()
+      // A press on a blocked control refuses in place and says why; one that can act is the page's to handle.
+      this.addEventListener('click', () => {
+        if (this.handlePress() === 'submit') this.dispatchEvent(new CustomEvent('act'))
+      })
+    }
+    stateChanged() { this.#word() }
+    labelsChanged() { this.#word() }
+    #word() {
+      const w = this.shadowRoot.querySelector('.word')
+      if (w) w.textContent = this.label ?? ''
+    }
+  }
+  customElements.define('demo-control', DemoControl)
+
+  const why = document.getElementById('why')
+  document.getElementById('blocked').addEventListener('convey-refuse', (e) => { why.text = e.detail.reason })
+  document.getElementById('nine').addEventListener('click', () => { why.text = null }, true)
+
+  let failNext = false
+  document.getElementById('fail').addEventListener('click', () => { failNext = true })
+  const driven = document.getElementById('driven')
+  driven.addEventListener('act', () => {
+    const fail = failNext
+    failNext = false
+    driven.yieldWhile(() => new Promise((r) => setTimeout(() => r(!fail), 900)))
+  })
+
+  const host = document.getElementById('host')
+  host.targets = {
+    idle: { shape: 'large', color: '#d0bcff', contentColor: '#381e72', height: '52px' },
+    loading: { shape: 'circle', color: '#d0bcff', contentColor: '#381e72', width: '52px', height: '52px' },
+    done: { shape: 'circle', color: '#6fcf97', contentColor: '#00391c', width: '52px', height: '52px' },
+  }
+  host.style.padding = '0 1.4rem'
+  host.addEventListener('click', () => {
+    if (host.state !== 'idle') return
+    host.state = 'loading'
+    setTimeout(() => { host.state = 'done' }, 1200)
+    setTimeout(() => { host.state = 'idle' }, 3200)
+  })
+
+  const tell = document.getElementById('tell')
+  const uses = document.getElementById('uses')
+  const swipe = document.getElementById('swipe')
+  const count = () => { uses.textContent = 'Uses so far: ' + tell.count }
+  const archive = () => { tell.used(); count() }
+  conveySwipe(swipe, { direction: 'right', onSwipe: archive })
+  document.getElementById('use').addEventListener('click', archive)
+  document.getElementById('reset').addEventListener('click', () => { tell.registry.seed('demo.archive', 0); count(); tell.refresh() })
+</script>
+</body>
+</html>

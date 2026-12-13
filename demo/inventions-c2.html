@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>convey-web master-detail</title>
+<meta name="description" content="Five master-detail mechanisms, each live: pleat, bench, return pin, baton and thread." />
+<link rel="stylesheet" href="./convey-web.css" />
+<style>
+  @font-face {
+    font-family: 'Azrienoch';
+    src: url('./fonts/Azrienoch-VF.woff2') format('woff2');
+    font-weight: 100 900;
+    font-stretch: 0% 100%;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root { --black: #000; --hairline: #242424; --ink: #ececec; --gutter: 16px; --measure: 960px; }
+  @media (min-width: 720px) { :root { --gutter: 32px; } }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; background: var(--black); }
+  body {
+    margin: 0; min-height: 100svh; background: var(--black); color: var(--ink);
+    font: 400 16px/1.4 'Azrienoch', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  a { color: inherit; }
+  main { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) 20svh; }
+  header { padding: 14svh 0 6svh; }
+  header a { font-size: 1rem; font-weight: 560; font-stretch: 90%; text-decoration: none; }
+  h1 { margin: 12px 0 0; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 880; font-stretch: 75%; line-height: 1; }
+  section { padding: 56px 0 72px; border-top: 1px solid var(--hairline); min-width: 0; }
+  h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 4.4vw, 2.6rem); font-weight: 660; font-stretch: 84%; line-height: 1.1; }
+  p { margin: 0 0 12px; max-width: 36rem; font-size: 1rem; font-weight: 240; }
+  convey-system { display: block; color: #E6E1E5; }
+  .stack { display: flex; flex-direction: column; gap: 8px; max-width: 28rem; }
+  .row { padding: 10px 12px; background: #0b0b0b; cursor: default; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+  .tools button { padding: 8px 14px; background: #0b0b0b; border: 1px solid #333; border-radius: 999px; cursor: pointer; }
+  .split { display: grid; grid-template-columns: 1fr 9rem; gap: 16px; align-items: start; max-width: 40rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">convey-web</a>
+    <h1>Master and detail</h1>
+  </header>
+
+  <section aria-labelledby="h-pleat">
+    <h2 id="h-pleat">Detail screens</h2>
+    <p><code>&lt;convey-pleat&gt;</code>: a row unfolds in place, folded to peek to full, and the rows around it stay.
+      Opening one to full folds the other back to peek.</p>
+    <convey-system>
+      <div class="stack" id="pleats">
+        <convey-pleat item-id="inbox-1"><b slot="header">Quarterly report</b><p slot="peek">Revenue is up 12%.</p><p slot="full">Revenue is up 12%, driven by renewals. Costs held flat. The board meets Thursday.</p></convey-pleat>
+        <convey-pleat item-id="inbox-2"><b slot="header">Hiring plan</b><p slot="peek">Two roles open.</p><p slot="full">Two roles open: a designer and an engineer. Offers go out in March.</p></convey-pleat>
+        <convey-pleat item-id="inbox-3"><b slot="header">Launch checklist</b><p slot="peek">Six items left.</p><p slot="full">Six items left, none blocking.</p></convey-pleat>
+      </div>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-bench">
+    <h2 id="h-bench">Twelve browser tabs</h2>
+    <p><code>&lt;convey-bench&gt;</code>: pull up to three items onto the bench to work between them. A fourth sends the oldest
+      back. Press one to return it.</p>
+    <convey-system>
+      <div class="tools" id="bench-tools"></div>
+      <convey-bench id="bench" capacity="3"></convey-bench>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-pin">
+    <h2 id="h-pin">Drafts folders</h2>
+    <p><code>&lt;convey-return-pin&gt;</code>: leaving something half-finished leaves a tab on the margin, in scroll order.
+      Pressing it returns; finishing flattens it.</p>
+    <convey-system>
+      <div class="split">
+        <div class="tools">
+          <button id="pin-a">Leave "Quarterly report" at 20%</button>
+          <button id="pin-b">Leave "Hiring plan" at 70%</button>
+        </div>
+        <convey-return-pin id="pins" label="Half-finished"></convey-return-pin>
+      </div>
+      <p id="pin-log" aria-live="polite"></p>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-baton">
+    <h2 id="h-baton">Background job drawers</h2>
+    <p><code>&lt;convey-baton&gt;</code>: work starts on the button. Finish within a second and nothing else appears;
+      outlive it and a baton pinches off, flies to the dock, and keeps its own progress, result or retry.</p>
+    <convey-system>
+      <convey-baton id="baton" handoff-after-ms="1200" cancellable>
+        <div class="tools">
+          <convey-origin key="export.btn"><button id="export-slow">Export (slow)</button></convey-origin>
+          <button id="export-fast">Export (fast)</button>
+          <button id="export-fail">Sync (fails)</button>
+        </div>
+      </convey-baton>
+    </convey-system>
+  </section>
+
+  <section aria-labelledby="h-thread">
+    <h2 id="h-thread">Hidden links</h2>
+    <p><code>&lt;convey-thread&gt;</code>: focus or hold a message and its replies and blockers come forward while the rest
+      recede.</p>
+    <convey-system>
+      <convey-thread id="thread" class="stack">
+        <div class="row" data-id="m1" tabindex="0">How do we ship the export?</div>
+        <div class="row" data-id="m2" tabindex="0">Reply: behind a flag.</div>
+        <div class="row" data-id="m3" tabindex="0">Blocker: the PDF library is unlicensed.</div>
+        <div class="row" data-id="m9" tabindex="0">Lunch on Friday?</div>
+      </convey-thread>
+    </convey-system>
+  </section>
+</main>
+
+<script type="module">
+  import './convey-web.js'
+
+  // Bench: items to pull on.
+  const bench = document.getElementById('bench')
+  const tools = document.getElementById('bench-tools')
+  for (const n of [1, 2, 3, 4, 5]) {
+    const b = document.createElement('button')
+    b.textContent = `Pull PR #${n}`
+    b.addEventListener('click', () => bench.place({ id: `pr-${n}`, label: `PR #${n}`, value: `Change ${n}: fix the build` }))
+    tools.append(b)
+  }
+  bench.renderItem = (item) => item.value
+
+  // Return pins.
+  const pins = document.getElementById('pins')
+  const log = document.getElementById('pin-log')
+  document.getElementById('pin-a').addEventListener('click', () => pins.pin('doc-a', 'Quarterly report', 0.2))
+  document.getElementById('pin-b').addEventListener('click', () => pins.pin('doc-b', 'Hiring plan', 0.7))
+  pins.addEventListener('convey-return', (e) => {
+    const { pin } = e.detail
+    log.textContent = `Returned to ${pin.label} at ${Math.round(pin.scrollFraction * 100)}%.`
+    pins.flatten(pin.id)
+  })
+
+  // Baton.
+  const baton = document.getElementById('baton')
+  let n = 0
+  const run = (label, ms, outcome) => {
+    const id = `job-${++n}`
+    baton.state.start(id, label, 'export.btn')
+    const steps = 10
+    let i = 0
+    const timer = setInterval(() => {
+      i++
+      if (baton.state.item(id)?.phase === 'running') baton.state.progress(id, i / steps)
+      if (i >= steps) {
+        clearInterval(timer)
+        if (outcome === 'fail') baton.state.fail(id, 'Server unreachable')
+        else baton.state.complete(id, `${label.toLowerCase().replace(/\W+/g, '-')}.pdf`)
+      }
+    }, ms / steps)
+    baton.addEventListener('convey-baton-cancel', (e) => {
+      if (e.detail.item.id === id) { clearInterval(timer); baton.state.dismiss(id) }
+    })
+  }
+  document.getElementById('export-slow').addEventListener('click', () => run('Export PDF', 6000))
+  document.getElementById('export-fast').addEventListener('click', () => run('Export PDF', 600))
+  document.getElementById('export-fail').addEventListener('click', () => run('Sync', 4000, 'fail'))
+  baton.addEventListener('convey-baton-retry', (e) => {
+    baton.state.dismiss(e.detail.item.id)
+    run(e.detail.item.label, 3000)
+  })
+
+  // Thread.
+  document.getElementById('thread').links = [
+    { fromId: 'm1', toId: 'm2', relation: 'reply' },
+    { fromId: 'm1', toId: 'm3', relation: 'blocks' },
+  ]
+</script>
+</body>
+</html>
