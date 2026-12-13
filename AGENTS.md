@@ -922,11 +922,12 @@ that is reported, not thrown to the caller (see "A real platform difference from
 returns promises and `cancel()` stops a pending move, where Compose cancels the coroutine; `<convey-state-host>`'s
 `state` is any word the page declares, with a `targets` map, and clips with `overflow: hidden` and the shape;
 `ConveySubmitButton` is not ported (the demo builds it from the host); `ConveyInputMessage` is a public
-element. One inconsistency remains and is known: convey says every refusal in the library shakes through
-`playRefuseShake`, so the engine, the escort and the offer agree. Here the engine's shake is convey's
-20/30/25/25 split, but `escort.ts`'s `playRefuseShake` (used by the offer, switch, summons, tether and scrub
-field) still plays its earlier equal-time -6/6/0 on the `refuse` spec's easing. Same duration and amplitude;
-unifying them changes the tested motion of six elements, so it is left for the element changes to do.
+element. There is one Refuse shake: `escort.ts`'s `playRefuseShake` (the escort, offer, switch, summons, tether, scrub
+field and baton) plays the engine's keyframes (`refuseShakeKeyframes`: convey's 20/30/25/25 split, 6 px, each step on
+Compose's default tween curve, `composite: 'add'` over any `translate`), timed by the grammar's `refuse` duration. The
+`refuse` spec's easing no longer shapes the shake (convey's steps tween on the default curve), and a snap `refuse`
+plays nothing rather than a zero-length shake. The swing shake sieve, prose and chemistry play is a different
+convey function (`conveyRefuseShakeOffset`) and stays in `invention-support.ts`.
 
 <!-- B2 inputs: begin -->
 The inputs, the first elements built on `ConveyStatefulElement` (tranche B of the parity plan), detailed in

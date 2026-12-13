@@ -217,5 +217,4 @@ enum; the state's words are `aria-description` (there is no `stateDescription` o
 for `:focus-visible`; the lean's direction is resolved from the writing direction; reduced motion is the
 motion policy as well as a snap grammar; the Tell's gesture callback is a method and an event; the host's
 states are the page's own words with a `targets` map; `ConveySubmitButton` is not ported (the demo builds it from
-the host); and `playRefuseShake` (escort, offer, switch, summons, tether, scrub field) still uses its
-earlier equal-time shake rather than the 20/30/25/25 split the engine uses.
+the host).

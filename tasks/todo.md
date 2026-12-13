@@ -51,8 +51,6 @@ All three tranches are on `main`. Nothing was judged on a real display, at 390 p
 screen reader or on a physical touch device; the headless demo screenshots were the only look. Known,
 documented gaps against convey:
 
-- `playRefuseShake` in `escort.ts` still plays the older equal-time shake, where the state engine uses
-  convey's 20/30/25/25 split; unifying them changes six elements' tested motion.
 - Graft is the state, the relocation function and the seam only: convey's ghost outline and banner are
   documented there but drawn nowhere.
 - The reference palette keeps this library's earlier hex values, not convey 0.8.9's M3 baseline steps, so
