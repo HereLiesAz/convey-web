@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import '../src/system.js'
 import '../src/ledger.js'
@@ -439,25 +439,36 @@ describe('<convey-sweep>', () => {
     expect(deep - box(row).height).toBe(20)
   })
 
+  // The front is drawn by the <convey-nucleation> the sweep is hosted on, in its shadow root.
+  const nucleationOf = (el: ConveySweepElement) => el.shadowRoot!.querySelector('convey-nucleation') as HTMLElement
+  const inNucleation = <T extends Element>(el: ConveySweepElement, selector: string) =>
+    nucleationOf(el).shadowRoot!.querySelector(selector) as unknown as T
+  const landed = (el: ConveySweepElement) =>
+    vi.waitFor(() => expect(el.state.frontPhase).toBe('solid'), { timeout: 3000, interval: 50 })
+
   it('grows a front from the press: a circle reaching the farthest corner, ringed while it grows', async () => {
     const { el } = sweep()
     await frame()
     const host = box(el)
     el.toggle({ x: host.left + 10, y: host.top + 10 })
     await frame()
-    const circle = el.shadowRoot!.querySelector('circle') as SVGCircleElement
-    expect(el.shadowRoot!.querySelector('svg')!.hasAttribute('hidden')).toBe(false)
+    const fill = inNucleation<SVGCircleElement>(el, '.fill')
+    const front = inNucleation<SVGCircleElement>(el, '.front')
+    expect(getComputedStyle(inNucleation(el, 'svg')).display).not.toBe('none')
     expect(el.state.frontPhase).toBe('crystallizing')
-    expect(Number(circle.getAttribute('r'))).toBeCloseTo(Math.hypot(410, 290), 0)
-    expect(circle.getAnimations()).toHaveLength(1)
-    expect(getComputedStyle(circle).strokeWidth).toBe('2px')
-    expect(getComputedStyle(circle).stroke).not.toBe('none')
-    await sleep(1500)
-    expect(el.state.frontPhase).toBe('solid')
-    expect(getComputedStyle(circle).stroke).toBe('none')
-    expect(getComputedStyle(part(el, '.surface')).boxShadow).toContain('2px')
+    expect(Number(fill.getAttribute('r'))).toBeCloseTo(Math.hypot(410, 290), 0)
+    expect(fill.getAnimations()).toHaveLength(1)
+    expect(getComputedStyle(front).strokeWidth).toBe('2px')
+    expect(getComputedStyle(front).stroke).not.toBe('none')
+    await landed(el)
+    // Landed: the growing ring is gone and the host is outlined with 2px of primary.
+    expect(getComputedStyle(front).display).toBe('none')
+    const ring = inNucleation<HTMLElement>(el, '.ring')
+    expect(ring.hidden).toBe(false)
+    expect(getComputedStyle(ring).borderTopWidth).toBe('2px')
+    expect(getComputedStyle(ring).borderTopColor).toBe(PRIMARY)
     // The solid circle covers the host's far corner.
-    const c = circle.getBoundingClientRect()
+    const c = fill.getBoundingClientRect()
     expect(c.right).toBeGreaterThanOrEqual(host.right)
     expect(c.bottom).toBeGreaterThanOrEqual(host.bottom)
   })
@@ -465,17 +476,17 @@ describe('<convey-sweep>', () => {
   it('melts at once on the way back to deep: no front, no outline', async () => {
     const { el } = sweep()
     el.toggle()
-    await sleep(1500)
+    await landed(el)
     el.toggle()
     await frame()
-    expect(el.shadowRoot!.querySelector('svg')!.hasAttribute('hidden')).toBe(true)
-    expect(getComputedStyle(part(el, '.surface')).boxShadow).toBe('none')
+    expect(getComputedStyle(inNucleation(el, 'svg')).display).toBe('none')
+    expect(inNucleation<HTMLElement>(el, '.ring').hidden).toBe(true)
   })
 
   it('does not take clicks from its content', async () => {
     const { el } = sweep()
     el.toggle()
-    await sleep(1500)
+    await landed(el)
     let clicked = false
     el.querySelector('.row')!.addEventListener('click', () => (clicked = true))
     await userEvent.click(el.querySelector('.row') as HTMLElement)

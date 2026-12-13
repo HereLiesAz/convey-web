@@ -94,9 +94,11 @@ Documented on purpose, here and in the `AGENTS.md` section for these elements.
 - **Ledger, receipt, staging live regions** are separate `role="status"` elements next to the visible content, where
   Kotlin sets `liveRegion` on the node itself (the web has no such node-level merge that also keeps a button inside
   reachable). The words are Kotlin's.
-- **Sweep's nucleation is private.** `ConveyNucleationHost` is another element's port (not part of this group), so
-  `sweep.ts` keeps the little it uses (the phase, seed, radius, `nucleate`, `meltImmediately`) itself, the radius as
-  `conveySweepFrontRadius`. When `<convey-nucleation>` lands it can host on that. Sweep shows only triage's
+- **Sweep is hosted on the real nucleation.** `ConveySweepState.nucleation` is a `ConveyNucleationState<ConveyPosture>`
+  and the element wraps its slot in a `<convey-nucleation>`, as Kotlin hosts on `ConveyNucleationHost`; the front,
+  ring, tint and live region are the nucleation's. Differences that follow: the outline is drawn while the mode is
+  solid (not while the front is still growing), and Escape or a melt past the threshold also leaves triage.
+  Sweep shows only triage's
   announcement ("Entered Triage mode") and says nothing for deep, as Kotlin's host does.
 - **Sweep's seed** is in client coordinates (Kotlin's is root coordinates), and by default the host's top-left corner
   (Kotlin's `Offset.Zero`). Content adapts through `--convey-sweep-row-padding` or the `posture` attribute, since a

@@ -1277,8 +1277,10 @@ keeps its drafting surface; the seal's hold works from the keyboard (Enter or Sp
 technology (a click with no press before it runs the hold itself for the same time), where Kotlin's is pointer-only;
 shapes follow `<convey-system>`'s corner family (`surface` for the read surfaces, `control` for the seal) with convey's
 12dp/14dp as the fallback, where Kotlin hard-codes them; `<convey-receipt>` takes `label` for Kotlin's `title`; the
-sweep keeps a private minimal nucleation (phase, seed, radius) because `ConveyNucleation` is another element's port,
-and announces "Entered Triage mode" only, as Kotlin's host does.
+sweep is hosted on the real `<convey-nucleation>` (its shadow root wraps the slot in one, driven by
+`ConveySweepState.nucleation`, as Kotlin's `ConveySweep` hosts on `ConveyNucleationHost`), and announces "Entered
+Triage mode" only, as Kotlin's host does. A web addition that follows from the host: Escape (or a melt past the
+threshold) melts the front and also leaves triage.
 <!-- tranche C1: commitment elements (end) -->
 <!-- parity-c3:begin -->
 ## Parity tranche C, group C3 (lens, shortlist, tradeoff, delta, horizon line, strata)

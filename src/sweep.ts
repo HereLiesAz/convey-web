@@ -1,9 +1,13 @@
 import { ConveyElementBase } from './base.js'
-import { grammarOf } from './context.js'
 import type { ConveyJob } from './employment.js'
-import { employ, VISUALLY_HIDDEN_CSS } from './invention-support.js'
-import { ConveyColorVar } from './tokens/color.js'
-import { safeAnimate, toCss } from './tokens/motion.js'
+import { Emitter, employ } from './invention-support.js'
+import {
+  ConveyNucleationState,
+  conveyNucleationRadius,
+  type ConveyNucleationElement,
+  type ConveyNucleationPhase,
+} from './nucleation.js'
+import './nucleation.js'
 import { upgradeProperties } from './upgrade.js'
 
 /**
@@ -28,21 +32,20 @@ import { upgradeProperties } from './upgrade.js'
  * `convey-sweep-change` with `{ posture }`. Content adapts by reading either; Kotlin's `content`
  * lambda gets the posture as an argument, which a custom element cannot.
  *
- * Entering triage nucleates a front (Kotlin's `ConveyNucleationHost`): a circle grows from the seed
- * (the press, in client coordinates; the host's top-left corner when none is given) until it covers
- * the farthest corner of the host, ringed while it grows (`reveal`), tinted at 8% of the primary
- * colour once it has landed, and the host is outlined inside with 2px of primary. Returning to deep
- * melts at once: no front, no outline. Under `rest` the front is simply there.
+ * Like Kotlin's `ConveySweep`, it hosts on the real nucleation: its shadow root holds a
+ * `<convey-nucleation>` around the slotted content, driven by `state.nucleation` (a
+ * `ConveyNucleationState<ConveyPosture>`). Entering triage nucleates a front from the seed (the
+ * press, in client coordinates; the host's top-left corner when none is given): a circle grows until
+ * it covers the farthest corner of the host, ringed while it grows (`reveal`), tinted once it has
+ * landed, with the host outlined by 2px of primary while the mode is solid. Returning to deep melts
+ * at once: no front, no outline. Under `rest` the front is simply there. Escape inside the surface
+ * melts the front (the nucleation host's own key), which also leaves triage.
  *
  * Attributes: `posture` (`triage` or `deep`, default `deep`). Properties: `state` (a
  * `ConveySweepState`), `posture`. Methods: `shiftTo(posture, seed?)`, `toggle(seedOrEvent?)`.
  *
- * Accessibility, as Kotlin's: a polite live region says "Entered Triage mode" while triage is on and
- * nothing for deep, which is what `ConveyNucleationHost` announces for the mode it holds.
- *
- * `ConveyNucleation` is another element's port and not in this module: the nucleation this needs
- * (phase, seed, `nucleate`, `meltImmediately`, and the radius) is kept private here, as only that
- * much of it is used. When `<convey-nucleation>` lands this can host on it.
+ * Accessibility, as Kotlin's: the nucleation host's polite live region says "Entered Triage mode"
+ * while triage is on and nothing for deep.
  *
  * Jobs (`employment.jobs`): the five of the nucleation host it is built on, declared: Report,
  * Separate, Confirm, Interrupt, Locate.
@@ -60,25 +63,19 @@ export function conveySweepRowPadding(posture: ConveyPosture): number {
 }
 
 /**
- * Pure geometry (`conveyNucleationRadius`): the radius of a front that starts at `origin` inside
- * `bounds` (a box at 0,0) at progress `t` (clamped to 0..1), reaching the farthest corner at 1.
+ * The radius of a front that starts at `origin` inside `bounds` (a box at 0,0) at progress `t`
+ * (clamped to 0..1), reaching the farthest corner at 1: `conveyNucleationRadius` for a box at 0,0.
  */
 export function conveySweepFrontRadius(
   origin: { readonly x: number; readonly y: number },
   bounds: { readonly width: number; readonly height: number },
   t: number,
 ): number {
-  const p = Math.min(1, Math.max(0, t))
-  if (p <= 0) return 0
-  const d1 = Math.hypot(origin.x, origin.y)
-  const d2 = Math.hypot(bounds.width - origin.x, origin.y)
-  const d3 = Math.hypot(origin.x, bounds.height - origin.y)
-  const d4 = Math.hypot(bounds.width - origin.x, bounds.height - origin.y)
-  return Math.max(d1, d2, d3, d4) * p
+  return conveyNucleationRadius(origin, { left: 0, top: 0, right: bounds.width, bottom: bounds.height }, t)
 }
 
-/** The phase of the front: `liquid` (none), `crystallizing` (growing), `solid` (landed). */
-export type ConveySweepFrontPhase = 'liquid' | 'crystallizing' | 'solid'
+/** The phase of the front, the nucleation's: `liquid` (none), `crystallizing` (growing), `solid` (landed). */
+export type ConveySweepFrontPhase = ConveyNucleationPhase
 
 /** A point in client coordinates. */
 export interface ConveySweepSeed {
@@ -86,15 +83,23 @@ export interface ConveySweepSeed {
   readonly y: number
 }
 
-/** State holder for `<convey-sweep>`. Subscribe with `onChange`. */
-export class ConveySweepState {
+/**
+ * State holder for `<convey-sweep>`. Subscribe with `onChange`. The front is the real
+ * `nucleation` (Kotlin's `ConveySweepState.nucleation`); `onChange` fires for a posture or a front change.
+ */
+export class ConveySweepState extends Emitter {
+  /** The nucleation the surface is hosted on: mode `triage` while the front is held. */
+  readonly nucleation: ConveyNucleationState<ConveyPosture> = new ConveyNucleationState<ConveyPosture>()
   #posture: ConveyPosture
-  #phase: ConveySweepFrontPhase = 'liquid'
-  #seed: ConveySweepSeed | null = null
-  #listeners = new Set<() => void>()
 
   constructor(initialPosture: ConveyPosture = 'deep') {
+    super()
     this.#posture = initialPosture
+    this.nucleation.onChange(() => {
+      // The front melted by itself (Escape, a melt gesture past its threshold): triage is over.
+      if (this.#posture === 'triage' && this.nucleation.phase === 'liquid') this.#posture = 'deep'
+      this.notify()
+    })
   }
 
   get posture(): ConveyPosture {
@@ -103,35 +108,24 @@ export class ConveySweepState {
 
   /** Where the front is: `liquid` when there is none. */
   get frontPhase(): ConveySweepFrontPhase {
-    return this.#phase
+    return this.nucleation.phase
   }
 
   get seed(): ConveySweepSeed | null {
-    return this.#seed
+    return this.nucleation.seedInRoot
   }
 
   /** True while the front is growing or has landed (Kotlin's `nucleation.isActive`). */
   get isActive(): boolean {
-    return this.#phase !== 'liquid'
-  }
-
-  onChange(listener: () => void): () => void {
-    this.#listeners.add(listener)
-    return () => this.#listeners.delete(listener)
+    return this.nucleation.isActive
   }
 
   /** Shifts the surface to `target`, nucleating a front from `seed` when it is triage. */
   shiftTo(target: ConveyPosture, seed: ConveySweepSeed = { x: 0, y: 0 }): void {
     if (this.#posture === target) return
     this.#posture = target
-    if (target === 'triage') {
-      this.#seed = seed
-      this.#phase = 'crystallizing'
-    } else {
-      this.#seed = null
-      this.#phase = 'liquid'
-    }
-    this.#emit()
+    if (target === 'triage') this.nucleation.nucleate('triage', seed)
+    else this.nucleation.meltImmediately()
   }
 
   /** Toggles between triage and deep. */
@@ -141,13 +135,7 @@ export class ConveySweepState {
 
   /** The front has grown across the surface. */
   finishCrystallizing(): void {
-    if (this.#phase !== 'crystallizing') return
-    this.#phase = 'solid'
-    this.#emit()
-  }
-
-  #emit(): void {
-    for (const listener of [...this.#listeners]) listener()
+    this.nucleation.finishCrystallizing()
   }
 }
 
@@ -166,17 +154,10 @@ export class ConveySweepElement extends ConveyElementBase {
   }
 
   #shadow: ShadowRoot
-  #surface: HTMLElement
-  #front: SVGSVGElement
-  #seedGroup: SVGGElement
-  #circle: SVGCircleElement
-  #status: HTMLElement
+  #host: ConveyNucleationElement
   #state: ConveySweepState | undefined
   #unsubscribe: (() => void) | undefined
   #lastPosture: ConveyPosture | undefined
-  #token = 0
-  #anim: Animation | undefined
-  #resize: ResizeObserver | undefined
   #releaseEmployment: (() => void) | undefined
 
   constructor() {
@@ -186,28 +167,13 @@ export class ConveySweepElement extends ConveyElementBase {
       <style>
         :host { display: block; position: relative; }
         :host([hidden]) { display: none; }
-        .surface { position: relative; --convey-sweep-row-padding: 16px; }
+        .surface { display: block; height: 100%; --convey-sweep-row-padding: 16px; }
         :host([posture="triage"]) .surface { --convey-sweep-row-padding: 6px; }
-        :host([data-front="solid"]) .surface, :host([data-front="crystallizing"]) .surface {
-          box-shadow: inset 0 0 0 2px ${ConveyColorVar.Primary};
-        }
-        .front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
-        .front[hidden] { display: none; }
-        .front circle { fill: color-mix(in srgb, ${ConveyColorVar.Primary} 8%, transparent); stroke: none; transform-origin: 0 0; }
-        :host([data-front="crystallizing"]) .front circle {
-          stroke: color-mix(in srgb, ${ConveyColorVar.Primary} 60%, transparent); stroke-width: 2px; vector-effect: non-scaling-stroke;
-        }
-        .status { ${VISUALLY_HIDDEN_CSS} }
       </style>
-      <div class="surface" part="surface"><slot></slot></div>
-      <svg class="front" part="front" aria-hidden="true" hidden><g><circle cx="0" cy="0" r="0"></circle></g></svg>
-      <div class="status" role="status" aria-live="polite"></div>
+      <convey-nucleation class="surface" part="surface"><slot></slot></convey-nucleation>
     `
-    this.#surface = this.#shadow.querySelector('.surface')!
-    this.#front = this.#shadow.querySelector('svg') as unknown as SVGSVGElement
-    this.#seedGroup = this.#front.querySelector('g') as SVGGElement
-    this.#circle = this.#front.querySelector('circle') as SVGCircleElement
-    this.#status = this.#shadow.querySelector('.status')!
+    this.#host = this.#shadow.querySelector('convey-nucleation') as ConveyNucleationElement
+    this.#host.modeLabel = (mode) => (mode === 'triage' ? 'Triage' : 'Deep')
   }
 
   connectedCallback(): void {
@@ -215,10 +181,6 @@ export class ConveySweepElement extends ConveyElementBase {
     this.#releaseEmployment = employ(this, ConveySweepJobs)
     this.#state ??= new ConveySweepState(parsePosture(this.getAttribute('posture')) ?? 'deep')
     this.#bind(this.#state)
-    if (typeof ResizeObserver !== 'undefined') {
-      this.#resize = new ResizeObserver(() => this.#draw())
-      this.#resize.observe(this)
-    }
   }
 
   disconnectedCallback(): void {
@@ -226,11 +188,6 @@ export class ConveySweepElement extends ConveyElementBase {
     this.#releaseEmployment = undefined
     this.#unsubscribe?.()
     this.#unsubscribe = undefined
-    this.#resize?.disconnect()
-    this.#resize = undefined
-    this.#token++
-    this.#anim?.cancel()
-    this.#anim = undefined
   }
 
   attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
@@ -292,6 +249,7 @@ export class ConveySweepElement extends ConveyElementBase {
 
   #bind(state: ConveySweepState): void {
     this.#unsubscribe?.()
+    this.#host.state = state.nucleation as ConveyNucleationState<unknown>
     this.#unsubscribe = state.onChange(() => this.#render())
     this.#lastPosture = undefined
     this.#render()
@@ -303,54 +261,10 @@ export class ConveySweepElement extends ConveyElementBase {
     const posture = state.posture
     if (this.getAttribute('posture') !== posture) this.setAttribute('posture', posture)
     this.dataset.front = state.frontPhase
-    this.#status.textContent = posture === 'triage' && state.isActive ? 'Entered Triage mode' : ''
     if (this.#lastPosture !== undefined && this.#lastPosture !== posture) {
       this.dispatchEvent(new CustomEvent<ConveySweepChangeDetail>('convey-sweep-change', { bubbles: true, composed: true, detail: { posture } }))
     }
     this.#lastPosture = posture
-    this.#draw()
-    if (state.frontPhase === 'crystallizing') this.#grow(state)
-    else {
-      this.#token++
-      this.#anim?.cancel()
-      this.#anim = undefined
-      if (state.frontPhase === 'liquid') this.#circle.style.transform = ''
-    }
-  }
-
-  /** Places the front's circle for the seed and the host's size now. */
-  #draw(): void {
-    const state = this.#state
-    const seed = state?.seed ?? null
-    if (state === undefined || seed === null || state.frontPhase === 'liquid') {
-      this.#front.toggleAttribute('hidden', true)
-      return
-    }
-    const box = this.getBoundingClientRect()
-    const local = { x: seed.x - box.left, y: seed.y - box.top }
-    const radius = conveySweepFrontRadius(local, { width: box.width, height: box.height }, 1)
-    this.#front.toggleAttribute('hidden', false)
-    this.#seedGroup.setAttribute('transform', `translate(${local.x} ${local.y})`)
-    this.#circle.setAttribute('r', String(radius))
-  }
-
-  #grow(state: ConveySweepState): void {
-    const token = ++this.#token
-    this.#anim?.cancel()
-    const { durationMs, easing } = toCss(grammarOf(this).get('reveal'))
-    const done = () => {
-      if (token !== this.#token) return
-      this.#anim = undefined
-      state.finishCrystallizing()
-    }
-    const anim = safeAnimate(this.#circle as unknown as HTMLElement, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
-      duration: durationMs,
-      easing,
-      fill: 'forwards',
-    })
-    this.#anim = anim
-    if (anim === undefined) done()
-    else anim.addEventListener('finish', done)
   }
 }
 

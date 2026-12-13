@@ -92,9 +92,11 @@ it('a sweep lands its front at once: solid, outlined, nothing animating', () => 
   document.body.innerHTML = '<convey-sweep style="height:200px"><p>rows</p></convey-sweep>'
   const el = document.querySelector('convey-sweep') as ConveySweepElement
   el.toggle({ x: 5, y: 5 })
-  const circle = el.shadowRoot!.querySelector('circle') as SVGCircleElement
+  // The front is drawn by the <convey-nucleation> the sweep is hosted on.
+  const nucleation = el.shadowRoot!.querySelector('convey-nucleation')!
+  const circle = nucleation.shadowRoot!.querySelector('.fill') as SVGCircleElement
   expect(el.state.frontPhase).toBe('solid')
   expect(circle.getAnimations()).toHaveLength(0)
-  expect(getComputedStyle(part(el, '.surface')).boxShadow).toContain('2px')
-  expect(el.shadowRoot!.querySelector('.status')!.textContent).toBe('Entered Triage mode')
+  expect(getComputedStyle(nucleation.shadowRoot!.querySelector('.ring')!).borderTopWidth).toBe('2px')
+  expect(nucleation.shadowRoot!.querySelector('.status')!.textContent).toBe('Entered Triage mode')
 })
