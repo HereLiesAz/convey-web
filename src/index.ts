@@ -322,3 +322,20 @@ export {
   accentWeightFor,
 } from './components/expressive-badge.js'
 export { ConveyExpressiveOfferElement } from './components/expressive-offer.js'
+
+// -- Slider (parity with convey's ConveySlider, see docs/SLIDER.md) --
+export { ConveyWiggleRegistry, sharedWiggleRegistry, provideWiggleRegistry, nearestWiggleRegistry, conveyWiggleWaitMillis, CONVEY_WIGGLE_MIN_WAIT_MS, CONVEY_WIGGLE_MAX_WAIT_MS } from './wiggle.js'
+export {
+  ConveySliderElement, ConveySliderJobs,
+  conveySliderNormalizeLocks, conveySliderSnap, conveySliderResolve, conveySliderFraction, conveySliderValueAt,
+  conveySliderKeyDelta, conveySliderElasticPx, conveySliderIsFullyBlocked, conveySliderStateDescription,
+  conveySliderTellPlays, conveySliderDecimals, conveySliderDefaultLabel, conveySliderSteps,
+  conveySliderTitleAtMinEnd, conveySliderHandleCentre, conveySliderTitleCentre, conveySliderAlong,
+  CONVEY_SLIDER_TELL_LIMIT, CONVEY_SLIDER_ELASTIC_MAX_PX, CONVEY_SLIDER_TELL_TRAVEL_PX, CONVEY_SLIDER_WIGGLE_TRAVEL_PX,
+  CONVEY_SLIDER_LOCK_BAND_PX, CONVEY_SLIDER_DEFAULT_LENGTH_PX, CONVEY_SLIDER_TELL_DELAY_MS, CONVEY_SLIDER_HELD_SCALE,
+  CONVEY_SLIDER_TOUCH_SLOP_PX,
+} from './components/slider.js'
+export type {
+  ConveySliderRange, ConveySliderResolution, ConveySliderPoint, ConveySliderOrientation, ConveySliderTitle,
+  ConveySliderChangeDetail, ConveySliderLockedDetail, ConveySliderWiggleDetail,
+} from './components/slider.js'

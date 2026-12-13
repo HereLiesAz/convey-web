@@ -54,6 +54,7 @@ jobs:
           cp demo/mechanisms.html site/mechanisms.html
           cp demo/style.html site/style.html
           cp demo/states.html site/states.html
+          cp demo/slider.html site/slider.html
           cp dist/*.js dist/*.css site/
           cp -r demo/fonts site/fonts
           # The WordNet licence must travel with the lexicon data chunks this site serves.
