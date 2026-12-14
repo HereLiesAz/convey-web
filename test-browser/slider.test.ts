@@ -288,6 +288,19 @@ describe('the title stays off the locked bands', () => {
   })
 })
 
+describe('the title in the widest gap when neither end is clear', () => {
+  it('the Quality demo (locked 30-45 and 70-100, handle at 10) keeps the title off every band', () => {
+    const m = mount('value="10" step="1" state="blocked" locked-ranges="[[30,45],[70,100]]"')
+    const title = m.title.getBoundingClientRect()
+    const bands = Array.from(m.el.shadowRoot!.querySelectorAll('.lock'))
+    expect(bands.length).toBe(2)
+    for (const band of bands) {
+      const b = band.getBoundingClientRect()
+      expect(title.left < b.right && title.right > b.left && title.top < b.bottom && title.bottom > b.top).toBe(false)
+    }
+  })
+})
+
 describe('locked ranges', () => {
   it('stop a drag at the edge, give elastically, report once per reach and settle back on release', async () => {
     const m = mount('value="70" step="1" locked-ranges="[[80,100]]"')

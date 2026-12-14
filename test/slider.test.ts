@@ -20,6 +20,7 @@ import {
   conveySliderTellPlays,
   conveySliderTitleAtMinEnd,
   conveySliderTitleEnd,
+  conveySliderTitleStart,
   conveySliderTitleCentre,
   conveySliderValueAt,
   type ConveySliderElement,
@@ -176,6 +177,19 @@ describe('geometry', () => {
     expect(conveySliderTitleEnd(false, 60, 300, [[240, 300]], [0, 70])).toBe(false)
     // both ends banded: the preferred end stands
     expect(conveySliderTitleEnd(true, 60, 300, [[0, 20], [240, 300]], [100, 156])).toBe(true)
+  })
+  it('the title start is an end when one is clear, else the widest free gap, else the preferred end', () => {
+    // a clear end is unchanged
+    expect(conveySliderTitleStart(false, 60, 300, [], [0, 56])).toBe(240)
+    expect(conveySliderTitleStart(false, 60, 300, [[240, 300]], [100, 156])).toBe(0)
+    // both ends banded: the gap 100-200 (padded 104-196) is the only one that fits, title centred in it
+    expect(conveySliderTitleStart(false, 40, 300, [[0, 100], [200, 300]], [0, 56])).toBe(130)
+    // the widest of two gaps wins, and the handle blocks its own
+    expect(conveySliderTitleStart(false, 40, 400, [[0, 60], [120, 140], [220, 400]], [300, 356])).toBe(160)
+    expect(conveySliderTitleStart(true, 40, 300, [[0, 60], [240, 300]], [100, 200])).toBe(0)
+    // no gap fits: the preferred end stands
+    expect(conveySliderTitleStart(true, 95, 300, [[0, 100], [200, 300]], [0, 56])).toBe(0)
+    expect(conveySliderTitleStart(false, 95, 300, [[0, 100], [200, 300]], [0, 56])).toBe(205)
   })
   it('the handle centre travels from half a diameter in to half a diameter short', () => {
     expect(conveySliderHandleCentre(0, 240, 56)).toBe(28)
