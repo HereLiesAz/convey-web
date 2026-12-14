@@ -234,6 +234,12 @@ text); a badge's `labels.rest` is the noun it counts when it has no `label` attr
 
 Choices where convey is silent or the web differs, so they are on record:
 
+- **A badge and an avatar draw only the motion and the inversion.** They accept every state, but the only visible
+  change is the table's: the lean (`blocked`, `refused`), the compression (`yielding`) and, for an avatar only, the
+  `selected` inversion. There is no lock on a `blocked` one, no check on a `settled` one, no Undo on `residue`, and no
+  words drawn; the state is spoken through `aria-description` alone. This is intentional: convey's own gallery draws
+  no state on a badge or an avatar either, and the web does not invent one. Their rendering is not to change to add one.
+
 - **The default tone is Mono.** The web has no `ConveyTone`, so a `selected` state wears convey's default (Mono) tone:
   `OnSurface` with `Surface` on it (see [STYLE.md](STYLE.md)). The chip's `selected` attribute is the older flag and
   keeps `SecondaryContainer`; only the `selected` state wears the tone, and a colour passed explicitly wins.

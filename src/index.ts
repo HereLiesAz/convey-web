@@ -330,7 +330,7 @@ export {
   conveySliderNormalizeLocks, conveySliderSnap, conveySliderResolve, conveySliderFraction, conveySliderValueAt,
   conveySliderKeyDelta, conveySliderElasticPx, conveySliderIsFullyBlocked, conveySliderStateDescription,
   conveySliderTellPlays, conveySliderDecimals, conveySliderDefaultLabel, conveySliderSteps,
-  conveySliderTitleAtMinEnd, conveySliderTitleEnd, conveySliderHandleCentre, conveySliderTitleCentre, conveySliderAlong,
+  conveySliderTitleAtMinEnd, conveySliderTitleEnd, conveySliderTitleStart, conveySliderHandleCentre, conveySliderTitleCentre, conveySliderAlong,
   CONVEY_SLIDER_TELL_LIMIT, CONVEY_SLIDER_ELASTIC_MAX_PX, CONVEY_SLIDER_TELL_TRAVEL_PX, CONVEY_SLIDER_WIGGLE_TRAVEL_PX,
   CONVEY_SLIDER_LOCK_BAND_PX, CONVEY_SLIDER_DEFAULT_LENGTH_PX, CONVEY_SLIDER_TELL_DELAY_MS, CONVEY_SLIDER_HELD_SCALE,
   CONVEY_SLIDER_TOUCH_SLOP_PX,

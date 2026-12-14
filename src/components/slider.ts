@@ -250,6 +250,39 @@ export function conveySliderTitleEnd(
   return clearOfBands(other) && !hits(other, handle) ? other : preferAtMin
 }
 
+/**
+ * Where the title starts, in px from the minimum end, for a title `extent` long. It is at an end as
+ * `conveySliderTitleEnd` chooses; when that end is no better than the preferred one still lying on a
+ * band (neither end is clear), the title goes in the widest free gap, clear of every band and the
+ * handle by the same few px, centred in it. With no gap wide enough it keeps the preferred end.
+ */
+export function conveySliderTitleStart(
+  preferAtMin: boolean,
+  extent: number,
+  length: number,
+  bands: ReadonlyArray<readonly [number, number]>,
+  handle: readonly [number, number],
+): number {
+  const gap = 4
+  const endStart = (atMin: boolean): number => (atMin ? 0 : length - extent)
+  const atMin = conveySliderTitleEnd(preferAtMin, extent, length, bands, handle)
+  const lies = (start: number, other: readonly [number, number]): boolean => start < other[1] + gap && start + extent > other[0] - gap
+  const start = endStart(atMin)
+  if (!bands.some((b) => lies(start, b))) return start
+  const blocked = [...bands, handle].map(([a, b]) => [a - gap, b + gap] as const).sort((x, y) => x[0] - y[0])
+  let best: [number, number] | undefined
+  let cursor = 0
+  const consider = (a: number, b: number): void => {
+    if (b - a >= extent && (!best || b - a > best[1] - best[0])) best = [a, b]
+  }
+  for (const [a, b] of blocked) {
+    consider(cursor, Math.min(a, length))
+    cursor = Math.max(cursor, b)
+  }
+  consider(cursor, length)
+  return best ? (best[0] + best[1] - extent) / 2 : start
+}
+
 /** The centre of the handle, in px from the minimum end of an area `length` long, for a handle `diameter` wide. It travels from half a diameter in to half a diameter short of the far end. */
 export function conveySliderHandleCentre(fraction: number, length: number, diameter: number): number {
   return diameter / 2 + Math.min(1, Math.max(0, fraction)) * Math.max(0, length - diameter)
@@ -496,7 +529,7 @@ export class ConveySliderElement extends ConveyStatefulElement {
   #focused = false
   #interacted = false
   #elastic = 0
-  #atMin: boolean | undefined
+  #titleStart: number | undefined
   #held = false
   #danger: boolean | undefined
   #lockLook: boolean | undefined
@@ -930,19 +963,19 @@ export class ConveySliderElement extends ConveyStatefulElement {
       .map((lock) => [d / 2 + usable * conveySliderFraction(lock[0], this.range), d / 2 + usable * conveySliderFraction(lock[1], this.range)] as const)
       .filter(([a0, a1]) => a1 > a0)
     const hc = conveySliderHandleCentre(fraction, along, d)
-    // The title stays off the hatched bands: it takes the other end when its own lies on one.
-    const atMin = conveySliderTitleEnd(conveySliderTitleAtMinEnd(fraction), titleExtent, along, bands, [hc - d / 2, hc + d / 2])
+    // The title stays off the hatched bands: the other end when its own lies on one, else the widest free gap.
+    const titleStart = conveySliderTitleStart(conveySliderTitleAtMinEnd(fraction), titleExtent, along, bands, [hc - d / 2, hc + d / 2])
     const place = (): void => {
-      const c = screen(conveySliderTitleCentre(atMin ? 1 : 0, titleExtent, along))
+      const c = screen(titleStart + titleExtent / 2)
       this.#title.style.left = `${c.x - titleW / 2}px`
       this.#title.style.top = `${c.y - titleH / 2}px`
     }
-    if (this.#atMin !== undefined && this.#atMin !== atMin && !initial) {
+    if (this.#titleStart !== undefined && this.#titleStart !== titleStart && !initial) {
       animateChange(this.#title, ['left', 'top'], place, this.#timing('navigate'))
     } else {
       place()
     }
-    this.#atMin = atMin
+    this.#titleStart = titleStart
 
     // The locked stretches, a hatched band each.
     while (this.#locksEl.children.length > locks.length) this.#locksEl.lastElementChild!.remove()
