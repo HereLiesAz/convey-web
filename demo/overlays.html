@@ -53,6 +53,9 @@
   .stage .open { position: absolute; left: 24px; bottom: 24px; }
   .stage p { margin: 24px; }
   .anchor { min-height: 420px; display: flex; align-items: flex-end; padding-bottom: 8px; }
+  .menus { display: flex; flex-wrap: wrap; gap: 28px; }
+  .menus .anchor { min-height: 400px; padding: 8px 12px; }
+  .menus .anchor.top { align-items: flex-start; }
   .stack { display: grid; gap: 10px; }
   button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
   #log { margin-top: 18px; font-size: 0.85rem; font-weight: 240; opacity: 0.85; min-height: 1.4em; }
@@ -125,6 +128,63 @@
     </convey-system>
   </section>
 
+  <section aria-labelledby="h-menu-more">
+    <h2 id="h-menu-more">Menu: icons, nesting and rail</h2>
+    <p>Items take an icon (mixed with text-only ones), and a parent either unfolds its children beneath it (and folds them
+      again) or drills: the list folds to the submenu behind a back row (Left or Escape goes back). The trigger can be a
+      square icon control, and <code>unfold</code> turns the list into a rail of icons with floating labels.</p>
+    <convey-system>
+      <div class="menus" id="more-menus">
+        <div class="anchor">
+          <convey-menu label="LIST" icon="+" auto>
+            <convey-menu-item label="Open" icon="O"></convey-menu-item>
+            <convey-menu-item label="Rename"></convey-menu-item>
+            <convey-menu-item label="Share" icon="S"></convey-menu-item>
+          </convey-menu>
+        </div>
+        <div class="anchor">
+          <convey-menu label="EXPAND" auto>
+            <convey-menu-item label="File" icon="F">
+              <convey-menu-item label="New"></convey-menu-item>
+              <convey-menu-item label="Recent"><convey-menu-item label="Notes.txt"></convey-menu-item><convey-menu-item label="Plan.md"></convey-menu-item></convey-menu-item>
+            </convey-menu-item>
+            <convey-menu-item label="Edit" icon="E"></convey-menu-item>
+          </convey-menu>
+        </div>
+        <div class="anchor">
+          <convey-menu label="DRILL" auto back-label="Back">
+            <convey-menu-item label="Move to" nested="drill" icon="M">
+              <convey-menu-item label="Inbox"></convey-menu-item>
+              <convey-menu-item label="Archive" nested="drill"><convey-menu-item label="2024"></convey-menu-item><convey-menu-item label="2025"></convey-menu-item></convey-menu-item>
+            </convey-menu-item>
+            <convey-menu-item label="Delete" state="blocked" labels='{"blocked":"Needs Pro"}'></convey-menu-item>
+          </convey-menu>
+        </div>
+        <div class="anchor">
+          <convey-menu label="Actions" icon="+" icon-only auto>
+            <convey-menu-item label="Duplicate"></convey-menu-item>
+            <convey-menu-item label="Move"></convey-menu-item>
+          </convey-menu>
+        </div>
+        <div class="anchor top">
+          <convey-menu label="Rail down" icon="+" icon-only unfold="down" auto>
+            <convey-menu-item label="Open" icon="O"></convey-menu-item>
+            <convey-menu-item label="Rename"></convey-menu-item>
+            <convey-menu-item label="More" icon="..."><convey-menu-item label="Sub one"></convey-menu-item><convey-menu-item label="Sub two"></convey-menu-item></convey-menu-item>
+          </convey-menu>
+        </div>
+        <div class="anchor">
+          <convey-menu label="Rail up" icon="+" icon-only unfold="up" auto>
+            <convey-menu-item label="Open" icon="O"></convey-menu-item>
+            <convey-menu-item label="Go" icon=">" nested="drill"><convey-menu-item label="Inner one"></convey-menu-item><convey-menu-item label="Inner two"></convey-menu-item></convey-menu-item>
+            <convey-menu-item label="Rename"></convey-menu-item>
+          </convey-menu>
+        </div>
+      </div>
+      <small id="more-log">Nothing chosen.</small>
+    </convey-system>
+  </section>
+
   <section aria-labelledby="h-disclosure">
     <h2 id="h-disclosure">Disclosure</h2>
     <p>The room is a fraction of the body's own height, and the plus becomes a minus. A section that must load opens its
@@ -194,6 +254,19 @@
     await wait(400)
     item.state = 'rest'
   })
+
+  // Menu icons, nesting and rail: choosing a leaf fills it, then that menu closes.
+  for (const m of document.querySelectorAll('#more-menus convey-menu')) {
+    m.addEventListener('convey-item-click', async (e) => {
+      const item = e.target
+      item.state = 'settled'
+      document.getElementById('more-log').textContent = `Chose ${e.detail.label}.`
+      await wait(700)
+      m.expanded = false
+      await wait(400)
+      item.state = 'rest'
+    })
+  }
 
   // Disclosure: independent, or an accordion; the rates section loads before it opens.
   const sections = [...document.querySelectorAll('#accordion convey-disclosure')]

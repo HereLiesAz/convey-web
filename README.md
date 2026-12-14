@@ -161,7 +161,7 @@ from convey: [docs/STATES.md](docs/STATES.md). Live: [demo/states.html](demo/sta
 The inputs built on it, `<convey-field>`, `<convey-stepper>`, `<convey-choice>` and `<convey-hold>`: [docs/INPUTS.md](docs/INPUTS.md). Live: [demo/inputs.html](demo/inputs.html).
 
 The navigation elements `<convey-tabs>`, `<convey-rail>`, `<convey-fab>` and `<convey-morph-control>`: [docs/NAVIGATION.md](docs/NAVIGATION.md). Live: [demo/navigation.html](demo/navigation.html).
-The overlays, `<convey-notice>`, `<convey-sheet>`, `<convey-menu>` and `<convey-disclosure>`: [docs/OVERLAYS.md](docs/OVERLAYS.md). Live: [demo/overlays.html](demo/overlays.html).
+The overlays, `<convey-notice>`, `<convey-sheet>`, `<convey-menu>` and `<convey-disclosure>`: [docs/OVERLAYS.md](docs/OVERLAYS.md). Menu icons, rail and nested options: [docs/MENU.md](docs/MENU.md). Live: [demo/overlays.html](demo/overlays.html).
 
 <!-- slider:begin -->
 `<convey-slider>`: value, orientation, locked ranges, no-jump touch, idle wiggle: [docs/SLIDER.md](docs/SLIDER.md). Live: [demo/slider.html](demo/slider.html).
