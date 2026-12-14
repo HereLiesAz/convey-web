@@ -68,6 +68,7 @@ Checked against each one's Kotlin counterpart.
 | `<convey-navigation-bar>` | control | `999px` | the selected destination's pill |
 | `<convey-card>` | surface | `12px` (Medium) | convey's card also keeps its own default under Pill |
 | `<convey-field>` | surface | `28px` (ExtraLarge) | the box and its fill; convey clips the field with `shape.surface` |
+| `<convey-menu>`, `<convey-menu-item>` | control; the rail's label pill follows surface | `999px`; `28px` | see [MENU.md](MENU.md) |
 | `<convey-list-item>` | surface | `0` | see the parity notes |
 | `<convey-top-bar>` | none | | convey's top bar reads no family either |
 | `<convey-scrub-field>` | none | | its own `shape` (`circle`, `square`, `rounded`), as `ConveyScrubShape` |

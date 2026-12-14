@@ -556,10 +556,11 @@ export {
   ConveyMenuElement, ConveyMenuItemElement,
   conveyMenuCanOpen, conveyMenuTriggerAction, conveyMenuShouldToggle, conveyMenuItemAction, conveyMenuItemGlyph,
   conveyMenuItemReason, conveyMenuItemStateDescription, conveyMenuTriggerDescription, conveyMenuControlHeight,
-  conveyMenuRiseDp, conveyMenuPopupOffset,
+  conveyMenuRiseDp, conveyMenuPopupOffset, conveyMenuPressAction, conveyMenuLevel, conveyMenuBack, conveyMenuIndentPx,
+  conveyMenuRailLetter, conveyMenuRailPopupOffset,
 } from './menu.js'
 export type {
-  ConveyMenuDirection, ConveyMenuItem, ConveyMenuTriggerAction, ConveyMenuItemAction, ConveyMenuGlyph, ConveyMenuRect,
+  ConveyMenuDirection, ConveyMenuItem, ConveyMenuTriggerAction, ConveyMenuItemAction, ConveyMenuGlyph, ConveyMenuRect, ConveyMenuNested, ConveyMenuUnfold,
 } from './menu.js'
 export {
   ConveyDisclosureElement,

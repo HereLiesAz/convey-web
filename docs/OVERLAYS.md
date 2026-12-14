@@ -57,6 +57,8 @@ reason, lean, and refuse. Height is `--convey-control-height` (44/52/64), at lea
 `role="menu"` of `role="menuitem"` buttons; ArrowUp/Down on the trigger open it, arrows (in drawn order), Home/End move,
 Escape closes and refocuses the trigger, Tab closes.
 
+Icons, a rail (`unfold`), an icon-only trigger and nested items (inline `expand` or `drill`) are in [MENU.md](MENU.md).
+
 ## `<convey-disclosure>`
 
 Attributes: `heading`, `expanded`, `auto`. Press fires `convey-toggle` (`detail.expanded`). The body's room is a
