@@ -66,6 +66,12 @@ Attributes: `label` (required; falls back to `labels.rest`), `value` (its text; 
 Events: native `input` and `change`, `convey-submit` (`detail: { value }`, cancelable), `convey-refuse`,
 `convey-state-change`.
 
+Masked entry (`masked`, `mask-character`, `revealable`, `reveal-labels`, `last-character-millis`; properties `masked`,
+`maskCharacter`, `revealable`, `revealLabels`, `lastCharacterMillis`, `shown`) for a passphrase, a PIN or a token: a
+native password input drawn as mask glyphs, a last-character reveal, an eye control inside the field and the
+keyboard and clipboard hygiene. All optional; a field without `masked` is unchanged. See
+[MASKED-FIELD.md](MASKED-FIELD.md).
+
 Accessibility: the real `<input>` is the control, named by its `<label>`. `aria-description` carries the reason while
 blocked or refused ("locked", "refused" if no words were given) and "checking" or "accepted" (or the matching label)
 while yielding or settled; `aria-invalid` while refused; `aria-busy` while yielding. The reason in place is spoken
@@ -232,6 +238,10 @@ Deliberate, and listed as parity notes in [AGENTS.md](../AGENTS.md):
   `<button>`, the spin button or the row): the base's ring listens on the host, and a host whose only focus is inside
   its shadow root is `:focus` but not `:focus-visible`, so it would never show. The base's ring is hidden.
 - The hold's "long-click" accessibility action has no web equivalent; an assistive click confirms directly, as above.
+- A masked field's keyboard options are the native attributes (`type="password"`, `autocapitalize`, `autocorrect`,
+  `spellcheck`, `autocomplete`), not a `KeyboardOptions`; the web draws the glyphs over the native bullets (one per code
+  point, not per UTF-16 unit), keeps the keyboard's type from staying `Password` while shown, and needs the caret at the
+  end for the last-character reveal. Full list: [MASKED-FIELD.md](MASKED-FIELD.md#differences-from-convey).
 - The field passes the native input attributes it lists, not a `KeyboardOptions`; `placeholder` is not one, since the
   label is where the placeholder would be.
 

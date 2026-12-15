@@ -340,8 +340,20 @@ export type {
   ConveySliderChangeDetail, ConveySliderLockedDetail, ConveySliderWiggleDetail,
 } from './components/slider.js'
 // -- Inputs: the field, stepper, choice and hold (see docs/INPUTS.md) --
-export { ConveyFieldElement, conveyFieldLook, conveyFieldAcceptsInput } from './field.js'
-export type { ConveyFieldLook } from './field.js'
+export {
+  ConveyFieldElement,
+  conveyFieldLook,
+  conveyFieldAcceptsInput,
+  ConveyDefaultMaskCharacter,
+  ConveyDefaultRevealLabels,
+  conveyRevealLabels,
+  conveyRevealDescription,
+  conveyMaskAppendedOne,
+  conveyMaskRevealStart,
+  conveyMaskRevealMillis,
+  conveyMaskText,
+} from './field.js'
+export type { ConveyFieldLook, ConveyRevealLabels } from './field.js'
 export {
   ConveyStepperElement, ConveyStepRefusals,
   stepperResolve, stepperRollDirection, stepperMessage, stepperDescription, stepperRangeSteps,
