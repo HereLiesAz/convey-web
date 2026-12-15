@@ -67,7 +67,7 @@ Checked against each one's Kotlin counterpart.
 | `<convey-segmented-control>` | control | `999px` track and indicator | |
 | `<convey-navigation-bar>` | control | `999px` | the selected destination's pill |
 | `<convey-card>` | surface | `12px` (Medium) | convey's card also keeps its own default under Pill |
-| `<convey-field>` | surface | `28px` (ExtraLarge) | the box and its fill; convey clips the field with `shape.surface` |
+| `<convey-field>` | surface; its masked show/hide control follows control | `28px` (ExtraLarge); `999px` | the box and its fill; convey clips the field with `shape.surface`; the 48px eye of a `masked` field is `shape.control` (see [MASKED-FIELD.md](MASKED-FIELD.md)) |
 | `<convey-menu>`, `<convey-menu-item>` | control; the rail's label pill follows surface | `999px`; `28px` | see [MENU.md](MENU.md) |
 | `<convey-list-item>` | surface | `0` | see the parity notes |
 | `<convey-top-bar>` | none | | convey's top bar reads no family either |

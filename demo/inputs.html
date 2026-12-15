@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
 <title>convey-web inputs</title>
-<meta name="description" content="The field, stepper, choice and hold of convey-web, each one live." />
+<meta name="description" content="The field (and its masked entry), stepper, choice and hold of convey-web, each one live." />
 <link rel="stylesheet" href="./convey-web.css" />
 <style>
   @font-face {
@@ -49,6 +49,7 @@
   .cell { display: grid; gap: 8px; justify-items: start; min-width: 0; }
   .cell small { font-size: 0.8rem; font-weight: 240; opacity: 0.8; }
   convey-field { width: min(22rem, 100%); }
+  .row > convey-system { width: min(22rem, 100%); }
   convey-choice { width: min(22rem, 100%); }
   button.plain { padding: 0.5rem 0.9rem; border: 1px solid #333; border-radius: 999px; background: transparent; cursor: pointer; }
   #log { margin-top: 18px; font-size: 0.85rem; font-weight: 240; opacity: 0.85; min-height: 1.4em; }
@@ -80,6 +81,51 @@
         </div>
       </div>
     </convey-system>
+  </section>
+
+  <section aria-labelledby="h-masked">
+    <h2 id="h-masked">Masked field</h2>
+    <p>For a passphrase, a PIN or a token: <code>&lt;convey-field masked&gt;</code>. The text is drawn as glyphs over a
+      native password input; the character you just typed stays clear for one beat of the grammar, then masks (reduced
+      motion never reveals it). The eye inside the field shows and hides the text; copy and cut are withheld while it is
+      masked. Hiding the page from screenshots is the host app's job. Type some obviously fake text.</p>
+    <convey-system>
+      <div class="row">
+        <div class="cell">
+          <convey-field id="phrase" label="Passphrase" masked
+            labels='{"refused":"That is not the phrase.","yielding":"Checking the phrase","settled":"Phrase accepted"}'></convey-field>
+          <small>masked: press Enter to check it in place</small>
+        </div>
+        <div class="cell">
+          <convey-field label="PIN" masked mask-character="*" inputmode="numeric" maxlength="6" last-character-millis="0"></convey-field>
+          <small>mask-character, inputmode, no last-character reveal</small>
+        </div>
+        <div class="cell">
+          <convey-field label="Token" masked revealable="false" value="fake-sample-token"></convey-field>
+          <small>revealable="false": no eye</small>
+        </div>
+        <div class="cell">
+          <convey-field label="Passphrase" masked value="fake-sample-text" state="blocked"
+            labels='{"blocked":"Locked while the vault is open elsewhere."}'></convey-field>
+          <small>blocked: press the field or the eye</small>
+        </div>
+      </div>
+      <h3>reveal words</h3>
+      <div class="row">
+        <div class="cell">
+          <convey-field label="Phrase" masked value="fake-sample-text"
+            reveal-labels='{"show":"Zeigen","hide":"Verbergen","shown":"sichtbar","hidden":"verborgen"}'></convey-field>
+          <small>reveal-labels</small>
+        </div>
+      </div>
+    </convey-system>
+    <h3>under every corner family</h3>
+    <div class="row">
+      <convey-system shape="soft"><convey-field label="Soft" masked value="fake-sample-text"></convey-field></convey-system>
+      <convey-system shape="organic"><convey-field label="Organic" masked value="fake-sample-text"></convey-field></convey-system>
+      <convey-system shape="rectangle"><convey-field label="Rectangle" masked value="fake-sample-text"></convey-field></convey-system>
+      <convey-system shape="cut-small, 8px"><convey-field label="Cut" masked value="fake-sample-text"></convey-field></convey-system>
+    </div>
   </section>
 
   <section aria-labelledby="h-stepper">
@@ -158,6 +204,14 @@
     email.yieldWhile(() => new Promise((r) => setTimeout(() => r(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value)), 900)), 'rest')
   })
   email.addEventListener('input', () => { if (email.state === 'refused' || email.state === 'settled') email.state = 'rest' })
+
+  // Masked field: Enter checks the (fake) phrase in place.
+  const phrase = document.getElementById('phrase')
+  phrase.addEventListener('convey-submit', (e) => {
+    e.preventDefault()
+    phrase.yieldWhile(() => new Promise((r) => setTimeout(() => r(phrase.value === 'fake-sample-text'), 900)), 'rest')
+  })
+  phrase.addEventListener('input', () => { if (phrase.state === 'refused' || phrase.state === 'settled') phrase.state = 'rest' })
 
   // Stepper: a change is a write.
   const qty = document.getElementById('qty')
